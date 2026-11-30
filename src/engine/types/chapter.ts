@@ -253,6 +253,8 @@ export interface StartPreset {
   facilities?: Record<Id, number>;
   /** 시작할 때 켜져 있는 칸. workedMonths는 부족이 그 칸에서 일한 달(나무 판의 기록 줄, 1 이상 elapsedMonths 이하) */
   techDone?: { id: Id; workedMonths: number[] }[];
+  /** 시작할 때의 연구 (개발용 프리셋 year1_feb, S1-c): 목표 칸과, 켜지지 않은 칸의 진척(칸 일의 비율, 선물 포함 합)과 부족이 일한 달 */
+  research?: { target?: Id | 'rest'; progress?: { id: Id; share: number; workedMonths: number[] }[] };
 }
 
 /** 월초 보고 규칙 (DESIGN.md §4.1). 조건은 위에서부터, 처음 맞는 것 */

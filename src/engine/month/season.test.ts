@@ -224,6 +224,41 @@ describe('개발용 2년차 봄 프리셋 (R2-c)', () => {
   });
 });
 
+describe('개발용 1년차 2월 프리셋 (S1-c, year1_feb)', () => {
+  it('1년차 2월 달 턴으로 시작: sure 100판 p50 값, 연구 목표 돌창 손질 67%, 갈돌 켜짐, 끌개 절반 선물', () => {
+    const s = createGame(ch1, { seed: 'f1', presetId: 'year1_feb' });
+    expect(calendarDate(ch1, s)).toMatchObject({ year: 1, season: 'winter', number: 2 });
+    expect(s.work.turn).toMatchObject({ kind: 'month', months: 1, firstMonth: 12 });
+    expect(Object.values(s.people).filter((p) => p.alive).length).toBe(34);
+    expect(Math.round(totalKg(s.stores.food))).toBe(3);
+    expect(s.stores.firewood).toBe(1090);
+    expect(s.cohesion).toBe(56);
+    expect(s.facilities['wood_shed']).toBe(1);
+    expect(s.knowledge.has).toEqual(expect.arrayContaining(['fur_clothes', 'ice_fishing', 'meat_drying', 'sled']));
+    expect(s.tech['grinding_stone']).toMatchObject({ status: 'done' });
+    expect(s.tech['stone_spear']).toMatchObject({ status: 'active' });
+    expect(s.tech['stone_spear']!.progress).toBeCloseTo(2, 6);
+    expect(s.tech['sled']).toMatchObject({ status: 'locked', gifted: 1.5 });
+    expect(s.research.target).toBe('stone_spear');
+    // 세이브 왕복
+    const r = deserialize(serialize(s));
+    expect(r.ok && r.state).toEqual(s);
+  });
+
+  it('2월 한 달 뒤 2년차 계절 턴으로 넘어가고, 2년차 겨울 끝(5턴)까지 막힘 없이 간다', () => {
+    const s = createGame(ch1, { seed: 'f2', presetId: 'year1_feb' });
+    playTurn(ch1, s, firstChoice);
+    applyCommand(ch1, s, { type: 'nextMonth' });
+    expect(s.step === 'ended' || s.work.turn.kind === 'season').toBe(true);
+    for (let i = 0; i < 4 && s.step !== 'ended'; i++) {
+      keepAlive(ch1, s);
+      playTurn(ch1, s, firstChoice);
+      if (s.step === 'settlement') applyCommand(ch1, s, { type: 'nextMonth' });
+    }
+    expect(s.step === 'ended' || calendarDate(ch1, s).year === 3).toBe(true);
+  });
+});
+
 describe('한가운데 사건 칩의 값 (R2-c-1, §B2.3 중간 정산)', () => {
   it('한가운데 사건의 칩 값 = 그 단계(한가운데) 시작 값 (철 초 값이 아니다)', () => {
     // 시드 고정: year2_spring · 'y2mid'에서 초입 한 달 뒤 식량이 철 초 값(430kg)과 다르다

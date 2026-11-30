@@ -8,7 +8,7 @@ import { freshWork, startTurn } from '../month/month';
 import { addLot } from '../stores/food';
 import { population } from '../people/people';
 import { EMPTY_START } from '../display';
-import { presetCellsDone } from '../tech/tech';
+import { presetCellsDone, presetResearch } from '../tech/tech';
 
 export interface NewGameOptions {
   presetId?: string;
@@ -103,6 +103,7 @@ export function createGame(def: ChapterDefinition, opts: NewGameOptions): GameSt
     seq: 0,
   };
   if (preset.techDone?.length) presetCellsDone(def, state, preset.techDone);
+  if (preset.research) presetResearch(def, state, preset.research);
   startTurn(def, state);
   // 연대기의 첫 문장 (기록자 시점)
   state.chronicle.push({ month: state.month, monthId: monthDef(def, state).id, key: preset.presentation.chronicleOpening, params: { pop: population(state) } });

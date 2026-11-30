@@ -34,6 +34,8 @@ import {
   nextInt,
   playMonth,
   population,
+  countBand,
+  ailingCount,
   seedToState,
   type BoundPolicy,
   type ChapterDefinition,
@@ -231,6 +233,73 @@ export interface GameRecord {
   villagePicks: Record<string, Record<string, number>>;
   /** 계절 턴마다의 경제 한 줄 (S1-b, README "계절 경제 현황"과 같은 항목) */
   seasons: SeasonRow[];
+  /** --at-month: 그 게임 달 월초 상태 (S1-c, 개발용 프리셋 year1_feb의 근거) */
+  snapshot?: Snapshot;
+}
+
+/** 게임 달 월초 상태 (월초 보고 직후, 사건 · 전략 고르기 전) */
+export interface Snapshot {
+  pop: number;
+  adults: number;
+  elders: number;
+  children: number;
+  dead: number;
+  ailing: number;
+  foodKg: number;
+  foodDays: number;
+  foodLots: Record<string, number>;
+  firewood: number;
+  cohesion: number;
+  hunger: number;
+  shelter: string;
+  target: string;
+  targetPct: number;
+  cells: string[];
+  /** 칸마다 진척 % (켜지지 않은 칸만, 0 초과) */
+  cellPct: Record<string, number>;
+  facilities: string[];
+  knowledge: string[];
+  goods: Record<string, number>;
+  /** 짐승 상태 (id → 상태@곳) · 알아낸 곳 · 깃발 */
+  animals: Record<string, string>;
+  discovered: string[];
+  flags: string[];
+}
+
+function snapshotOf(def: ChapterDefinition, s: GameState): Snapshot {
+  const lots: Record<string, number> = {};
+  for (const l of s.stores.food) lots[l.kind] = (lots[l.kind] ?? 0) + l.kg;
+  const t = s.research.target;
+  const cellPct: Record<string, number> = {};
+  for (const c of def.tech.cells) {
+    const st = s.tech[c.id];
+    if (st && st.status !== 'done' && st.progress > 1e-9) cellPct[c.id] = Math.round((st.progress / cellWork(c)) * 100);
+  }
+  return {
+    pop: population(s),
+    adults: countBand(def, s, 'adult'),
+    elders: countBand(def, s, 'elder'),
+    children: countBand(def, s, 'child'),
+    dead: Object.values(s.people).filter((p) => !p.alive).length,
+    ailing: ailingCount(s),
+    foodKg: totalKg(s.stores.food),
+    foodDays: foodDays(def, s),
+    foodLots: lots,
+    firewood: s.stores.firewood,
+    cohesion: s.cohesion,
+    hunger: s.hungerStage,
+    shelter: s.shelter.kind,
+    target: t ?? '-',
+    targetPct: t && t !== 'rest' ? Math.round(((s.tech[t]?.progress ?? 0) / cellWork(findCell(def, t))) * 100) : 0,
+    cells: def.tech.cells.filter((c) => s.tech[c.id]?.status === 'done').map((c) => c.id),
+    cellPct,
+    facilities: Object.entries(s.facilities).filter(([, n]) => n > 0).map(([k, n]) => `${k}:${n}`),
+    knowledge: [...s.knowledge.has].sort(),
+    goods: { ...s.stores.goods },
+    animals: Object.fromEntries(Object.entries(s.animals).map(([k, a]) => [k, `${a.state}${a.at ? '@' + a.at : ''}${a.known ? '' : '?'}`])),
+    discovered: Object.entries(s.places).filter(([, p]) => p.discovered).map(([k]) => k).sort(),
+    flags: Object.keys(s.flags).sort(),
+  };
 }
 
 /** 해 · 철별 경제 요약 (수치는 p50, foods = 고른 식량 전략별 판 수) */
@@ -262,7 +331,7 @@ export interface SeasonRow {
 }
 
 /** 턴 maxTurns개를 진행한다 (1년차 한 달 = 1턴, 2년차부터 한 철 = 1턴). 결말이 나면 멈춘다 */
-export function playGame(def: ChapterDefinition, seed: string, strategy: StrategyName, maxTurns: number, presetId?: string): GameRecord {
+export function playGame(def: ChapterDefinition, seed: string, strategy: StrategyName, maxTurns: number, presetId?: string, atMonth?: number): GameRecord {
   const s = createGame(def, { seed, ...(presetId ? { presetId } : {}) });
   const strat = makeStrategy(strategy, seedToState(`strategy:${seed}`), seed);
   const rec: GameRecord = {
@@ -288,6 +357,7 @@ export function playGame(def: ChapterDefinition, seed: string, strategy: Strateg
   let inWinter = false;
   for (let t = 0; t < maxTurns && s.step !== 'ended'; t++) {
     if (s.step === 'settlement') applyCommand(def, s, { type: 'nextMonth' });
+    if (atMonth !== undefined && s.month === atMonth && !rec.snapshot) rec.snapshot = snapshotOf(def, s);
     const cal = monthDef(def, s).number;
     const year = calendarDate(def, s).year;
     const firstYear = year === 1;

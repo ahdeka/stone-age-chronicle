@@ -1,4 +1,5 @@
-// npm run sim -- --games 100 --strategy random|first|sure --turns 20 [--preset id] [--seed sim]
+// npm run sim -- --games 100 --strategy random|first|sure --turns 20 [--preset id] [--seed sim] [--at-month 12]
+// --at-month n: 게임 달 n의 월초 상태(인구 · 식량 · 장작 · 결속 · 연구 · 켜진 칸 · 시설 · 지식) p50과 가장 흔한 값 (S1-c, 개발용 프리셋 근거)
 // 턴: 1년차는 한 달 = 1턴(12턴), 2년차부터 한 철 = 1턴. 기본 20턴 = 1년차 + 2년. (--months는 예전 이름, --turns와 같다)
 // 결과를 콘솔에 요약하고 sim-report.json에 쓴다.
 
@@ -19,9 +20,10 @@ const def = chapters[chapterId]!.definition;
 const turns = Number(arg('turns', arg('months', '20')));
 /** 시드 앞말: 판 i의 시드는 `${seedPrefix}-${i}` (기본 sim, 시드 묶음을 바꿔 잴 때 --seed b) */
 const seedPrefix = arg('seed', 'sim');
+const atMonth = arg('at-month', '') ? Number(arg('at-month', '')) : undefined;
 
 const t0 = Date.now();
-const recs = Array.from({ length: games }, (_, i) => playGame(def, `${seedPrefix}-${i}`, strategy, turns, presetId));
+const recs = Array.from({ length: games }, (_, i) => playGame(def, `${seedPrefix}-${i}`, strategy, turns, presetId, atMonth));
 const report = summarize(def, recs);
 writeFileSync('sim-report.json', JSON.stringify({ chapterId, strategy, presetId, ...report }, null, 2));
 
@@ -70,3 +72,41 @@ for (const [k, v] of Object.entries(report.economy)) {
   );
 }
 console.log('자세한 결과: sim-report.json');
+
+if (atMonth !== undefined) {
+  const snaps = recs.map((r) => r.snapshot).filter((x): x is NonNullable<typeof x> => !!x);
+  const p50 = (xs: number[]) => {
+    const a = [...xs].sort((x, y) => x - y);
+    return a.length ? a[Math.floor((a.length - 1) / 2)]! : NaN;
+  };
+  const pct = (xs: number[], q: number) => {
+    const a = [...xs].sort((x, y) => x - y);
+    return a.length ? a[Math.min(a.length - 1, Math.floor(q * a.length))]! : NaN;
+  };
+  const top = (keys: string[], n = 6) => {
+    const m: Record<string, number> = {};
+    for (const k of keys) m[k] = (m[k] ?? 0) + 1;
+    return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${k} ${v}`).join(' · ');
+  };
+  console.log(`
+게임 달 ${atMonth} 월초 상태 (${snaps.length}판, p10 / p50 / p90)`);
+  for (const k of ['pop', 'adults', 'elders', 'children', 'dead', 'ailing', 'foodKg', 'foodDays', 'firewood', 'cohesion', 'hunger', 'targetPct'] as const) {
+    const xs = snaps.map((x) => x[k] as number);
+    console.log(`  ${k.padEnd(10)} ${pct(xs, 0.1).toFixed(1)} / ${p50(xs).toFixed(1)} / ${pct(xs, 0.9).toFixed(1)}`);
+  }
+  const kinds = [...new Set(snaps.flatMap((x) => Object.keys(x.foodLots)))];
+  console.log('  식량 종류 p50:', kinds.map((k) => `${k} ${p50(snaps.map((x) => x.foodLots[k] ?? 0)).toFixed(0)}`).join(' · '));
+  const goods = [...new Set(snaps.flatMap((x) => Object.keys(x.goods)))];
+  console.log('  물건 p50:', goods.map((k) => `${k} ${p50(snaps.map((x) => x.goods[k] ?? 0))}`).join(' · '));
+  console.log('  거처:', top(snaps.map((x) => x.shelter)));
+  console.log('  연구 목표:', top(snaps.map((x) => x.target)));
+  console.log('  켜진 칸 (조합):', top(snaps.map((x) => x.cells.join('+') || '-')));
+  console.log('  진행 중 칸 % p50 (그 칸이 진행 중인 판):', Object.entries(snaps.reduce<Record<string, number[]>>((m, x) => { for (const [k, v] of Object.entries(x.cellPct)) (m[k] ??= []).push(v); return m; }, {})).map(([k, v]) => `${k} ${p50(v)}% (${v.length}판)`).join(' · '));
+  console.log('  시설 (조합):', top(snaps.map((x) => x.facilities.sort().join('+') || '-')));
+  for (const a of Object.keys(snaps[0]?.animals ?? {})) console.log('  짐승 ' + a + ':', top(snaps.map((x) => x.animals[a] ?? '-'), 4));
+  console.log('  알아낸 곳 (조합):', top(snaps.map((x) => x.discovered.join('+')), 3));
+  const fl: Record<string, number> = {};
+  for (const x of snaps) for (const f of x.flags) fl[f] = (fl[f] ?? 0) + 1;
+  console.log('  깃발 (판 수):', Object.entries(fl).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + v).join(' · '));
+  console.log('  지식 (조합):', top(snaps.map((x) => x.knowledge.join('+') || '-'), 4));
+}

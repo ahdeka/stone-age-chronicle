@@ -80,6 +80,24 @@ export function presetCellsDone(def: ChapterDefinition, state: GameState, cells:
   refreshTech(def, state);
 }
 
+/** 시작 프리셋의 연구 (개발용 1년차 2월 시작 등, S1-c): 칸 진척(비율, 이미 받은 선물 포함)을 부족이 workedMonths에 일한 것으로 기록하고 목표를 정한다 */
+export function presetResearch(def: ChapterDefinition, state: GameState, r: NonNullable<import('../types').StartPreset['research']>): void {
+  ensureTech(def, state);
+  for (const { id, share, workedMonths } of r.progress ?? []) {
+    const cell = findCell(def, id);
+    const c = cellState(state, id);
+    const want = Math.min(cellWork(cell), share * cellWork(cell));
+    const add = Math.max(0, want - c.progress);
+    if (add <= EPS) continue;
+    c.progress += add;
+    c.costPaid = true;
+    const per = workedMonths.length ? add / workedMonths.length : add;
+    for (const month of workedMonths.length ? workedMonths : [state.month]) c.log.push({ kind: 'work', amount: per, month });
+  }
+  refreshTech(def, state);
+  if (r.target !== undefined) state.research.target = r.target;
+}
+
 /** 칸 상태를 다시 맞춘다 (열림은 되돌아가지 않는다) */
 export function refreshTech(def: ChapterDefinition, state: GameState): void {
   // 앞 칸이 켜지면 뒤 칸이 열리므로, 바뀌지 않을 때까지
