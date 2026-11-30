@@ -428,7 +428,7 @@ M0에서 기존 코드를 검토하고 **재사용 / 수정 후 재사용 / 폐�
 
 ### M2 화면 (상세는 DESIGN.md §11.2, §13.1, §21)
 - **화면 시안**: `docs/design/design-handoff/`. 채택안은 TurnModal(상황 화면 + 결정 팝업). 4차 피드백부터 팝업은 데스크톱에서 화면 가운데 대화상자, 폭 640px 미만만 아래에서 올라오는 시트. 방침, 월초 사건, 중순 사건, 남은 고기 처리가 모두 같은 팝업 컴포넌트(`DecisionPopup`)를 쓴다. 디자인 토큰은 README 표를 CSS 변수로 옮겼다(ch1 theme.ts + global.css). 모든 타이핑과 애니메이션은 "빨리 보기", 속도 설정, prefers-reduced-motion을 지원한다. 시안과 다르게 만들 이유가 생기면 구현 전에 먼저 말한다.
-- **Q1 글꼴**: @fontsource로 프로젝트에 넣는다(외부 요청 없음). Noto Serif KR 400/600/700(서술, 제목), Noto Sans KR 400/500/700(UI)만. 의존성 추가는 승인됨.
+- **Q1 글꼴**: @fontsource의 글꼴 파일을 프로젝트에 넣는다(외부 요청 없음, 2026-11-30 woff2 직접 연결로 설치). Noto Serif KR 400/600/700(서술, 제목), Noto Sans KR 400/500/700(UI)만. 의존성 추가는 승인됨.
 - **Q2 그림**: 인라인 SVG 컴포넌트로 그린다. 콘텐츠는 그림을 id로만 참조하고, 매니페스트가 id를 SVG 컴포넌트 또는 이미지 파일로 연결한다. 일러스트로 바꿀 때 콘텐츠 데이터는 고치지 않는다.
 - **Q3 시대 목표**: 목표와 길을 보여 주고, 지금 잴 수 있는 길만 진행도를 계산한다. 잴 수 없는 길은 0%가 아니라 흐리게(흐린 글자 + 점선 밑줄). 진행도 계산은 측정기(`engine/goals/progress.ts`)로 분리해 M5에서 교체한다.
 - **시안과 다르게 만든 점**
@@ -438,7 +438,7 @@ M0에서 기존 코드를 검토하고 **재사용 / 수정 후 재사용 / 폐�
   - 배지·눈금 글자는 시안대로 13px, 본문은 17px 이상 유지
 
 ## 미해결 (다시 시도할 것)
-- **글꼴 패키지 미설치**: `npm install @fontsource/noto-serif-kr @fontsource/noto-sans-kr`이 회사망 인증서 문제(`SELF_SIGNED_CERT_IN_CHAIN`)로 실패했다. npm 보안 설정은 끄지 않는다. 사용자가 회사 인증서를 등록(`npm config set cafile <경로>`)하거나 다른 네트워크에서 설치한 뒤 다시 시도한다. 설치되면 `src/ui/main.tsx`에 `@fontsource/noto-serif-kr/400.css`, `600.css`, `700.css`와 `@fontsource/noto-sans-kr/400.css`, `500.css`, `700.css`만 import한다(CSS 변수 `--font-serif`, `--font-sans`는 이미 이 글꼴을 가리킨다). 그때까지는 시스템 글꼴로 대체된다.
+- (해결 2026-11-30) **글꼴**: npm 의존성 대신 woff2 파일을 저장소에 넣었다(회사망에서 npm ci가 깨지지 않게). `src/assets/fonts/`에 @fontsource 5.3.1의 Noto Serif KR 400·600·700, Noto Sans KR 400·500·700 korean·latin 묶음 12개(약 4.6MB)와 라이선스 `OFL.txt`(SIL OFL 1.1), `fonts.css`(@font-face)를 `src/ui/main.tsx`에서 읽는다. 외부 요청 없음.
 - **실제 브라우저 확인 안 함**: 화면은 서버 렌더링 테스트와 개발 서버 응답으로만 확인했다. 타이핑, 애니메이션, 팝업 동작은 사용자가 `npm run dev`로 봐야 한다.
 
 ## 나중에 할 일
