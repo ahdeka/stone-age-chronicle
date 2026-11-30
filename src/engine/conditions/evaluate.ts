@@ -6,7 +6,7 @@ import { ageYears, bandDef, countBand, dailyFoodTotal, laborUnits, living, popul
 import { totalKg } from '../stores/food';
 import { firewoodPerDay, stat } from '../stats/stats';
 import { currentEntry, currentPlace } from '../policy/current';
-import { branchesDone, findCell, nextCell, peekCell } from '../tech/query';
+import { branchesDone, cellWork, findCell, nextCell, peekCell } from '../tech/query';
 
 export function inRange(value: number, r: NumRange): boolean {
   if (r.min !== undefined && value < r.min) return false;
@@ -149,12 +149,19 @@ export function evaluate(def: ChapterDefinition, state: GameState, c: Condition,
     case 'tech': {
       const cell = peekCell(state, c.id);
       if (c.status && !c.status.includes(cell.status)) return false;
-      if (c.minProgress !== undefined && cell.progress < c.minProgress - 1e-9) return false;
+      // minProgress는 칸 일의 비율 (§C3.4)
+      if (c.minProgress !== undefined && cell.progress < c.minProgress * cellWork(findCell(def, c.id)) - 1e-9) return false;
       if (c.next !== undefined && (nextCell(def, state, findCell(def, c.id).branch) === c.id) !== c.next) return false;
       return true;
     }
     case 'techBranchesDone':
       return inRange(branchesDone(def, state).length, c);
+    case 'research': {
+      const t = state.research?.target;
+      const kind = t === undefined ? 'none' : t === 'rest' ? 'rest' : 'cell';
+      if (!c.state.includes(kind)) return false;
+      return c.target === undefined || t === c.target;
+    }
     case 'turnKind':
       return c.in.includes(state.work.turn.kind);
     case 'all':

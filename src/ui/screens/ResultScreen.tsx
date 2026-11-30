@@ -59,7 +59,10 @@ export function ResultScreen({ def, state, onNext }: Props) {
   // 발전 칸의 켜짐·진척은 "나무" 한 줄로 모으고 나무 판으로 가는 링크를 붙인다 (R2-c-1)
   const settleLines = (settle?.lines ?? []).filter((l) => l.key.startsWith('line.'));
   const notes = settleLines.filter((l) => !l.key.startsWith('line.tech.'));
-  const techLine = techSummary(tr, settleLines);
+  // 연구 목표 칸이 켜져 목표가 비었으면 "다음 연구 목표는 다음 철 전략에서 정한다" (자동으로 고르지 않는다, S1-c)
+  const techBase = techSummary(tr, settleLines);
+  const techLine =
+    techBase?.done && state.research.target === undefined ? { ...techBase, text: `${techBase.text} · ${tr.t(`ui.result.tree.next.${state.work.turn.kind}`)}` } : techBase;
   const tree = useTree();
   const tiers = reports.map((x) => x.tier).filter((t): t is Tier => !!t);
   const tier = TIER_ORDER.find((t) => tiers.includes(t));

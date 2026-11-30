@@ -1,19 +1,21 @@
-// 발전 나무 (DESIGN.md §B3, §B4.4, §B4.5)
+// 발전 나무와 연구 (DESIGN.md §B3, §C3)
 //
-// 칸 상태: 잠김 → (앞 칸 조건, 또는 선물) → 열림 → (진척 > 0) → 진행 중 → (진척 ≥ 철 수) → 켜짐
-// 진척 단위는 철이다. 한 턴의 일손 진척 = 그 턴의 달 수 / balance.tech.monthsPerSeason (1년차 한 달 = 1/3철).
-// 칸에 일손을 붙이는 것은 장 정의의 칸마다 만든 발전 전략(cellPolicies)이고, 진척은 턴 정산에서 오른다.
+// 칸 상태: 잠김 → (앞 칸 조건, 또는 선물) → 열림 → (진척 > 0) → 진행 중 → (진척 ≥ 일의 양) → 켜짐
+// 진척 단위는 "일"(한 사람이 한 철 일한 양, §C3.1). 칸의 일의 양 = 칸 인원 × 철 (데이터 work가 앞선다).
+// 연구는 전략이 아니라 상태다(state.research): 목표 하나, 언제든 바꾸고, 바꿔도 진척은 남는다.
+// 계획을 정할 때(previewPlan) 연구 목표의 길에서 이번 턴 칸을 골라 연구 항목(slot 'research')을 붙이고,
+// 턴 정산(settleResearch)에서 연구 무리 × 턴의 철 + 가속 하나 + 넘긴 몫만큼 그 칸에 일이 쌓인다.
 
 import type { ChapterDefinition, GameState, Id, PolicyTemplate, TechCellDef, TechCellState, TechLogEntry } from '../types';
-import { branchesDone, EPS, findCell, freshCell, isBranchEnd, isCellDone, peekCell } from './query';
+import { branchesDone, cellWork, EPS, findCell, freshCell, isBranchEnd, isCellDone, peekCell } from './query';
 import { allTrue } from '../conditions/evaluate';
 import { findPolicy, monthDef } from '../core/lookup';
 import { addCohesion, currentReport, grantKnowledge, ledger, offerChronicle, raiseFacility, setFlag, type RunCtx } from '../effects/apply';
 import { eat, totalKg } from '../stores/food';
 
-/** 칸 전략 id: 칸 id 앞에 붙인다 (문자열 policy.cell_<칸>.*) */
-export const CELL_POLICY_PREFIX = 'cell_';
-export const cellPolicyId = (cellId: Id) => `${CELL_POLICY_PREFIX}${cellId}`;
+/** 연구 항목 전략 id: 칸 id 앞에 붙인다 (문자열 policy.research_<칸>.*) */
+export const RESEARCH_POLICY_PREFIX = 'research_';
+export const researchPolicyId = (cellId: Id) => `${RESEARCH_POLICY_PREFIX}${cellId}`;
 
 function cellState(state: GameState, id: Id): TechCellState {
   return (state.tech[id] ??= freshCell());
@@ -28,14 +30,15 @@ export function requiresMet(def: ChapterDefinition, state: GameState, cell: Tech
   return done >= r.min;
 }
 
-/** 선물로 채울 수 있는 몫 (철) */
+/** 선물로 채울 수 있는 몫 (일) */
 export function giftCap(def: ChapterDefinition, cell: TechCellDef): number {
-  return (cell.gift?.maxShare ?? def.balance.tech.giftMaxShare) * cell.seasons;
+  return (cell.gift?.maxShare ?? def.balance.tech.giftMaxShare) * cellWork(cell);
 }
 
-/** 장 정의의 칸마다 상태를 만든다. 새로 만든 칸은 이미 아는 지식이 주는 선물(KnowledgeDef.grantEffects의 tech 선물)을
+/** 장 정의의 칸마다 상태를 만든다. 새로 만든 칸은 이미 아는 지식이 주는 선물(KnowledgeDef.grantEffects의 tech 선물, 칸 일의 비율)을
  *  받은 것으로 본다 — 칸 상태가 없던 세이브에서 1년차 겨울 준비(끌개 엮기, 저장 구덩이)를 마친 경우 (§B3.3) */
 export function ensureTech(def: ChapterDefinition, state: GameState): void {
+  state.research ??= { carry: 0 };
   const fresh = new Set<Id>();
   for (const cell of def.tech.cells) {
     if (state.tech[cell.id]) continue;
@@ -47,7 +50,7 @@ export function ensureTech(def: ChapterDefinition, state: GameState): void {
       if (e.type !== 'tech' || !e.gift || !fresh.has(e.id)) continue;
       const cell = findCell(def, e.id);
       const c = cellState(state, e.id);
-      const add = Math.min(e.gift, giftCap(def, cell) - c.gifted, cell.seasons - c.progress);
+      const add = Math.min(e.gift * cellWork(cell), giftCap(def, cell) - c.gifted, cellWork(cell) - c.progress);
       if (add <= EPS) continue;
       c.progress += add;
       c.gifted += add;
@@ -57,25 +60,42 @@ export function ensureTech(def: ChapterDefinition, state: GameState): void {
   refreshTech(def, state);
 }
 
-/** 시작 프리셋의 켜진 칸 (개발용 2년차 시작 등): 부족이 workedMonths에 한 달씩 일해 켠 것으로 기록한다.
+/** 시작 프리셋의 켜진 칸 (개발용 2년차 시작 등): 부족이 workedMonths에 한 달씩 일해 켠 것으로 기록한다 (일의 양을 달 수로 나눔).
  *  칸이 주는 지식·시설도 준다. 잔치·연대기·서술 줄은 남기지 않는다 (게임 시작 전의 일) */
 export function presetCellsDone(def: ChapterDefinition, state: GameState, cells: { id: Id; workedMonths: number[] }[]): void {
   ensureTech(def, state);
-  const perMonth = 1 / def.balance.tech.monthsPerSeason;
   for (const { id, workedMonths } of cells) {
     const cell = findCell(def, id);
     const c = cellState(state, id);
+    const work = cellWork(cell);
     c.status = 'done';
-    c.progress = cell.seasons;
+    c.progress = work;
     c.costPaid = true;
-    c.log = workedMonths.map((month) => ({ kind: 'work' as const, amount: perMonth, month }));
-    const last = workedMonths.length ? Math.max(...workedMonths) : state.month;
-    c.lastProgress = last;
-    c.doneMonth = last;
+    const per = workedMonths.length ? (work - c.gifted) / workedMonths.length : 0;
+    c.log = [...c.log.filter((l) => l.kind === 'gift'), ...workedMonths.map((month) => ({ kind: 'work' as const, amount: per, month }))];
+    c.doneMonth = workedMonths.length ? Math.max(...workedMonths) : state.month;
     for (const k of cell.grants?.knowledge ?? []) if (!state.knowledge.has.includes(k)) state.knowledge.has.push(k);
     for (const f of cell.grants?.facility ?? []) state.facilities[f] = (state.facilities[f] ?? 0) + 1;
   }
   refreshTech(def, state);
+}
+
+/** 시작 프리셋의 연구 (개발용 1년차 2월 시작 등, S1-c): 칸 진척(비율, 이미 받은 선물 포함)을 부족이 workedMonths에 일한 것으로 기록하고 목표를 정한다 */
+export function presetResearch(def: ChapterDefinition, state: GameState, r: NonNullable<import('../types').StartPreset['research']>): void {
+  ensureTech(def, state);
+  for (const { id, share, workedMonths } of r.progress ?? []) {
+    const cell = findCell(def, id);
+    const c = cellState(state, id);
+    const want = Math.min(cellWork(cell), share * cellWork(cell));
+    const add = Math.max(0, want - c.progress);
+    if (add <= EPS) continue;
+    c.progress += add;
+    c.costPaid = true;
+    const per = workedMonths.length ? add / workedMonths.length : add;
+    for (const month of workedMonths.length ? workedMonths : [state.month]) c.log.push({ kind: 'work', amount: per, month });
+  }
+  refreshTech(def, state);
+  if (r.target !== undefined) state.research.target = r.target;
 }
 
 /** 칸 상태를 다시 맞춘다 (열림은 되돌아가지 않는다) */
@@ -97,48 +117,21 @@ export function refreshTech(def: ChapterDefinition, state: GameState): void {
   }
 }
 
-/** 부족이 전략으로 이 칸에서 마지막으로 일한 달 (일 기록 'work'·'winter'만. 선물·저절로 나아간 몫은 세지 않는다) */
-export function lastWorked(c: TechCellState): number | undefined {
-  let at: number | undefined;
-  for (const l of c.log) if ((l.kind === 'work' || l.kind === 'winter') && (at === undefined || l.month > at)) at = l.month;
-  return at;
-}
-
-/** 이어 가던 칸 (§B4.4, 2026-11-27): 켜지지 않은 칸 중 가장 최근에 전략으로 고른(부족이 직접 일한) 칸.
- *  열림·진행 중 칸만 된다(잠긴 칸은 안 됨). 선물로만 찬 칸은 되지 않는다. 마지막에 고른 칸이 켜졌으면 그 전에 고르다 만 칸,
- *  그런 칸이 없으면 없다. 같은 달이면 장 정의 순서.
- *  일 기록(log)에서 읽는다 — 세이브 v7의 lastProgress는 선물에도 바뀌었으므로 쓰지 않는다 */
-export function continuingCell(def: ChapterDefinition, state: GameState): Id | undefined {
-  let best: Id | undefined;
-  let at = -Infinity;
-  for (const cell of def.tech.cells) {
-    const c = peekCell(state, cell.id);
-    if (c.status !== 'open' && c.status !== 'active') continue;
-    const m = lastWorked(c);
-    if (m !== undefined && m > at) {
-      at = m;
-      best = cell.id;
-    }
-  }
-  return best;
-}
-
-/** 칸에 진척을 더한다. 선물은 칸의 상한까지, 모두 칸의 철 수까지. 실제로 더한 양을 돌려준다 */
+/** 칸에 진척을 더한다 (일 단위). 선물은 칸의 상한까지, 모두 칸의 일의 양까지. 실제로 더한 양을 돌려준다.
+ *  잠긴 칸에는 선물만 붙는다(선물이 칸을 연다, §B3.4) */
 export function addTechProgress(ctx: RunCtx, id: Id, amount: number, kind: TechLogEntry['kind'], by?: Id): number {
   const { def, state } = ctx;
   const cell = findCell(def, id);
   const c = cellState(state, id);
   if (c.status === 'done' || amount <= EPS) return 0;
-  let add = Math.min(amount, cell.seasons - c.progress);
+  let add = Math.min(amount, cellWork(cell) - c.progress);
   if (kind === 'gift') add = Math.min(add, giftCap(def, cell) - c.gifted);
   if (add <= EPS) return 0;
   c.progress += add;
   if (kind === 'gift') c.gifted += add;
-  // 마지막으로 전략으로 일한 달: 선물·저절로 나아간 몫은 바꾸지 않는다 (§B3.3, 이어 가던 칸은 log에서 읽는다)
-  if (kind === 'work' || kind === 'winter') c.lastProgress = state.month;
   c.log.push({ kind, ...(by ? { by } : {}), amount: add, month: state.month });
   refreshTech(def, state);
-  if (c.status !== 'locked' && c.progress >= cell.seasons - EPS) completeCell(ctx, id);
+  if (c.status !== 'locked' && c.progress >= cellWork(cell) - EPS) completeCell(ctx, id);
   return add;
 }
 
@@ -148,14 +141,15 @@ function techLine(state: GameState, key: string, params: Record<string, number |
   currentReport(state).lines.push({ key, params, group: 'growth' });
 }
 
-/** 칸이 켜진다: 지식·시설을 주고, 작은 잔치(결속), 연대기, 뒤 칸이 열린다 */
+/** 칸이 켜진다: 지식·시설을 주고, 작은 잔치(결속), 연대기, 뒤 칸이 열린다. 연구 목표였으면 목표가 빈다(⓪단계) */
 function completeCell(ctx: RunCtx, id: Id): void {
   const { def, state } = ctx;
   const cell = findCell(def, id);
   const c = cellState(state, id);
   c.status = 'done';
-  c.progress = cell.seasons;
+  c.progress = cellWork(cell);
   c.doneMonth = state.month;
+  if (state.research?.target === id) delete state.research.target;
   for (const k of cell.grants?.knowledge ?? []) if (!state.knowledge.has.includes(k)) grantKnowledge(ctx, k);
   for (const f of cell.grants?.facility ?? []) raiseFacility(ctx, f, 1);
   addCohesion(state, def, def.balance.tech.doneCohesion, 'tech.done');
@@ -167,21 +161,26 @@ function completeCell(ctx: RunCtx, id: Id): void {
 
 // ── 시작 비용 ──
 
-/** 이 칸을 이번 턴에 시작(또는 이어서)할 수 있는가: 시작 철, 처음이면 비용 */
+/** 이 칸에 이번 턴 연구 일을 붙일 수 있는가: 열려 있고, 시작 철, 처음이면 비용 */
 export function canStartCell(def: ChapterDefinition, state: GameState, id: Id): boolean {
-  const cell = findCell(def, id);
-  const c = peekCell(state, id);
-  if (c.status !== 'open' && c.status !== 'active') return false;
-  if (cell.startSeasons && c.progress <= EPS && !cell.startSeasons.includes(monthDef(def, state).season)) return false;
-  if (c.costPaid || !cell.cost) return true;
-  const k = cell.cost;
-  for (const [g, n] of Object.entries(k.goods ?? {})) if ((state.stores.goods[g] ?? 0) < n) return false;
-  if ((k.firewoodKg ?? 0) > state.stores.firewood) return false;
-  if ((k.foodKg ?? 0) > totalKg(state.stores.food)) return false;
-  return true;
+  return startBlock(def, state, id) === undefined;
 }
 
-/** 처음 시작하는 턴에 비용을 낸다 */
+/** 연구 일을 붙일 수 없는 까닭: locked(잠김) / season(시작할 수 있는 철이 아님) / cost(비용 모자람) */
+export function startBlock(def: ChapterDefinition, state: GameState, id: Id): 'locked' | 'season' | 'cost' | undefined {
+  const cell = findCell(def, id);
+  const c = peekCell(state, id);
+  if (c.status !== 'open' && c.status !== 'active') return 'locked';
+  if (cell.startSeasons && c.progress <= EPS && !cell.startSeasons.includes(monthDef(def, state).season)) return 'season';
+  if (c.costPaid || !cell.cost) return undefined;
+  const k = cell.cost;
+  for (const [g, n] of Object.entries(k.goods ?? {})) if ((state.stores.goods[g] ?? 0) < n) return 'cost';
+  if ((k.firewoodKg ?? 0) > state.stores.firewood) return 'cost';
+  if ((k.foodKg ?? 0) > totalKg(state.stores.food)) return 'cost';
+  return undefined;
+}
+
+/** 처음 일하는 턴에 비용을 낸다 */
 export function payCellCost(ctx: RunCtx, id: Id): void {
   const { def, state } = ctx;
   const cell = findCell(def, id);
@@ -202,67 +201,102 @@ export function payCellCost(ctx: RunCtx, id: Id): void {
   if (k.foodKg) ledger(state, 'food', -eat(def, state.stores.food, k.foodKg, monthDef(def, state).temp), source);
 }
 
+// ── 연구 목표 ──
+
+/** 아직 연구 목표를 정할 수 없는 때: 1년차 첫 달(살아남기, §C2.2). 달 턴에만 */
+export function researchClosed(def: ChapterDefinition, state: GameState): boolean {
+  return state.work.turn.kind === 'month' && state.month < def.balance.research.opensMonth;
+}
+
+/** 연구 목표를 정한다 (명령 setResearch, 효과 research). 켜진 칸·없는 칸은 거부 */
+export function setResearchTarget(def: ChapterDefinition, state: GameState, target: Id | 'rest'): string | undefined {
+  if (target !== 'rest') {
+    if (!def.tech.cells.some((c) => c.id === target)) return 'error.unknownCell';
+    if (isCellDone(state, target)) return 'error.cellDone';
+  }
+  state.research ??= { carry: 0 };
+  state.research.target = target;
+  return undefined;
+}
+
+/** 이번 턴 연구 가속 (§C3.1): 고른 전략의 researchBoost 중 가장 큰 것 하나. 'crew'는 그 전략 무리 중 살아 있는 사람 수 */
+export function researchBoostOf(def: ChapterDefinition, state: GameState): number {
+  let best = 0;
+  for (const e of state.work.plan) {
+    if (e.slot === 'research') continue;
+    const b = findPolicy(def, e.bound.policyId).researchBoost;
+    const n = b === 'crew' ? e.bound.crew.filter((id) => state.people[id]?.alive).length : (b ?? 0);
+    best = Math.max(best, n);
+  }
+  return best;
+}
+
+/** 이번 턴 한 사람이 쌓는 일 (턴의 달 수 / 한 철의 달 수) */
+export function researchRate(def: ChapterDefinition, state: GameState): number {
+  return state.work.turn.months / def.balance.tech.monthsPerSeason;
+}
+
 // ── 턴 정산 ──
 
-/** 턴 정산에서 칸 진척: 고른 칸 + 저장분으로 버틴 겨울의 더한 몫, 이어 가던 칸의 저절로 진행(균형 규칙), 신석기 판정 */
-export function settleTech(ctx: RunCtx): void {
+/** 턴 정산에서 연구: 연구 무리(+ 가속 하나) × 턴의 철 + 넘긴 몫을 이번 턴 칸에. 칸이 켜지면 남은 일의 절반을 넘긴다
+ *  (한 턴에 켜지는 칸은 하나: 남은 몫은 같은 턴에 다음 칸으로 가지 않는다). 쉬는 턴은 기록만. 신석기 판정 */
+export function settleResearch(ctx: RunCtx): void {
   const { def, state } = ctx;
-  const w = state.work;
-  const b = def.balance.tech;
-  const rate = w.turn.months / b.monthsPerSeason;
-  const policies = w.plan.map((e) => findPolicy(def, e.bound.policyId));
-  const worked = policies.find((p) => p.tech)?.tech;
-  const hasGrowth = w.plan.some((e) => e.slot === 'growth');
-  const hasMajor = w.plan.some((e) => e.slot === 'major');
-  // 이어 가던 칸은 이번 턴 일손 진척 전에 정한다
-  const cont = continuingCell(def, state);
-
-  if (worked) {
-    const add = addTechProgress(ctx, worked, rate, 'work');
-    const bonus = policies.reduce((a, p) => a + (p.techBonus ?? 0), 0);
-    const extra = bonus > 0 ? addTechProgress(ctx, worked, bonus, 'winter') : 0;
-    if (add + extra > EPS && peekCell(state, worked).status !== 'done') techLine(state, 'line.tech.work', { cell: cellLabel(worked), pct: pctOf(def, state, worked) });
-  }
-  // 균형 규칙 (§B4.4): 다른 발전이나 큰 일을 고른 턴에 이어 가던 칸이 절반 속도로. "발전하지 않는다" 턴에는 없다
-  if (cont && cont !== worked && (hasGrowth || hasMajor)) {
-    const add = addTechProgress(ctx, cont, rate * b.driftRate, 'drift');
-    if (add > EPS && peekCell(state, cont).status !== 'done') techLine(state, 'line.tech.drift', { cell: cellLabel(cont), pct: pctOf(def, state, cont) });
+  const r = (state.research ??= { carry: 0 });
+  const entry = state.work.plan.find((e) => e.slot === 'research');
+  if (r.target === 'rest' && !entry) state.counters['research.rest'] = (state.counters['research.rest'] ?? 0) + 1;
+  if (entry) {
+    const id = findPolicy(def, entry.bound.policyId).tech!;
+    const crewN = entry.bound.crew.filter((x) => state.people[x]?.alive).length;
+    const work = (crewN + researchBoostOf(def, state)) * researchRate(def, state);
+    const carried = r.carry;
+    r.carry = 0;
+    const from = pctOf(def, state, id);
+    const addC = carried > EPS ? addTechProgress(ctx, id, carried, 'carry') : 0;
+    const addW = addTechProgress(ctx, id, work, 'work');
+    if (peekCell(state, id).status === 'done') {
+      const left = carried + work - addC - addW;
+      if (left > EPS) r.carry = left * def.balance.research.carryShare;
+      // 결과 화면 "돌창 손질 50% → 100% · 켜짐": 켜짐 줄에 이번 턴 시작 %
+      const done = currentReport(state).lines.find((l) => l.key === 'line.tech.done' && (l.params?.['cell'] as { key?: string } | undefined)?.key === `tech.${id}`);
+      if (done) done.params = { ...done.params, from };
+    } else if (addC + addW > EPS) techLine(state, 'line.tech.work', { cell: cellLabel(id), from, pct: pctOf(def, state, id) });
   }
   refreshTech(def, state);
 
-  // 신석기 (§B3.5): 갈래 둘의 끝이 켜지면. 같은 턴에 켜진 셋째 갈래도 센다
+  // 신석기 (§B3.5, S2에서 세 과제로): 갈래 둘의 끝이 켜지면
   const done = branchesDone(def, state);
-  if (done.length >= b.neolithicBranches && state.flags['neolithic'] === undefined) {
+  if (done.length >= def.balance.tech.neolithicBranches && state.flags['neolithic'] === undefined) {
     setFlag(state, 'neolithic', true);
     for (const br of done) setFlag(state, `neolithic.${br}`, true);
     techLine(state, 'line.tech.neolithic', {});
   }
 }
 
-function pctOf(def: ChapterDefinition, state: GameState, id: Id): number {
-  return Math.floor((peekCell(state, id).progress / findCell(def, id).seasons) * 100 + 1e-6);
+export function pctOf(def: ChapterDefinition, state: GameState, id: Id): number {
+  return Math.floor((peekCell(state, id).progress / cellWork(findCell(def, id))) * 100 + 1e-6);
 }
 
-// ── 장 정의에서 칸 전략 만들기 ──
+// ── 장 정의에서 연구 항목 만들기 ──
 
-/** 칸마다 발전 전략 하나: 그 갈래의 "다음 칸"일 때만 후보, 칸이 정한 인원이 마을 안에서 일한다 (두 턴 종류 모두) */
-export function cellPolicies(def: Pick<ChapterDefinition, 'tech' | 'balance'>): PolicyTemplate[] {
+/** 칸마다 연구 항목 하나 (후보가 아니다: previewPlan이 연구 목표에서 붙인다). 무리는 마을 안에서 일하고,
+ *  크기는 previewPlan이 정한다(기본 balance.research.crew, 남는 만큼으로 준다). 열쇠 사람이 이끈다 */
+export function researchPolicies(def: Pick<ChapterDefinition, 'tech' | 'balance'>): PolicyTemplate[] {
+  const max = Math.max(...Object.values(def.balance.research.crew));
   return def.tech.cells.map((cell) => ({
-    id: cellPolicyId(cell.id),
-    slot: 'growth',
+    id: researchPolicyId(cell.id),
+    slot: 'research',
     turn: 'any',
     category: `branch.${cell.branch}`,
-    appearsWhen: [{ type: 'tech', id: cell.id, next: true }],
-    priority: def.balance.tech.cellPriority.month,
-    // 계절 턴 높이. 이어 가기(+projectBonus)는 후보 점수에서 준다: 부족이 직접 일한 칸만 (generateCandidates)
-    relevance: [{ when: [{ type: 'turnKind', in: ['season'] }], add: def.balance.tech.cellPriority.season - def.balance.tech.cellPriority.month }],
+    appearsWhen: [],
+    priority: 0,
     cooldown: 0,
     tech: cell.id,
-    crew: { min: cell.crew.adults, max: cell.crew.adults, keepHome: 0, atHome: true },
+    crew: { min: 1, max, keepHome: 0, atHome: true },
     ...(cell.crew.person ? { leader: cell.crew.person } : {}),
     ...(cell.crew.fallback ? { leaderFallback: cell.crew.fallback } : {}),
     scene: cell.scene,
-    // 턴의 첫 단계(1년차는 상순, 계절 턴은 초입)에 칸 일 서술 한 줄
+    // 턴의 첫 단계(1년차는 상순, 계절 턴은 초입)에 연구 서술 한 줄
     steps: { early: [{ kind: 'narrate', effects: [{ type: 'line', key: `tech.${cell.id}.work` }] }] },
   }));
 }

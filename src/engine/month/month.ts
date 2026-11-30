@@ -1,8 +1,8 @@
 // 한 달의 상태 기계 (DESIGN.md §4)
 //
-// 월초(startMonth) → [월초 사건 결정] → 전략 고르기(choosePlan: 식량 + 발전, 또는 큰 일)
+// 월초(startMonth) → [월초 사건 결정] → 전략 고르기(choosePlan: 식량 + 마을 일, 또는 큰 일. 연구는 연구 목표에서 붙는다)
 //   → 상순 → 중순 → 하순 → 정산 을 다음 결정 지점까지 미리 계산한다 (run)
-//   순마다: 식량(또는 큰 일)의 단계 → 발전의 단계 → 마을 소식 → 마을 살림. 중간 사건은 한 순에 하나
+//   순마다: 식량(또는 큰 일)의 단계 → 마을 일의 단계 → 연구 → 마을 소식 → 마을 살림. 중간 사건은 한 순에 하나
 //   → 결정 지점(중간 사건, 남은 고기 처리)에서 멈춘다 → chooseOption → 이어서 계산
 // 정산 뒤 nextMonth → 다음 달 월초
 //
@@ -10,7 +10,7 @@
 
 import type { ChapterDefinition, EventSlot, FoodLot, GameState, Id, LedgerLine, Line, LineGroup, MonthWork, Phase, PhaseReport, PlanEntry, PolicyStep, SceneSpec, TurnInfo } from '../types';
 import { isSeasonTurn, turnAt } from './turn';
-import { ensureTech, payCellCost, settleTech } from '../tech/tech';
+import { ensureTech, payCellCost, settleResearch } from '../tech/tech';
 import { PHASES } from '../types';
 import { allTrue, firewoodDays, foodDays, matchPerson } from '../conditions/evaluate';
 import {
@@ -87,10 +87,10 @@ function closeReport(state: GameState): void {
   if (r) r.to = { food: totalKg(state.stores.food), firewood: state.stores.firewood };
 }
 
-/** 전략의 줄이 속할 무리: 발전 → 'growth', 원정 → 'crew', 그 밖은 'village' */
+/** 전략의 줄이 속할 무리: 연구 → 'growth', 원정 → 'crew', 그 밖은 'village' */
 function entryGroup(def: ChapterDefinition, e: PlanEntry | undefined): LineGroup {
   if (!e) return 'village';
-  if (e.slot === 'growth') return 'growth';
+  if (e.slot === 'research') return 'growth';
   const p = findPolicy(def, e.bound.policyId);
   return e.bound.crew.length > 0 && !p.crew?.atHome ? 'crew' : 'village';
 }
@@ -189,7 +189,7 @@ function openEvent(def: ChapterDefinition, state: GameState, eventId: Id, slot: 
 
 // ── 방침 실행 ──
 
-/** 이번 달 전략을 정한다: 식량 1개 + 발전 0~1개, 또는 큰 일 1개 (후보 uid) */
+/** 이번 턴 전략을 정한다: 식량 1개 + 마을 일 1개, 또는 큰 일 1개 (후보 uid). 연구 항목은 previewPlan이 붙인다 */
 export function choosePlan(def: ChapterDefinition, state: GameState, uids: readonly Id[]): string | undefined {
   if (state.step !== 'policy') return 'error.wrongStep';
   const preview = previewPlan(def, state, uids);
@@ -199,7 +199,7 @@ export function choosePlan(def: ChapterDefinition, state: GameState, uids: reado
     const p = findPolicy(def, e.bound.policyId);
     if (p.cooldown > 0) state.cooldowns[p.id] = state.turn + p.cooldown;
     if (p.once) state.usedOnce.push(p.id);
-    // 발전 칸: 처음 시작하는 턴에 비용을 낸다
+    // 연구 칸: 처음 일하는 턴에 비용을 낸다
     if (p.tech) payCellCost(runCtx(def, state, {}, `tech.${p.tech}`, 'growth'), p.tech);
   }
   run(def, state);
@@ -593,8 +593,8 @@ function settle(def: ChapterDefinition, state: GameState): void {
   for (const k of def.knowledge) {
     if (!state.knowledge.has.includes(k.id) && (state.knowledge.progress[k.id] ?? 0) >= k.need) grantKnowledge(ctx, k.id);
   }
-  // 발전 나무: 고른 칸의 진척, 이어 가던 칸, 신석기 (§B3, §B4.4)
-  settleTech({ ...ctx, group: 'growth' });
+  // 연구: 이번 턴 칸의 진척, 켜짐과 넘긴 몫, 신석기 (§C3)
+  settleResearch({ ...ctx, group: 'growth' });
 
   // 결속이 낮은 채 넘긴 턴 (분열 판정): 달 턴 1, 계절 턴 1.5 — 결말 계수 3 = 석 달 또는 철 둘 (§B6.4)
   const low = state.cohesion < def.balance.cohesion.lowThreshold;

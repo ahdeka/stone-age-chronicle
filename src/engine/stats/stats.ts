@@ -1,5 +1,5 @@
 // 스탯 = 기본값(balance) → add 합 → mul 곱 (DESIGN.md §4.4)
-// 출처: 장 전역, 달, 지금 순의 날씨, 거처, 지식, 시설, 단서, 이번 달 전략(두 칸 모두), 임시 모디파이어.
+// 출처: 장 전역, 달, 지금 순의 날씨, 거처, 지식, 시설, 단서, 이번 턴 전략(식량·마을 일·큰 일·연구), 임시 모디파이어.
 // 출처가 기록되므로 UI에서 "왜 이 값인가"를 보여 줄 수 있다.
 
 import type { ChapterDefinition, GameState, ModifierDef, StatKey } from '../types';
@@ -39,9 +39,7 @@ function collect(def: ChapterDefinition, state: GameState): SourcedMod[] {
   for (const e of state.work.plan) push(`policy.${e.bound.policyId}`, findPolicy(def, e.bound.policyId).monthMods);
   // 켜진 발전 칸의 덧붙는 보정 (§B1: 새 행동에 덧붙을 때만)
   for (const cell of def.tech.cells) if (state.tech[cell.id]?.status === 'done') push(`tech.${cell.id}`, cell.mods);
-  // 계절 턴의 "발전하지 않는다": 발전 인원이 식량에 붙는다 (식량 전략만 고른 턴, §B4.1)
-  const plan = state.work.plan;
-  if (state.work.turn.kind === 'season' && plan.length > 0 && plan.every((e) => e.slot === 'food')) push('tech.none', def.balance.tech.noGrowthMods);
+
   for (const t of state.modifiers) out.push({ source: t.source, mod: t.mod });
   return out;
 }

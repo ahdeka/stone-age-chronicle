@@ -10,27 +10,43 @@ export const ch1AgeBands: AgeBandDef[] = [
   { id: 'elder', fromAge: 50, foodPerMonth: 25, labor: 0.5, vulnerable: true },
 ];
 
+/** 계절 턴 마을 살림 수확 배율 (S1-b, DESIGN.md §C9): 한 철 내내 마을 둘레를 넓게 오가며 거둔다.
+ *  계절 턴에만 마을 수확 스탯(yield.*)에 곱한다. 1년차 달 턴에는 없다 */
+export const ch1SeasonYield: Record<'spring' | 'summer' | 'autumn' | 'winter', number> = {
+  spring: 1.7,
+  summer: 1.2,
+  autumn: 1.3,
+  winter: 2.2,
+};
+/** 배율을 받는 마을 수확 스탯 */
+export const ch1SeasonYieldStats = ['yield.gather', 'yield.fish', 'yield.fish_run', 'yield.eggs', 'yield.greens', 'yield.nuts', 'yield.snare', 'yield.winter_fish'] as const;
+
 export const ch1Balance: ChapterBalance = {
   ...commonBalance,
   monthLimit: 60,
   /** 1년차는 한 달 한 턴, 2년차부터 한 철 한 턴 (DESIGN.md §B2) */
   turn: { seasonFromYear: 2, maxSeasonMonths: 3, eventsPerSeason: 1 },
-  /** 발전 나무 (DESIGN.md §B3, §B4). 수치는 시험값 — R5에서 맞춘다 */
+  /** 발전 나무 (DESIGN.md §B3, §C3). 수치는 시험값 — S5에서 맞춘다 */
   tech: {
     monthsPerSeason: 3,
     giftMaxShare: 0.5,
-    driftRate: 0.5,
-    // 1년차는 작은 발전과 같은 높이(부족이 직접 일한 칸만 이어 가기 +30), 계절 턴은 칸뿐 (2026-11-26 1년차 겨울 준비 복구)
-    cellPriority: { month: 26, season: 1000 },
-    // 1년차 칸 무리는 절반(내림, 최소 2명: 장인 + 1명 수준)
-    monthCrew: { share: 0.5, min: 2 },
-    // 1년차 9~2월: 겨울 준비 작은 발전 +15
-    prepBonus: { seasons: ['autumn', 'winter'], add: 15 },
-    cellSlots: { month: 1, season: 3 },
     neolithicBranches: 2,
     doneCohesion: 2,
-    // "발전하지 않는다" 철: 발전 인원이 식량에 붙어 마을 수확 +10% (§B4.1)
-    noGrowthMods: [
+  },
+  /** 연구 (§C3.1): 무리 1년차 1명 · 계절 턴 3명 (S1-b: 1년차 둘째 칸은 "연구에 박차"로), 남은 일 절반 넘김, 저장분 버티기 +3명 */
+  research: {
+    crew: { month: 1, season: 3 },
+    carryShare: 0.5,
+    winterStoresBoost: 3,
+    // 3월(게임 첫 달)은 연구 없이 살아남기. 4월 첫 갈래 사건이 첫 목표를 정한다 (§C2.2)
+    opensMonth: 2,
+  },
+  /** 마을 일 (§C4) */
+  village: {
+    // 1년차 9~2월: 겨울 준비 마을 일 +15 (예전 tech.prepBonus 자리)
+    prepBonus: { seasons: ['autumn', 'winter'], add: 15 },
+    // "아무것도 하지 않음": 마을 살림 수확 +10% (예전 "발전하지 않는다"의 noGrowthMods)
+    idleMods: [
       { stat: 'yield.gather', op: 'mul', value: 1.1 },
       { stat: 'yield.fish', op: 'mul', value: 1.1 },
       { stat: 'yield.greens', op: 'mul', value: 1.1 },
@@ -76,6 +92,7 @@ export const ch1Balance: ChapterBalance = {
     /** 배급이 다 차면 결속이 평소(봄 시작값 55)까지 돌아온다 (DESIGN.md §10.6, ③a) */
     recoverCohesion: { perPhase: 1, upTo: 55 },
     recoverPerPhase: 5,
+    chosenRecoverPerPhase: 2,
     collapseDays: { vulnerable: 12, others: 25 },
     collapseChance: 0.03,
     collapseSlopeDays: 30,

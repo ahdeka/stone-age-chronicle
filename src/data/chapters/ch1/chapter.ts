@@ -9,11 +9,12 @@ import { ch1Months } from './calendar';
 import { ch1Events } from './events';
 import { ch1Narratives } from './narratives';
 import { ch1Policies } from './policies';
-import { ch1AutumnPreset, ch1SpringPreset, ch1Year2SpringPreset } from './preset';
+import { ch1AutumnPreset, ch1SpringPreset, ch1Year1FebPreset, ch1Year2SpringPreset } from './preset';
 import { ch1Theme } from './theme';
 import { ch1SeasonEvents, ch1SeasonNarratives, ch1SeasonPolicies } from './season';
 import { ch1Tech, ch1TechNarratives, ch1TechPolicies } from './tech';
-import { cellPolicies } from '../../../engine';
+import { ch1VillageEvents, ch1VillageNarratives, ch1VillagePolicies } from './village';
+import { researchPolicies } from '../../../engine';
 import {
   ch1Ailments,
   ch1Animals,
@@ -49,9 +50,9 @@ export const ch1: ChapterDefinition = {
   tech: ch1Tech,
   clues: ch1Clues,
   content: {
-    policies: [...ch1Policies, ...ch1SeasonPolicies, ...ch1TechPolicies, ...cellPolicies({ tech: ch1Tech, balance: ch1Balance })],
-    events: [...ch1Events, ...ch1SeasonEvents],
-    narratives: [...ch1Narratives, ...ch1SeasonNarratives, ...ch1TechNarratives],
+    policies: [...ch1Policies, ...ch1SeasonPolicies, ...ch1TechPolicies, ...ch1VillagePolicies, ...researchPolicies({ tech: ch1Tech, balance: ch1Balance })],
+    events: [...ch1Events, ...ch1SeasonEvents, ...ch1VillageEvents],
+    narratives: [...ch1Narratives, ...ch1SeasonNarratives, ...ch1TechNarratives, ...ch1VillageNarratives],
     endings: [
       { id: 'ruin_extinct', kind: 'defeat', priority: 100, check: [{ type: 'population', max: 0 }] },
       { id: 'ruin_split', kind: 'defeat', priority: 90, check: [{ type: 'counter', id: 'low_cohesion_months', min: 3 }] },
@@ -72,6 +73,6 @@ export const ch1: ChapterDefinition = {
   hooks: { villageNarrative: 'village_work' },
   globalMods: ch1GlobalMods,
   balance: ch1Balance,
-  presets: [ch1SpringPreset, ch1AutumnPreset, ch1Year2SpringPreset],
+  presets: [ch1SpringPreset, ch1AutumnPreset, ch1Year2SpringPreset, ch1Year1FebPreset],
   theme: ch1Theme,
 };

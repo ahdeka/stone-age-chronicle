@@ -146,6 +146,46 @@ export const ch1Year2SpringPreset: StartPreset = {
   techDone: [{ id: 'grinding_stone', workedMonths: [4, 5, 6] }],
 };
 
+const F = 'preset.year1_feb';
+
+/** 숨은 개발용 시작: 1년차 2월(얼음달) 월초, 넘어가기 직전 (S1-c, DESIGN §C10 "year1_feb"). 개발 모드 주소 ?preset=year1_feb.
+ *  값은 S1 규칙(winter_fish 6.5, 계절 배율 봄 1.7 · 여름 1.2 · 가을 1.3 · 겨울 2.2)으로 돈 sure 100판의 게임 달 12 월초 p50
+ *  (`npm run sim -- --games 100 --strategy sure --turns 12 --at-month 12`, 2026-11-30):
+ *  34명(어른 18 · 노인 4 · 아이 12, 사망 p50 0), 식량 p50 3kg = 0.1일치(p10 0 · p90 12.6일치), 장작 p50 1,092kg, 결속 p50 56,
+ *  천막(100판), 장작 덧집 1(100판), 지식 가죽옷 짓기 · 얼음 낚시 · 고기 말리기 · 끌개 엮기(89판), 가죽 3 · 그물 3,
+ *  켜진 칸 갈돌(100판), 연구 목표 돌창 손질 67%(100판), 끌개 50%(끌개 엮기 선물, 100판).
+ *  짐승은 1월 말 상태(2월 첫 순의 세계 변화가 그 위에 걸린다): 순록 남쪽, 늑대 떠돎(64판), 곰 북쪽 굴에서 겨울잠, 붉은사슴 흩어짐, 물고기 드묾 */
+export const ch1Year1FebPreset: StartPreset = {
+  ...ch1SpringPreset,
+  id: 'year1_feb',
+  hidden: true,
+  presentation: {
+    ...ch1SpringPreset.presentation,
+    introLines: lines(F),
+    tagline: `${F}.tagline`,
+    chronicleOpening: `${F}.chronicle`,
+  },
+  elapsedMonths: 11,
+  people: ch1People,
+  food: [{ kind: 'dried_meat', kg: 3 }],
+  firewood: 1090,
+  goods: { hide: 3, bear_hide: 0, spear: 14, knife: 9, net: 3, willow_bark: 0 },
+  cohesion: 56,
+  animals: {
+    reindeer: { state: 'south', known: true, vars: {} },
+    wolves: { state: 'roaming', known: true, vars: {} },
+    bear: { state: 'denning', at: 'north_cave', known: false, vars: {} },
+    red_deer: { state: 'scattered', known: false, vars: {} },
+    fish: { state: 'scarce', known: true, vars: {} },
+  },
+  knowledge: ['fur_clothes', 'ice_fishing', 'meat_drying', 'sled'],
+  facilities: { wood_shed: 1 },
+  // 갈돌: 4월 첫 갈래 선물 1/3 뒤 연구 무리 1명이 5~8월에 일해 켬
+  techDone: [{ id: 'grinding_stone', workedMonths: [2, 3, 4, 5, 6] }],
+  // 돌창 손질: 9월부터 한 달 1/3씩 (일 3 중 2 = 67%)
+  research: { target: 'stone_spear', progress: [{ id: 'stone_spear', share: 2 / 3, workedMonths: [6, 7, 8, 9, 10, 11] }] },
+};
+
 /** 숨은 시작: 시험 플레이 재현 테스트용 늦가을 (낙엽달). 화면의 시작에는 나오지 않는다 */
 export const ch1AutumnPreset: StartPreset = {
   ...ch1SpringPreset,

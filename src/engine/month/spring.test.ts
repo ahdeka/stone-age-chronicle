@@ -1,6 +1,6 @@
 // 봄 시작 첫 해의 엔진 규칙 (DESIGN.md §15.3): 봄 프리셋, 계절 수확, 말리기, 장작 한계, 묻은 고기 후보, 짐꾼
 import { describe, expect, it } from 'vitest';
-import { ch1, finishMonth, newGame, pick, run, springGame } from '../../test/fixtures';
+import { ch1, finishMonth, idleUid, newGame, pick, run, springGame } from '../../test/fixtures';
 import { calendarDate } from '../core/lookup';
 import { applyEffects } from '../effects/apply';
 import { runCtx, leftoverAvailable, chooseOption } from './month';
@@ -73,7 +73,7 @@ describe('묻은 고기 회수와 짐꾼 (S9, S10)', () => {
     expect(rec.length).toBeGreaterThan(0);
     for (const c of rec) expect(['reindeer_ford', 'north_forest']).toContain(c.place);
     // 고르면 그 곳이 이번 달의 곳이 된다
-    const chosen = run(ch1, s, { type: 'choosePlan', uids: [rec[0]!.uid] });
+    const chosen = run(ch1, s, { type: 'choosePlan', uids: [rec[0]!.uid, idleUid(ch1, s)] });
     expect(chosen.work.plan[0]!.place).toBe(rec[0]!.place);
   });
 

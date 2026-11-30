@@ -3,22 +3,39 @@
 // 결속 경로별 집계(work.cohesionBy), 겨울 전(봄~가을) 사망과 월초 식량 며칠치.
 // R1-c(2026-11-26): 턴 단위로 돈다(1년차 달 12턴 + 2년차부터 철). 해별 지표: 사망, 배급 감축·굶주림 순 비율,
 // 해 끝 켜진 칸 수와 결속, 신석기. 목표치는 R5에서 정한다(DESIGN.md §B7).
+// S1-a(2026-11-30): 연구 목표와 마을 일 (§C3 · §C4). sure: 연구 목표가 비면 지금 일할 수 있는 칸 중 남은 일이 가장 적은 칸,
+// 마을 일은 "거의 확실하다"인 겨울 준비 → 아무것도 하지 않음. random: 목표가 비거나 쉬면 열린 칸과 "쉰다" 중 무작위, 마을 일 무작위.
+// 첫 턴(1년차 3월)에는 목표를 정하지 않는다 (4월 첫 갈래 사건이 정한다, §C2.2).
+// S1-b(2026-11-30): sure의 마을 일 규칙(sureVillage, 위에서부터 처음 맞는 것): 가을 + 장작 < 다음 겨울 필요량(쌓을 수 있는 만큼) → 장작 쌓기 /
+// 식량 15일치 미만 → 배급 줄이기 / 아프거나 다친 사람(돌보기 후보가 있음) → 돌보기 / (1년차) 거의 확실한 겨울 준비 /
+// 겨울 앞 철(봄·여름·가을) + 식량 30일치 이상 → 연구에 박차 / 그 밖 아무것도 하지 않음. 철별 마을 일 선택률, 해·철별 철 끝 식량과 경제 표.
 
 import {
   applyCommand,
   availableOptions,
   calendarDate,
   candidatesBySlot,
+  canStartCell,
+  cellWork,
+  findCell,
+  findPolicy,
   firstChoice,
   planWith,
   createGame,
+  dailyFoodTotal,
   findEvent,
+  firewoodPerDay,
+  stat,
+  totalKg,
+  workingAdults,
   foodDays,
   monthDef,
   optionStatuses,
   nextInt,
   playMonth,
   population,
+  countBand,
+  ailingCount,
   seedToState,
   type BoundPolicy,
   type ChapterDefinition,
@@ -36,6 +53,53 @@ export const WINTER_MONTHS = [11, 12, 1, 2];
 const WINTER_COUNT = 3;
 /** sure 전략이 식량 전략의 기대 식량을 재는 표본 수 (상태를 복사해 다른 난수로 한 달을 돌려 본다) */
 const PROBE_SAMPLES = 2;
+
+/** sure 마을 일 규칙의 기준 (S1-b) */
+export const SURE_VILLAGE = {
+  /** 이 아래면 배급 줄이기 (식량 며칠치) */
+  rationBelowDays: 15,
+  /** 겨울 앞 철에 이 이상이면 연구에 박차 (식량 며칠치) */
+  boostFromDays: 30,
+  /** 마을 일 id: 계절 턴 / 1년차 달 턴 */
+  firewood: { season: 'village_firewood', month: 'firewood_stockpile' },
+  care: { season: 'village_care', month: 'nurse_sick' },
+  ration: 'village_ration',
+  boost: 'village_boost',
+} as const;
+
+/** 다음 겨울(겨울 달 전부)에 태울 장작 kg: 달력의 하루 소모 × 30일 × 지금 거처·옷 배율. 쌓을 수 있는 만큼(firewood.cap)까지 */
+export function winterFirewoodNeed(def: ChapterDefinition, s: GameState): number {
+  const here = monthDef(def, s).firewoodPerDay;
+  const mul = here > 0 ? firewoodPerDay(def, s) / here : 1;
+  const days = def.balance.daysPerPhase * 3;
+  const need = def.calendar.months.filter((m) => m.season === 'winter').reduce((a, m) => a + m.firewoodPerDay * days * mul, 0);
+  return Math.min(need, stat(def, s, 'firewood.cap'));
+}
+
+/** sure의 마을 일 후보 (위 규칙 순서, 맞는 것 모두). 식량 전략과 같이 고를 수 없으면 다음 것, 다 안 되면 아무것도 하지 않음 */
+export function sureVillage(def: ChapterDefinition, s: GameState, jobs: readonly BoundPolicy[]): Id[] {
+  const kind = s.work.turn.kind;
+  const season = monthDef(def, s).season;
+  const days = foodDays(def, s);
+  const has = (id: string) => jobs.find((c) => c.policyId === id)?.uid;
+  const out: (string | undefined)[] = [];
+  if (season === 'autumn' && s.stores.firewood < winterFirewoodNeed(def, s)) out.push(has(SURE_VILLAGE.firewood[kind]));
+  if (days < SURE_VILLAGE.rationBelowDays) out.push(has(SURE_VILLAGE.ration));
+  out.push(has(SURE_VILLAGE.care[kind]));
+  // 1년차: 거의 확실한 겨울 준비 중 점수가 가장 높은 것 (S1-a 규칙)
+  if (kind === 'month') out.push(jobs.filter((c) => c.hint === 'sure' && findPolicy(def, c.policyId).prep === 'winter').sort((a, b) => b.score - a.score)[0]?.uid);
+  if (season !== 'winter' && days >= SURE_VILLAGE.boostFromDays) out.push(has(SURE_VILLAGE.boost));
+  return out.filter((x): x is string => x !== undefined);
+}
+
+/** 식량 하나에 마을 일 후보를 앞에서부터 붙여 본다 (같이 고를 수 있는 첫 것, 없으면 아무것도 하지 않음) */
+function planWithFirst(def: ChapterDefinition, s: GameState, food: Id, jobs: readonly Id[]): Id[] {
+  for (const j of jobs) {
+    const p = planWith(def, s, food, j);
+    if (p[1] === j) return p;
+  }
+  return planWith(def, s, food);
+}
 
 /** 사건 선택지: '거의 확실하다' 중 첫 번째. 남은 고기는 짐꾼 */
 const surePickOption: Strategy['pickOption'] = (def, s, d, o) => {
@@ -58,22 +122,34 @@ function probeIncome(def: ChapterDefinition, s: GameState, uids: Id[], tag: stri
   return sum / PROBE_SAMPLES;
 }
 
+/** 연구 목표가 비었는가 (첫 턴은 고르지 않는다) */
+const needsTarget = (s: GameState) => s.turn > 1 && s.research.target === undefined;
+
+/** 지금 연구 일을 붙일 수 있는 칸 중 남은 일이 가장 적은 칸 (같으면 앞 칸, 앞 갈래) */
+export function cheapestCell(def: ChapterDefinition, s: GameState): Id | undefined {
+  const open = def.tech.cells.filter((c) => canStartCell(def, s, c.id));
+  const left = (id: Id) => cellWork(findCell(def, id)) - (s.tech[id]?.progress ?? 0);
+  open.sort((a, b) => left(a.id) - left(b.id) || a.order - b.order || def.tech.branches.indexOf(a.branch) - def.tech.branches.indexOf(b.branch));
+  return open[0]?.id;
+}
+
 export function makeStrategy(name: StrategyName, rng: RngState, seed = ''): Strategy {
   if (name === 'first') {
-    return { pickPlan: firstChoice.pickPlan, pickOption: (_d, _s, _x, o) => o[0]! };
+    return { pickPlan: firstChoice.pickPlan, pickOption: (_d, _s, _x, o) => o[0]!, pickResearch: (def, s) => (needsTarget(s) ? cheapestCell(def, s) : undefined) };
   }
   if (name === 'sure') {
+    // 연구: 목표가 비면 지금 일할 수 있는 칸 중 가장 싼 칸
     // 식량 칸: "거의 확실하다"인 식량·큰 일 중 기대 식량이 가장 큰 것 (없으면 마지막 식량 후보)
-    // 발전 칸: "거의 확실하다" 중 점수가 가장 높은 것. 사건 선택지는 '거의 확실하다' 중 첫 번째
+    // 마을 일: sureVillage 규칙 (S1-b). 사건 선택지는 '거의 확실하다' 중 첫 번째
     return {
+      pickResearch: (def, s) => (needsTarget(s) ? cheapestCell(def, s) : undefined),
       pickPlan: (def, s) => {
         const by = candidatesBySlot(def, s);
-        // 발전: "거의 확실하다" 중 점수(가산 포함)가 가장 높은 것 — 칸을 고정으로 먼저 고르지 않는다
-        const growth = by.growth.filter((c) => c.hint === 'sure').sort((a, b) => b.score - a.score)[0]?.uid;
+        const jobs = sureVillage(def, s, by.village);
         const plans = [...by.food, ...by.major]
           .filter((c) => c.hint === 'sure')
-          .map((c: BoundPolicy) => (by.major.includes(c) ? [c.uid] : planWith(def, s, c.uid, growth)));
-        if (plans.length === 0) return planWith(def, s, by.food[by.food.length - 1]!.uid, growth);
+          .map((c: BoundPolicy) => (by.major.includes(c) ? [c.uid] : planWithFirst(def, s, c.uid, jobs)));
+        if (plans.length === 0) return planWithFirst(def, s, by.food[by.food.length - 1]!.uid, jobs);
         if (plans.length === 1) return plans[0]!;
         let best = plans[0]!;
         let bestKg = -Infinity;
@@ -90,14 +166,21 @@ export function makeStrategy(name: StrategyName, rng: RngState, seed = ''): Stra
     };
   }
   return {
-    // 식량 하나를 무작위로, 발전은 후보 + "하지 않는다" 중 무작위로. 큰 일은 식량 후보와 같은 자리로 친다
+    // 연구: 목표가 비거나 쉬는 중이면 열린 칸과 "쉰다" 중 무작위
+    pickResearch: (def, s) => {
+      if (s.turn <= 1 || (s.research.target !== undefined && s.research.target !== 'rest')) return undefined;
+      const open = def.tech.cells.filter((c) => s.tech[c.id]?.status === 'open' || s.tech[c.id]?.status === 'active').map((c) => c.id);
+      const options: (Id | 'rest')[] = [...open, 'rest'];
+      return options[nextInt(rng, 0, options.length - 1)];
+    },
+    // 식량 하나를 무작위로, 마을 일도 무작위로. 큰 일은 식량 후보와 같은 자리로 친다
     pickPlan: (def, s) => {
       const by = candidatesBySlot(def, s);
       const main = [...by.food, ...by.major];
       const first = main[nextInt(rng, 0, main.length - 1)]!;
       if (by.major.includes(first)) return [first.uid];
-      const g = nextInt(rng, 0, by.growth.length);
-      return planWith(def, s, first.uid, by.growth[g]?.uid);
+      const g = nextInt(rng, 0, by.village.length - 1);
+      return planWith(def, s, first.uid, by.village[g]?.uid);
     },
     pickOption: (_d, _s, _x, o) => o[nextInt(rng, 0, o.length - 1)]!,
   };
@@ -120,6 +203,9 @@ export interface YearRecord {
   /** 해가 끝날 때(또는 마지막 턴) 켜진 칸 수와 결속 */
   cellsDone: number;
   cohesionEnd: number;
+  /** 그 해에 연구를 쉰 턴 · 연구가 멈춘 턴(목표 없음·사람 없음 등, 쉬기 제외) */
+  restTurns: number;
+  stalledTurns: number;
 }
 
 export interface GameRecord {
@@ -143,10 +229,109 @@ export interface GameRecord {
   presented: Record<string, number>;
   events: Record<string, number>;
   quietMonths: number;
+  /** 고른 마을 일: `${턴 종류}.${철}` → 전략 id → 턴 수 (S1-b) */
+  villagePicks: Record<string, Record<string, number>>;
+  /** 계절 턴마다의 경제 한 줄 (S1-b, README "계절 경제 현황"과 같은 항목) */
+  seasons: SeasonRow[];
+  /** --at-month: 그 게임 달 월초 상태 (S1-c, 개발용 프리셋 year1_feb의 근거) */
+  snapshot?: Snapshot;
+}
+
+/** 게임 달 월초 상태 (월초 보고 직후, 사건 · 전략 고르기 전) */
+export interface Snapshot {
+  pop: number;
+  adults: number;
+  elders: number;
+  children: number;
+  dead: number;
+  ailing: number;
+  foodKg: number;
+  foodDays: number;
+  foodLots: Record<string, number>;
+  firewood: number;
+  cohesion: number;
+  hunger: number;
+  shelter: string;
+  target: string;
+  targetPct: number;
+  cells: string[];
+  /** 칸마다 진척 % (켜지지 않은 칸만, 0 초과) */
+  cellPct: Record<string, number>;
+  facilities: string[];
+  knowledge: string[];
+  goods: Record<string, number>;
+  /** 짐승 상태 (id → 상태@곳) · 알아낸 곳 · 깃발 */
+  animals: Record<string, string>;
+  discovered: string[];
+  flags: string[];
+}
+
+function snapshotOf(def: ChapterDefinition, s: GameState): Snapshot {
+  const lots: Record<string, number> = {};
+  for (const l of s.stores.food) lots[l.kind] = (lots[l.kind] ?? 0) + l.kg;
+  const t = s.research.target;
+  const cellPct: Record<string, number> = {};
+  for (const c of def.tech.cells) {
+    const st = s.tech[c.id];
+    if (st && st.status !== 'done' && st.progress > 1e-9) cellPct[c.id] = Math.round((st.progress / cellWork(c)) * 100);
+  }
+  return {
+    pop: population(s),
+    adults: countBand(def, s, 'adult'),
+    elders: countBand(def, s, 'elder'),
+    children: countBand(def, s, 'child'),
+    dead: Object.values(s.people).filter((p) => !p.alive).length,
+    ailing: ailingCount(s),
+    foodKg: totalKg(s.stores.food),
+    foodDays: foodDays(def, s),
+    foodLots: lots,
+    firewood: s.stores.firewood,
+    cohesion: s.cohesion,
+    hunger: s.hungerStage,
+    shelter: s.shelter.kind,
+    target: t ?? '-',
+    targetPct: t && t !== 'rest' ? Math.round(((s.tech[t]?.progress ?? 0) / cellWork(findCell(def, t))) * 100) : 0,
+    cells: def.tech.cells.filter((c) => s.tech[c.id]?.status === 'done').map((c) => c.id),
+    cellPct,
+    facilities: Object.entries(s.facilities).filter(([, n]) => n > 0).map(([k, n]) => `${k}:${n}`),
+    knowledge: [...s.knowledge.has].sort(),
+    goods: { ...s.stores.goods },
+    animals: Object.fromEntries(Object.entries(s.animals).map(([k, a]) => [k, `${a.state}${a.at ? '@' + a.at : ''}${a.known ? '' : '?'}`])),
+    discovered: Object.entries(s.places).filter(([, p]) => p.discovered).map(([k]) => k).sort(),
+    flags: Object.keys(s.flags).sort(),
+  };
+}
+
+/** 해 · 철별 경제 요약 (수치는 p50, foods = 고른 식량 전략별 판 수) */
+export type EconomyRow = { games: number; foods: Record<string, number> } & Record<(typeof ECON_NUMS)[number], number>;
+export const ECON_NUMS = ['workers', 'foodCrew', 'researchCrew', 'jobCrew', 'pop', 'harvest', 'spoil', 'eaten', 'need', 'endKg', 'endDays', 'deaths'] as const;
+
+export interface SeasonRow {
+  year: number;
+  season: string;
+  food: string;
+  village: string;
+  /** 일할 사람 (철 초) */
+  workers: number;
+  /** 무리: 식량 / 연구 / 마을 일 (일할 사람 아닌 사람도 센다) */
+  foodCrew: number;
+  researchCrew: number;
+  jobCrew: number;
+  /** 철 초 인구 */
+  pop: number;
+  /** 장부: 들어온 식량(+) · 상한 것 · 먹은 양 · 필요량(철 초 인원 × 90일, 배급 100%) */
+  harvest: number;
+  spoil: number;
+  eaten: number;
+  need: number;
+  /** 철 끝 식량 kg · 며칠치 */
+  endKg: number;
+  endDays: number;
+  deaths: number;
 }
 
 /** 턴 maxTurns개를 진행한다 (1년차 한 달 = 1턴, 2년차부터 한 철 = 1턴). 결말이 나면 멈춘다 */
-export function playGame(def: ChapterDefinition, seed: string, strategy: StrategyName, maxTurns: number, presetId?: string): GameRecord {
+export function playGame(def: ChapterDefinition, seed: string, strategy: StrategyName, maxTurns: number, presetId?: string, atMonth?: number): GameRecord {
   const s = createGame(def, { seed, ...(presetId ? { presetId } : {}) });
   const strat = makeStrategy(strategy, seedToState(`strategy:${seed}`), seed);
   const rec: GameRecord = {
@@ -165,11 +350,14 @@ export function playGame(def: ChapterDefinition, seed: string, strategy: Strateg
     presented: {},
     events: {},
     quietMonths: 0,
+    villagePicks: {},
+    seasons: [],
   };
   let winterNo = 0;
   let inWinter = false;
   for (let t = 0; t < maxTurns && s.step !== 'ended'; t++) {
     if (s.step === 'settlement') applyCommand(def, s, { type: 'nextMonth' });
+    if (atMonth !== undefined && s.month === atMonth && !rec.snapshot) rec.snapshot = snapshotOf(def, s);
     const cal = monthDef(def, s).number;
     const year = calendarDate(def, s).year;
     const firstYear = year === 1;
@@ -180,12 +368,22 @@ export function playGame(def: ChapterDefinition, seed: string, strategy: Strateg
     if (firstYear) rec.startFoodDays[cal] = foodDays(def, s);
     for (const c of s.work.candidates) rec.presented[c.policyId] = (rec.presented[c.policyId] ?? 0) + 1;
     if (w) w.minFoodDays = Math.min(w.minFoodDays, foodDays(def, s));
+    const turnKind = s.work.turn.kind;
+    const seasonNow = monthDef(def, s).season;
+    const startPop = population(s);
+    const startNeed = dailyFoodTotal(def, s) * def.balance.daysPerPhase * 9;
+    const startWorkers = workingAdults(def, s);
     for (let guard = 0; guard < 50 && (s.step === 'policy' || s.step === 'decision'); guard++) {
       if (s.step === 'decision') {
         const d = s.work.decision!;
         const err = applyCommand(def, s, { type: 'chooseOption', uid: d.uid, optionId: strat.pickOption(def, s, d, availableOptions(def, s, d)) });
         if (err) throw new Error(err);
       } else {
+        const target = strat.pickResearch?.(def, s);
+        if (target !== undefined && target !== s.research.target) {
+          const err = applyCommand(def, s, { type: 'setResearch', target });
+          if (err) throw new Error(err);
+        }
         const uids = strat.pickPlan(def, s);
         for (const uid of uids) {
           const id = s.work.candidates.find((c) => c.uid === uid)!.policyId;
@@ -197,6 +395,33 @@ export function playGame(def: ChapterDefinition, seed: string, strategy: Strateg
     }
     const h = s.history[s.history.length - 1]!;
     if (h.quiet) rec.quietMonths++;
+    const slotEntry = (slot: string) => s.work.plan.find((e) => e.slot === slot);
+    const jobId = slotEntry('village')?.bound.policyId ?? (slotEntry('major') ? '(큰 일)' : '(없음)');
+    const vp = (rec.villagePicks[`${turnKind}.${seasonNow}`] ??= {});
+    vp[jobId] = (vp[jobId] ?? 0) + 1;
+    if (turnKind === 'season') {
+      const food = h.ledger.filter((l) => l.res === 'food');
+      const sum = (f: (l: (typeof food)[number]) => boolean) => food.filter(f).reduce((a, l) => a + l.delta, 0);
+      const crewOf = (slots: string[]) => s.work.plan.filter((e) => slots.includes(e.slot)).reduce((a, e) => a + e.bound.crew.length, 0);
+      rec.seasons.push({
+        year,
+        season: seasonNow,
+        food: (slotEntry('food') ?? slotEntry('major'))?.bound.policyId ?? '-',
+        village: jobId,
+        workers: startWorkers,
+        foodCrew: crewOf(['food', 'major']),
+        researchCrew: crewOf(['research']),
+        jobCrew: crewOf(['village']),
+        pop: startPop,
+        harvest: sum((l) => l.delta > 0),
+        spoil: -sum((l) => l.source === 'spoil'),
+        eaten: -sum((l) => l.source === 'upkeep.food'),
+        need: startNeed,
+        endKg: totalKg(s.stores.food),
+        endDays: foodDays(def, s),
+        deaths: s.work.deaths.length,
+      });
+    }
     for (const e of s.work.events) rec.events[e] = (rec.events[e] ?? 0) + 1;
     if (firstYear) rec.cohesion[cal] = { ...(s.work.cohesionBy ?? {}) };
     if (w) {
@@ -205,8 +430,11 @@ export function playGame(def: ChapterDefinition, seed: string, strategy: Strateg
       w.maxHunger = Math.max(w.maxHunger, s.work.maxHunger);
       w.minFoodDays = Math.min(w.minFoodDays, foodDays(def, s));
     } else if (winterNo === 0) rec.preWinterDeaths += s.work.deaths.length;
-    const y = (rec.years[year] ??= { turns: 0, deaths: 0, rationPhases: [0, 0, 0], cellsDone: 0, cohesionEnd: 0 });
+    const y = (rec.years[year] ??= { turns: 0, deaths: 0, rationPhases: [0, 0, 0], cellsDone: 0, cohesionEnd: 0, restTurns: 0, stalledTurns: 0 });
     y.turns += 1;
+    const researched = s.work.plan.some((e) => e.slot === 'research');
+    if (!researched && s.research.target === 'rest') y.restTurns += 1;
+    else if (!researched) y.stalledTurns += 1;
     y.deaths += s.work.deaths.length;
     const rp = s.work.rationPhases ?? [0, 0, 0];
     for (const i of [0, 1, 2] as const) y.rationPhases[i] += rp[i];
@@ -299,12 +527,39 @@ export function summarize(def: ChapterDefinition, recs: GameRecord[]) {
           reducedRate: ys.reduce((a, y) => a + y.rationPhases[1], 0) / Math.max(1, phases),
           starveRate: ys.reduce((a, y) => a + y.rationPhases[2], 0) / Math.max(1, phases),
           cellsDone: { p10: pct(ys.map((y) => y.cellsDone), 0.1), p50: pct(ys.map((y) => y.cellsDone), 0.5), p90: pct(ys.map((y) => y.cellsDone), 0.9) },
+          /** 해에 닿은 판 중 켜진 칸 수 분포 (0, 1, 2, …개인 판 수) */
+          cellsHist: ys.reduce<Record<number, number>>((a, y) => ((a[y.cellsDone] = (a[y.cellsDone] ?? 0) + 1), a), {}),
           cohesionEndP50: pct(ys.map((y) => y.cohesionEnd), 0.5),
+          /** 턴 중 연구를 쉰 비율 · 연구가 멈춘 비율 */
+          restRate: ys.reduce((a, y) => a + y.restTurns, 0) / Math.max(1, ys.reduce((a, y) => a + y.turns, 0)),
+          stallRate: ys.reduce((a, y) => a + y.stalledTurns, 0) / Math.max(1, ys.reduce((a, y) => a + y.turns, 0)),
         },
       ];
     }),
   );
   const neo = recs.filter((r) => r.neolithicTurn !== undefined).map((r) => r.neolithicTurn!);
+  // 철별 마을 일 선택률: `${턴 종류}.${철}` → 전략 id → 그 철 턴 중 비율
+  const villageCounts: Record<string, Record<string, number>> = {};
+  for (const r of recs) for (const [k, by] of Object.entries(r.villagePicks)) for (const [id, v] of Object.entries(by)) ((villageCounts[k] ??= {})[id] = (villageCounts[k]![id] ?? 0) + v);
+  const villagePickRate = Object.fromEntries(
+    Object.entries(villageCounts).map(([k, by]) => {
+      const all = Object.values(by).reduce((a, x) => a + x, 0);
+      return [k, { turns: all, rate: Object.fromEntries(Object.entries(by).sort((a, b) => b[1] - a[1]).map(([id, v]) => [id, v / all])) }];
+    }),
+  );
+  // 해 · 철별 경제 (계절 턴): 수치는 p50, 고른 식량 전략은 판 수
+  const seasonKeys = [...new Set(recs.flatMap((r) => r.seasons.map((x) => `${x.year}.${x.season}`)))];
+  const seasonOrder = ['spring', 'summer', 'autumn', 'winter'];
+  seasonKeys.sort((a, b) => Number(a.split('.')[0]) - Number(b.split('.')[0]) || seasonOrder.indexOf(a.split('.')[1]!) - seasonOrder.indexOf(b.split('.')[1]!));
+  const NUMS = ECON_NUMS;
+  const economy = Object.fromEntries(
+    seasonKeys.map((key) => {
+      const rows = recs.flatMap((r) => r.seasons.filter((x) => `${x.year}.${x.season}` === key));
+      const foods: Record<string, number> = {};
+      for (const x of rows) foods[x.food] = (foods[x.food] ?? 0) + 1;
+      return [key, { games: rows.length, foods, ...Object.fromEntries(NUMS.map((f) => [f, pct(rows.map((x) => x[f]), 0.5)])) } as EconomyRow];
+    }),
+  );
   return {
     games: n,
     endings,
@@ -321,5 +576,7 @@ export function summarize(def: ChapterDefinition, recs: GameRecord[]) {
     eventsPerGame: Object.fromEntries(Object.entries(events).map(([k, v]) => [k, v / n])),
     neverFired,
     quietMonthRate: recs.reduce((a, r) => a + r.quietMonths, 0) / Math.max(1, totalMonths),
+    villagePickRate,
+    economy,
   };
 }

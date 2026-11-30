@@ -1,37 +1,47 @@
-// 발전 나무 (DESIGN.md §B3, §B4.4, §B4.5, R1-b)
+// 발전 나무와 연구 (DESIGN.md §B3, §C3, S1-a). 3차 채팅 시험 플레이의 연구 장면을 재현하는 시험을 포함한다.
 
 import { describe, expect, it } from 'vitest';
-import { ch1, choose, finishMonth, keepAlive, newGame, passBriefing, pick, pickFood, run, springGame, toFirstSeason, tweakDef } from '../../test/fixtures';
-import { findPolicy, getStat, stat } from '../index';
+import { ch1, choose, finishMonth, keepAlive, newGame, passBriefing, pick, pickFood, run, springGame, STAY, toFirstSeason, tweakDef } from '../../test/fixtures';
+import { findPolicy, stat } from '../index';
 import { firstChoice, playTurn } from '../headless';
 import { generateCandidates } from '../policy/candidates';
+import { previewPlan } from '../policy/plan';
 import { applyCommand } from '../core/reduce';
-import { continuingCell, ensureTech, refreshTech } from './tech';
-import { peekCell } from './query';
-import type { ChapterDefinition, GameState, TechCellState, TechLogEntry } from '../types';
+import { ensureTech, presetCellsDone, refreshTech } from './tech';
+import { branchNext, cellWork, findCell, peekCell, researchPath } from './query';
+import type { ChapterDefinition, GameState, PolicyTemplate } from '../types';
 
 const status = (s: GameState, id: string) => peekCell(s, id).status;
 const progress = (s: GameState, id: string) => peekCell(s, id).progress;
+const work = (def: ChapterDefinition, id: string) => cellWork(findCell(def, id));
 const regen = (def: ChapterDefinition, s: GameState) => {
   refreshTech(def, s);
   s.work.candidates = generateCandidates(def, s);
 };
-const cellCands = (def: ChapterDefinition, s: GameState) => s.work.candidates.filter((c) => findPolicy(def, c.policyId).tech).map((c) => c.policyId);
+const target = (def: ChapterDefinition, s: GameState, t: string) => run(def, s, { type: 'setResearch', target: t });
+const researchEntry = (s: GameState) => s.work.plan.find((e) => e.slot === 'research');
 /** 이번 턴을 끝내고 다음 턴으로 (결정은 첫 선택지) */
 const finishAndNext = (def: ChapterDefinition, s: GameState) => {
   const done = finishMonth(def, s);
   return passBriefing(def, run(def, done, { type: 'nextMonth' }));
 };
-/** 첫 계절 턴, 발전 나무는 처음 상태로 (1년차 첫 후보로 켜진 칸을 지운다) */
+/** 인물 사건을 뺀 장 정의 (계절 턴 한가운데에서 멈추지 않게) */
+const noPersonEvents = (fn?: (d: ChapterDefinition) => void) =>
+  tweakDef((d) => {
+    d.content.events = d.content.events.filter((e) => e.scope !== 'person');
+    fn?.(d);
+  });
+/** 첫 계절 턴, 발전 나무와 연구는 처음 상태로 */
 function freshSeason(def: ChapterDefinition, base: ChapterDefinition = def): GameState {
   const s = toFirstSeason(base);
   s.tech = {};
+  s.research = { carry: 0 };
   ensureTech(def, s);
   regen(def, s);
   return s;
 }
 
-/** 효과 하나를 지금 상태에 적용한다 (사건 선택지처럼) */
+/** 효과 하나를 지금 상태에 적용한다 (사건 선택지처럼). amount는 칸 일의 비율 */
 function gift(def: ChapterDefinition, s: GameState, id: string, amount: number): GameState {
   const d = tweakDef((x) => {
     x.content.events.push({ id: 't_gift', scope: 'scheduled', slots: ['briefing'], when: [], weight: 1, cooldown: 0, scene: { bg: '{camp}' }, options: [{ id: 'ok', effects: [{ type: 'tech', id, gift: amount, by: 'ikki' }] }, { id: 'no', effects: [] }] });
@@ -41,122 +51,373 @@ function gift(def: ChapterDefinition, s: GameState, id: string, amount: number):
   return choose(d, next, 'ok');
 }
 
-describe('칸 상태 전이와 1년차 진척', () => {
-  it('처음: 갈래 첫 칸은 열림, 굴 다지기·끌개는 잠김. 1년차 발전 자리에는 칸 1개만', () => {
+describe('칸 상태와 연구 목표', () => {
+  it('처음: 갈래 첫 칸은 열림, 굴 다지기·끌개는 잠김. 연구는 후보가 아니고 "아무것도 하지 않음"이 늘 후보에 있다', () => {
     const s = springGame('t1');
     expect(['stone_spear', 'grinding_stone', 'tent_repair'].map((id) => status(s, id))).toEqual(['open', 'open', 'open']);
     expect(status(s, 'cave_fortify')).toBe('locked');
     expect(status(s, 'sled')).toBe('locked');
-    // 진척이 같으면 앞 칸 → 갈래 순: 사냥·물가의 돌창 손질
-    expect(cellCands(ch1, s)).toEqual(['cell_stone_spear']);
-    // 작은 발전(겨울 준비)이 남는 자리에 나온다
-    expect(s.work.candidates.filter((c) => findPolicy(ch1, c.policyId).slot === 'growth' && !findPolicy(ch1, c.policyId).tech).length).toBeGreaterThan(0);
+    expect(s.work.candidates.some((c) => findPolicy(ch1, c.policyId).slot === 'research')).toBe(false);
+    expect(s.work.candidates.some((c) => findPolicy(ch1, c.policyId).idle)).toBe(true);
+    expect(s.research).toEqual({ carry: 0 });
   });
 
-  it('1년차 한 달 = 1/3철: 세 달이면 1철 칸이 켜지고, 갈래 끝(끌개)이 열린다', () => {
+  it('일의 양 = 칸 인원 × 철 (갈돌 2, 천막 보수 3, 굴 다지기 4)', () => {
+    expect(work(ch1, 'grinding_stone')).toBe(2);
+    expect(work(ch1, 'tent_repair')).toBe(3);
+    expect(work(ch1, 'cave_fortify')).toBe(4);
+  });
+
+  it('1년차 한 달 = 연구 무리 1명 × 1/3: 목표가 없으면 연구 항목이 없고, 정하면 1명이 마을 살림에서 빠진다', () => {
     let s = springGame('t2');
-    for (let i = 0; i < 3; i++) {
-      keepAlive(ch1, s);
-      s = pick(ch1, s, 'cell_stone_spear');
-      s = finishMonth(ch1, s);
-      if (i < 2) {
-        expect(progress(s, 'stone_spear')).toBeCloseTo((i + 1) / 3, 6);
-        expect(status(s, 'stone_spear')).toBe('active');
-        s = run(ch1, s, { type: 'nextMonth' });
-      }
-    }
-    expect(status(s, 'stone_spear')).toBe('done');
-    expect(s.work.reports.at(-1)!.lines.map((l) => l.key)).toContain('line.tech.done');
-    expect(s.work.cohesionBy?.['tech.done']).toBe(ch1.balance.tech.doneCohesion);
-    expect(status(s, 'sled')).toBe('open');
-  });
-
-  it('1년차 칸 자리는 한 장: 첫 칸이 켜지기 전에는 선물 칸이 뜨지 않고, 켜진 뒤에는 선물 칸 중 진척이 가장 많은 칸이 뜬다', () => {
-    let s = springGame('y1');
+    const free = previewPlan(ch1, s, [s.work.candidates.find((c) => findPolicy(ch1, c.policyId).slot === 'food')!.uid, s.work.candidates.find((c) => findPolicy(ch1, c.policyId).idle)!.uid]);
+    expect(free.research.stop).toEqual({ reason: 'none' });
+    expect(free.labor.research).toBe(0);
+    // 3월(게임 첫 달)은 명령으로 목표를 정할 수 없다 (살아남기, S1-c). 규칙 시험이라 상태에 바로 넣는다
+    expect(applyCommand(ch1, structuredClone(s), { type: 'setResearch', target: 'stone_spear' })).toBe('error.researchClosed');
+    s.research.target = 'stone_spear';
     keepAlive(ch1, s);
-    s = finishAndNext(ch1, pick(ch1, s, 'cell_stone_spear'));
-    // 선물: 갈돌 절반(돌창 손질 1/3보다 많다), 천막 보수 1/3
-    s = gift(ch1, s, 'grinding_stone', 0.5);
-    s = gift(ch1, s, 'tent_repair', 1 / 3);
-    regen(ch1, s);
-    expect(cellCands(ch1, s)).toEqual(['cell_stone_spear']);
-    // 첫 칸이 켜지면 선물 칸 중 진척이 가장 많은 갈돌 하나
-    Object.assign(s.tech['stone_spear']!, { status: 'done', progress: 1 });
-    refreshTech(ch1, s);
-    regen(ch1, s);
-    expect(cellCands(ch1, s)).toEqual(['cell_grinding_stone']);
-    // 선물이 없는 열린 칸은 뜨지 않는다 (새로 시작하는 칸은 한 번에 하나)
-    s.tech['grinding_stone'] = { status: 'open', progress: 0, gifted: 0, log: [] };
-    s.tech['tent_repair'] = { status: 'open', progress: 0, gifted: 0, log: [] };
-    regen(ch1, s);
-    expect(cellCands(ch1, s)).toEqual([]);
+    s = finishMonth(ch1, pickFood(ch1, s));
+    const e = researchEntry(s)!;
+    expect(e.bound.policyId).toBe('research_stone_spear');
+    expect(e.bound.crew.length).toBe(1);
+    // 열쇠 사람(사냥 우두머리)이 이끈다
+    expect(s.people[e.bound.leaderId!]!.advisor?.seat).toBe('hunt_leader');
+    expect(progress(s, 'stone_spear')).toBeCloseTo(1 / 3, 6);
+    expect(status(s, 'stone_spear')).toBe('active');
   });
 
-  it('1년차 자리의 선물 칸: 잠긴 칸과 갈래 끝 칸은 뜨지 않는다 (끌개 선물은 2년차로 이어진다)', () => {
-    const s = springGame('y2');
-    // 첫 칸(갈돌)을 일해서 켰다
-    s.tech['grinding_stone'] = { status: 'done', progress: 1, gifted: 0, log: [{ kind: 'work', amount: 1, month: 1 }] };
-    // 끌개 절반 선물: 사냥·물가 앞 칸이 켜지지 않아 잠김
-    s.tech['sled'] = { status: 'locked', progress: 0.5, gifted: 0.5, log: [{ kind: 'gift', amount: 0.5, month: 2 }] };
-    refreshTech(ch1, s);
-    regen(ch1, s);
-    expect(status(s, 'sled')).toBe('locked');
-    expect(cellCands(ch1, s)).toEqual([]);
-    // 앞 칸(돌창 손질)이 켜져 끌개가 열려도 갈래 끝이라 뜨지 않는다
-    Object.assign(s.tech['stone_spear']!, { status: 'done', progress: 1 });
-    refreshTech(ch1, s);
-    regen(ch1, s);
-    expect(status(s, 'sled')).toBe('active');
-    expect(cellCands(ch1, s)).toEqual([]);
-    // 갈래 끝이 아닌 선물 칸(저장 구덩이 → 굴 다지기)은 뜬다
-    s.tech['cave_fortify'] = { status: 'locked', progress: 0.5, gifted: 0.5, log: [{ kind: 'gift', amount: 0.5, month: 2 }] };
-    keepAlive(ch1, s); // 시작 비용 장작 100kg
-    refreshTech(ch1, s);
-    regen(ch1, s);
-    expect(cellCands(ch1, s)).toEqual(['cell_cave_fortify']);
+  it('4월 첫 갈래: 고른 갈래의 첫 칸이 첫 연구 목표가 되고 그 칸에 1/3 선물', () => {
+    let s = springGame('fb');
+    keepAlive(ch1, s);
+    s = finishMonth(ch1, pickFood(ch1, s));
+    s = run(ch1, s, { type: 'nextMonth' });
+    expect(s.work.decision?.kind === 'event' && s.work.decision.eventId).toBe('first_branch');
+    s = choose(ch1, s, 'home');
+    expect(s.research.target).toBe('tent_repair');
+    expect(progress(s, 'tent_repair')).toBeCloseTo(work(ch1, 'tent_repair') / 3, 6);
+    expect(peekCell(s, 'tent_repair').gifted).toBeCloseTo(1, 6);
+    expect(status(s, 'tent_repair')).toBe('active');
+    // 한 번만
+    expect(s.usedOnce).toContain('first_branch');
   });
 
-  it('처음 시작하는 턴에 비용: 가죽이 모자라면 천막 보수를 시작할 수 없다', () => {
-    const s = springGame('t3');
-    s.tech['tent_repair']!.progress = 0.01; // 앞으로 끌어올려 후보에 보이게
+  it('목표를 바꿔도 진척이 남는다 (바꾸는 대가는 없다)', () => {
+    const def = noPersonEvents((d) => {
+      d.tech.cells.find((c) => c.id === 'stone_spear')!.work = 10;
+    });
+    let s = freshSeason(def);
+    s = target(def, s, 'stone_spear');
+    s = finishAndNext(def, pick(def, s, 'season_camp_work'));
+    expect(progress(s, 'stone_spear')).toBeCloseTo(3, 6);
+    s = target(def, s, 'grinding_stone');
+    keepAlive(def, s);
+    s = finishAndNext(def, pick(def, s, 'season_camp_work'));
+    expect(status(s, 'grinding_stone')).toBe('done');
+    expect(progress(s, 'stone_spear')).toBeCloseTo(3, 6);
+    s = target(def, s, 'stone_spear');
+    keepAlive(def, s);
+    s = finishMonth(def, pick(def, s, 'season_camp_work'));
+    // 갈돌에서 넘긴 몫 (3 − 2) × 1/2 = 0.5도 붙는다
+    expect(progress(s, 'stone_spear')).toBeCloseTo(3 + 3 + 0.5, 6);
+  });
+
+  it('잠긴 끌개를 목표로 하면 돌창 손질부터 채운다 (3차 기록: 돌창 손질 → 끌개 순으로 켜진다)', () => {
+    const def = noPersonEvents();
+    let s = freshSeason(def);
+    s = target(def, s, 'sled');
+    expect(researchPath(def, s, 'sled')).toEqual(['stone_spear', 'sled']);
+    s.stores.goods['hide'] = 10;
+    s = finishAndNext(def, pick(def, s, 'season_camp_work'));
+    expect(status(s, 'stone_spear')).toBe('done');
+    // 끌개에는 1년차 끌개 엮기의 선물만 있다 (연구 일은 한 철 한 칸)
+    expect(progress(s, 'sled')).toBeCloseTo(peekCell(s, 'sled').gifted, 6);
+    // 목표(끌개)는 그대로, 이제 길의 첫 칸이 끌개
+    expect(s.research.target).toBe('sled');
+    keepAlive(def, s);
+    s.stores.goods['hide'] = 10;
+    s = finishAndNext(def, pick(def, s, 'season_camp_work'));
+    expect(status(s, 'sled')).toBe('done');
+    expect(s.stores.goods['hide']).toBeLessThan(10); // 끌개 비용 가죽 2장
+    // 목표 칸이 켜지면 목표가 빈다 (⓪단계)
+    expect(s.research.target).toBeUndefined();
+    const order = ['stone_spear', 'sled'].sort((a, b) => peekCell(s, a).doneMonth! - peekCell(s, b).doneMonth!);
+    expect(order).toEqual(['stone_spear', 'sled']);
+  });
+
+  it('3차 기록의 고정 선택: 켜진 칸 순서가 돌창 손질(봄) → 끌개(여름) → 이삭 풀밭(겨울)', () => {
+    // 이삭 풀밭은 콘텐츠에서 아직 준비 중 칸이라 이 시험 안에서만 엔진 칸으로 넣는다 (3명 × 2철 = 일 6, 갈돌 뒤).
+    // 3차 기록: 갈돌은 1년차에 켜졌고, 2년차 봄에 끌개를 목표로(길: 돌창 손질부터), 가을에 이삭 풀밭을 목표로, 겨울은 저장분으로 버틴다
+    const def = noPersonEvents((d) => {
+      d.tech.planned = (d.tech.planned ?? []).filter((c) => c.id !== 'grain_meadow');
+      d.tech.cells.push({ id: 'grain_meadow', branch: 'seed', order: 2, requires: { all: ['grinding_stone'] }, seasons: 2, crew: { adults: 3 }, unlocks: [{ kind: 'policy', id: 'season_camp_work' }], scene: { bg: '{camp}' } });
+      d.content.policies.push({ ...d.content.policies.find((p) => p.id === 'research_tent_repair')!, id: 'research_grain_meadow', tech: 'grain_meadow' });
+    });
+    let s = freshSeason(def);
+    presetCellsDone(def, s, [{ id: 'grinding_stone', workedMonths: [4, 5, 6] }]);
+    expect(s.work.turn.firstMonth).toBe(13);
+    // 봄: 끌개를 목표로 → 돌창 손질부터
+    s = target(def, s, 'sled');
+    s.stores.goods['hide'] = 10;
+    keepAlive(def, s);
+    s = finishAndNext(def, pick(def, s, 'season_camp_work'));
+    // 여름: 목표 그대로 → 끌개
+    s.stores.goods['hide'] = 10;
+    keepAlive(def, s);
+    s = finishAndNext(def, pick(def, s, 'season_camp_work'));
+    // 가을: 목표가 비었다 → 이삭 풀밭 (한 철로는 다 못 채운다)
+    expect(s.research.target).toBeUndefined();
+    s = target(def, s, 'grain_meadow');
+    keepAlive(def, s);
+    s = finishAndNext(def, pick(def, s, 'season_camp_work'));
+    expect(status(s, 'grain_meadow')).toBe('active');
+    // 겨울: 저장분으로 버틴다 (남는 손이 연구에 붙는다)
+    expect(s.work.turn.firstMonth).toBe(22);
+    keepAlive(def, s);
+    regen(def, s);
+    s = finishMonth(def, pick(def, s, 'winter_stores'));
+    const done = ['stone_spear', 'sled', 'grain_meadow'].map((id) => ({ id, month: peekCell(s, id).doneMonth! }));
+    expect(done.every((d) => d.month !== undefined)).toBe(true);
+    expect([...done].sort((a, b) => a.month - b.month).map((d) => d.id)).toEqual(['stone_spear', 'sled', 'grain_meadow']);
+    // 켜진 철: 봄(13~15) · 여름(16~18) · 겨울(22~24)
+    expect(done.map((d) => Math.floor((d.month - 13) / 3))).toEqual([0, 1, 3]);
+  });
+
+  it('⓪ 갈래별 추천 칸은 그 갈래에서 다음에 채울 칸 (order가 가장 낮은 켜지지 않은 칸, 진척은 보지 않는다)', () => {
+    const def = noPersonEvents();
+    const s = freshSeason(def);
+    expect(branchNext(def, s, 'hunt_water')).toBe('stone_spear');
+    expect(branchNext(def, s, 'home')).toBe('tent_repair');
+    // 뒤 칸에 진척이 더 많아도 앞 칸
+    s.tech['sled']!.progress = 2;
+    expect(branchNext(def, s, 'hunt_water')).toBe('stone_spear');
+    Object.assign(s.tech['stone_spear']!, { status: 'done', progress: work(def, 'stone_spear') });
+    expect(branchNext(def, s, 'hunt_water')).toBe('sled');
+    Object.assign(s.tech['sled']!, { status: 'done', progress: work(def, 'sled') });
+    expect(branchNext(def, s, 'hunt_water')).toBeUndefined();
+  });
+
+  it('갈래 끝의 길: 앞 칸 중 진척이 가장 많은 칸 (같으면 앞 칸)', () => {
+    const def = tweakDef((d) => {
+      d.tech.cells.push({ id: 't_mid', branch: 'hunt_water', order: 2, requires: { all: [] }, seasons: 1, crew: { adults: 3 }, unlocks: [{ kind: 'policy', id: 'season_camp_work' }], scene: { bg: '{camp}' } });
+    });
+    const s = springGame('p1', def);
+    ensureTech(def, s);
+    expect(researchPath(def, s, 'sled')).toEqual(['stone_spear', 'sled']);
+    s.tech['t_mid']!.progress = 1;
+    refreshTech(def, s);
+    expect(researchPath(def, s, 'sled')).toEqual(['t_mid', 'sled']);
+  });
+});
+
+describe('한 철에 하나, 넘김 절반, 가속 하나 (§C3.1)', () => {
+  it('박차 + 1철짜리 목표: 그 철에 켜지고 남은 일의 절반만 넘긴다. 넘긴 몫이 붙은 철에도 켜지는 칸은 하나', () => {
+    const def = noPersonEvents();
+    let s = freshSeason(def);
+    s = target(def, s, 'stone_spear');
+    regen(def, s);
+    // 연구 3명 + 박차 3명 = 6 → 돌창 손질(3) 켜짐, 남은 3의 절반 1.5 넘김
+    s = finishMonth(def, pick(def, s, 'season_camp_work', 'village_boost'));
+    expect(status(s, 'stone_spear')).toBe('done');
+    expect(s.research.carry).toBeCloseTo(1.5, 6);
+    // 남은 몫은 같은 철에 다른 칸으로 가지 않는다
+    expect(progress(s, 'grinding_stone')).toBe(0);
+    expect(progress(s, 'tent_repair')).toBe(0);
+    s = passBriefing(def, run(def, s, { type: 'nextMonth' }));
+    s = target(def, s, 'grinding_stone');
+    keepAlive(def, s);
+    // 넘긴 1.5 + 3명 = 4.5 → 갈돌(2) 켜짐, 남은 2.5의 절반 1.25
+    s = finishMonth(def, pick(def, s, 'season_camp_work'));
+    expect(status(s, 'grinding_stone')).toBe('done');
+    expect(peekCell(s, 'grinding_stone').log.map((l) => l.kind)).toEqual(['carry', 'work']);
+    expect(s.research.carry).toBeCloseTo(1.25, 6);
+    expect(status(s, 'tent_repair')).toBe('open');
+  });
+
+  it('박차와 저장분 버티기를 겹쳐도 가속은 하나 (3 + 3 = 6, 9가 아니다)', () => {
+    const def = noPersonEvents((d) => {
+      d.tech.cells.find((c) => c.id === 'stone_spear')!.work = 20;
+    });
+    let s = freshSeason(def);
+    for (let i = 0; i < 3; i++) {
+      keepAlive(def, s);
+      s = finishAndNext(def, pick(def, s, 'season_camp_work'));
+    }
+    expect(s.work.turn.firstMonth).toBe(22); // 2년차 겨울 (12월)
+    s = target(def, s, 'stone_spear');
+    keepAlive(def, s);
+    regen(def, s);
+    expect(s.work.candidates.find((c) => c.policyId === 'winter_stores')?.hint).toBe('sure');
+    const pv = previewPlan(def, s, [s.work.candidates.find((c) => c.policyId === 'winter_stores')!.uid, s.work.candidates.find((c) => c.policyId === 'village_boost')!.uid]);
+    expect(pv.research.boost).toBe(3);
+    expect(pv.research.work).toBeCloseTo(6, 6);
+    const a = finishMonth(def, pick(def, s, 'winter_stores', 'village_boost'));
+    expect(progress(a, 'stone_spear')).toBeCloseTo(6, 6);
+    expect(a.work.maxHunger).toBe(1); // 배급 90%
+    // 저장분 버티기만: 3 + 3
+    const b = finishMonth(def, pick(def, s, 'winter_stores'));
+    expect(progress(b, 'stone_spear')).toBeCloseTo(6, 6);
+  });
+
+  it('쉰다: 연구 무리 0, 진척은 남고, 그 사람들은 마을 살림에 든다 (기록만, 관계는 S2)', () => {
+    const def = noPersonEvents();
+    let s = freshSeason(def);
+    s = target(def, s, 'stone_spear');
+    s = finishAndNext(def, pick(def, s, 'season_camp_work'));
+    // 돌창 손질 3 = 3명 × 1철 → 켜졌다. 다음 목표 천막 보수에서 쉰다
+    s = target(def, s, 'tent_repair');
+    s = gift(def, s, 'tent_repair', 1 / 3);
+    const before = progress(s, 'tent_repair');
+    s = target(def, s, 'rest');
+    keepAlive(def, s);
+    const pv = previewPlan(def, s, [s.work.candidates.find((c) => c.policyId === 'season_camp_work')!.uid, s.work.candidates.find((c) => findPolicy(def, c.policyId).idle)!.uid]);
+    expect(pv.research.stop).toEqual({ reason: 'rest' });
+    expect(pv.labor.research).toBe(0);
+    s = finishMonth(def, pick(def, s, 'season_camp_work'));
+    expect(researchEntry(s)).toBeUndefined();
+    expect(progress(s, 'tent_repair')).toBeCloseTo(before, 6);
+    expect(s.counters['research.rest']).toBe(1);
+  });
+});
+
+describe('인원: 연구 무리가 먼저 준다, 열쇠 사람', () => {
+  const grab = (n: number): PolicyTemplate => ({ ...STAY, id: 'test_grab', crew: { min: n, max: n, keepHome: 0, atHome: true } });
+
+  it('식량·마을 일이 사람을 먼저 갖고 연구 무리는 남는 만큼 (3 → 1 → 0이면 멈춤)', () => {
+    const def = noPersonEvents();
+    const s = freshSeason(def);
+    s.research.target = 'tent_repair';
+    s.stores.goods['hide'] = 10;
+    const total = previewPlan(def, s, []).labor.total;
+    const try1 = (n: number) => {
+      const d2 = tweakDef((d) => {
+        d.content.policies.push({ ...grab(n), turn: 'any' });
+      }, def);
+      const x = structuredClone(s);
+      regen(d2, x);
+      const uids = [x.work.candidates.find((c) => c.policyId === 'test_grab')!.uid, x.work.candidates.find((c) => findPolicy(d2, c.policyId).idle)!.uid];
+      return previewPlan(d2, x, uids);
+    };
+    expect(try1(total - 5).research.crew).toBe(3);
+    const one = try1(total - 1);
+    expect(one.research.crew).toBe(1);
+    expect(one.labor.food + one.labor.job + one.labor.research + one.labor.village).toBe(one.labor.total);
+    const none = try1(total);
+    expect(none.research.crew).toBe(0);
+    expect(none.research.stop).toEqual({ reason: 'crew', cell: 'tent_repair', n: total });
+    expect(none.entries.some((e) => e.slot === 'research')).toBe(false);
+  });
+
+  it('열쇠 사람이 다른 전략을 이끌면 fallback이 연구를 이끌고, fallback도 없으면 멈춘다', () => {
+    const def = noPersonEvents((d) => {
+      d.content.policies.push({ ...STAY, id: 'test_healer', turn: 'any', leader: { seat: 'healer', ailing: false } });
+    });
+    let s = freshSeason(def);
+    // 돌창 손질: 바위(사냥 우두머리)가 사냥을 이끌면 이끼(장인)가 대신
+    s = target(def, s, 'stone_spear');
+    const uidOf = (id: string) => s.work.candidates.find((c) => c.policyId === id)!.uid;
+    const idle = s.work.candidates.find((c) => findPolicy(def, c.policyId).idle)!.uid;
+    const hunt = previewPlan(def, s, [uidOf('season_forest_hunt'), idle]);
+    const r = hunt.entries.find((e) => e.slot === 'research')!;
+    expect(s.people[r.bound.leaderId!]!.advisor?.seat).toBe('artisan');
+    // 갈돌: 노을(약초꾼)만 이끈다 → 노을이 다른 일을 이끌면 멈춘다
+    s = target(def, s, 'grinding_stone');
+    regen(def, s);
+    const busy = previewPlan(def, s, [s.work.candidates.find((c) => c.policyId === 'test_healer')!.uid, s.work.candidates.find((c) => findPolicy(def, c.policyId).idle)!.uid]);
+    expect(busy.research.stop).toMatchObject({ reason: 'person', cell: 'grinding_stone', person: 'noeul', policy: 'test_healer' });
+  });
+
+  it('시작 비용이 모자라면 목표로 둘 수는 있지만 진척하지 않는다 (천막 보수: 가죽 6장)', () => {
+    const def = noPersonEvents();
+    let s = freshSeason(def);
+    s = target(def, s, 'tent_repair');
     s.stores.goods['hide'] = 4;
-    regen(ch1, s);
-    expect(cellCands(ch1, s)).not.toContain('cell_tent_repair');
+    const idle = s.work.candidates.find((c) => findPolicy(def, c.policyId).idle)!.uid;
+    const food = s.work.candidates.find((c) => c.policyId === 'season_camp_work')!.uid;
+    expect(previewPlan(def, s, [food, idle]).research.stop).toEqual({ reason: 'cost', cell: 'tent_repair' });
     s.stores.goods['hide'] = 7;
-    regen(ch1, s);
-    expect(cellCands(ch1, s)).toEqual(['cell_tent_repair']);
-    const a = pick(ch1, s, 'cell_tent_repair');
+    const a = pick(def, s, 'season_camp_work');
     expect(a.stores.goods['hide']).toBe(1);
     expect(peekCell(a, 'tent_repair').costPaid).toBe(true);
   });
 });
 
-describe('선물, 건너뛰기, 갈래 끝', () => {
-  it('선물은 칸의 절반까지', () => {
-    let s = gift(ch1, springGame('g1'), 'grinding_stone', 0.8);
-    expect(progress(s, 'grinding_stone')).toBeCloseTo(0.5, 6);
-    s = gift(ch1, s, 'grinding_stone', 0.3);
-    expect(progress(s, 'grinding_stone')).toBeCloseTo(0.5, 6);
-    expect(peekCell(s, 'grinding_stone').log.filter((l) => l.kind === 'gift')).toEqual([{ kind: 'gift', by: 'ikki', amount: 0.5, month: s.month }]);
+describe('마을 일 (§C4)', () => {
+  it('식량 + 마을 일 하나를 골라야 한다. 마을 일 둘, 마을 일만은 안 된다', () => {
+    const def = noPersonEvents();
+    const s = freshSeason(def);
+    const food = s.work.candidates.find((c) => c.policyId === 'season_camp_work')!.uid;
+    const villages = s.work.candidates.filter((c) => findPolicy(def, c.policyId).slot === 'village').map((c) => c.uid);
+    expect(villages.length).toBeGreaterThanOrEqual(2);
+    expect(previewPlan(def, s, [food]).error).toBe('error.planNeedsVillage');
+    expect(previewPlan(def, s, [food, villages[0]!, villages[1]!]).error).toBe('error.planTooManyVillage');
+    expect(previewPlan(def, s, [villages[0]!]).error).toBe('error.planNeedsFood');
+    // 카드는 최대 5장: 4장 + 아무것도 하지 않음(맨 끝)
+    expect(villages.length).toBeLessThanOrEqual(5);
+    expect(findPolicy(def, s.work.candidates.filter((c) => findPolicy(def, c.policyId).slot === 'village').at(-1)!.policyId).idle).toBe(true);
   });
 
-  it('4월 첫 갈래 선물 1/3 (엔진 규칙): 그 칸이 진행 중이 되고 1년차 칸 자리에 나온다', () => {
-    const s = gift(ch1, springGame('g2'), 'grinding_stone', 1 / 3);
-    expect(status(s, 'grinding_stone')).toBe('active');
+  it('장작 쌓기: 3명이 마을 일, 인원 합 = 일할 사람, 한 철 장작 +300kg', () => {
+    const def = noPersonEvents();
+    const s = freshSeason(def);
+    s.research.target = 'stone_spear';
+    s.stores.firewood = 0;
+    regen(def, s);
+    const food = s.work.candidates.find((c) => c.policyId === 'season_camp_work')!.uid;
+    const job = s.work.candidates.find((c) => c.policyId === 'village_firewood')!.uid;
+    const pv = previewPlan(def, s, [food, job]);
+    expect(pv.labor.job).toBe(3);
+    expect(pv.labor.research).toBe(3);
+    expect(pv.labor.food + pv.labor.job + pv.labor.research + pv.labor.village).toBe(pv.labor.total);
+    const a = finishMonth(def, pick(def, s, 'season_camp_work', 'village_firewood'));
+    expect(a.work.ledger.filter((l) => l.res === 'firewood' && l.source === 'policy.village_firewood').reduce((x, l) => x + l.delta, 0)).toBe(300);
+  });
+
+  it('"아무것도 하지 않음": 마을 살림 수확 +10% (예전 "발전하지 않는다"), 연구는 계속된다', () => {
+    const def = noPersonEvents();
+    let s = freshSeason(def);
+    s = target(def, s, 'stone_spear');
+    const a = pick(def, s, 'season_camp_work');
+    expect(stat(def, a, 'yield.gather')).toBeGreaterThan(stat(def, pick(def, s, 'season_camp_work', 'village_firewood'), 'yield.gather'));
+    expect(researchEntry(a)).toBeDefined();
+  });
+
+  it('1년차 큰 일은 식량 + 마을 일 두 칸을 쓰고, 연구 무리는 남는다', () => {
+    const s = newGame('m1'); // 숨은 늦가을 시작: 순록 떼가 지나간다
+    s.research.target = 'stone_spear';
+    keepAlive(ch1, s);
     regen(ch1, s);
-    expect(cellCands(ch1, s)).toEqual(['cell_grinding_stone']);
+    const big = s.work.candidates.find((c) => c.policyId === 'reindeer_big_hunt');
+    expect(big).toBeDefined();
+    const idle = s.work.candidates.find((c) => findPolicy(ch1, c.policyId).idle)!.uid;
+    expect(previewPlan(ch1, s, [big!.uid, idle]).error).toBe('error.planMajorAlone');
+    const pv = previewPlan(ch1, s, [big!.uid]);
+    expect(pv.error).toBeUndefined();
+    expect(pv.entries.map((e) => e.slot)).toEqual(['major', 'research']);
+  });
+});
+
+describe('선물, 건너뛰기, 갈래 끝', () => {
+  it('선물은 칸 일의 절반까지 (효과 값은 칸 일의 비율)', () => {
+    let s = gift(ch1, springGame('g1'), 'grinding_stone', 0.8);
+    expect(progress(s, 'grinding_stone')).toBeCloseTo(0.5 * work(ch1, 'grinding_stone'), 6);
+    s = gift(ch1, s, 'grinding_stone', 0.3);
+    expect(progress(s, 'grinding_stone')).toBeCloseTo(0.5 * work(ch1, 'grinding_stone'), 6);
+    expect(peekCell(s, 'grinding_stone').log.filter((l) => l.kind === 'gift')).toEqual([{ kind: 'gift', by: 'ikki', amount: 1, month: s.month }]);
   });
 
-  it('건너뛰기: 선물을 받은 칸은 앞 칸이 비어도 열린다 (굴 다지기)', () => {
+  it('건너뛰기: 선물을 받은 칸은 앞 칸이 비어도 열리고 바로 채운다 (굴 다지기)', () => {
     const s = gift(ch1, springGame('g3'), 'cave_fortify', 0.5);
     expect(status(s, 'tent_repair')).toBe('open');
     expect(status(s, 'cave_fortify')).toBe('active');
+    expect(researchPath(ch1, s, 'cave_fortify')).toEqual(['cave_fortify']);
   });
 
   it('갈래 끝은 선물을 받아도 앞 칸이 켜지기 전에는 잠겨 있다 (안 A)', () => {
     let s = gift(ch1, springGame('g4'), 'sled', 0.5);
     expect(status(s, 'sled')).toBe('locked');
-    expect(progress(s, 'sled')).toBeCloseTo(0.5, 6);
+    expect(progress(s, 'sled')).toBeCloseTo(0.5 * work(ch1, 'sled'), 6);
+    expect(researchPath(ch1, s, 'sled')).toEqual(['stone_spear', 'sled']);
     s.tech['stone_spear']!.status = 'done';
     refreshTech(ch1, s);
     expect(status(s, 'sled')).toBe('active');
@@ -170,160 +431,8 @@ describe('선물, 건너뛰기, 갈래 끝', () => {
   });
 });
 
-describe('균형 규칙 (이어 가던 칸)', () => {
-  it('1년차: 다른 발전을 고른 달에 이어 가던 칸이 1/6철, "발전하지 않는다" 달에는 그대로', () => {
-    let s = springGame('b1');
-    keepAlive(ch1, s);
-    s = finishAndNext(ch1, pick(ch1, s, 'cell_stone_spear'));
-    expect(progress(s, 'stone_spear')).toBeCloseTo(1 / 3, 6);
-    // 작은 발전 하나
-    keepAlive(ch1, s);
-    const small = s.work.candidates.find((c) => findPolicy(ch1, c.policyId).slot === 'growth' && !findPolicy(ch1, c.policyId).tech)!;
-    s = finishAndNext(ch1, pick(ch1, s, small.policyId));
-    expect(progress(s, 'stone_spear')).toBeCloseTo(1 / 3 + 1 / 6, 6);
-    expect(peekCell(s, 'stone_spear').log.at(-1)!.kind).toBe('drift');
-    // 발전하지 않는다
-    keepAlive(ch1, s);
-    s = finishAndNext(ch1, pickFood(ch1, s));
-    expect(progress(s, 'stone_spear')).toBeCloseTo(1 / 2, 6);
-  });
-
-  it('계절 턴: 다른 칸을 고르면 이어 가던 칸이 절반 속도(+0.5철). 저절로 나아간 몫은 "이어 가던 칸"을 바꾸지 않는다', () => {
-    const def = tweakDef((d) => {
-      d.tech.cells.find((c) => c.id === 'stone_spear')!.seasons = 2;
-      d.tech.cells.find((c) => c.id === 'grinding_stone')!.seasons = 2;
-      d.content.events = d.content.events.filter((e) => e.scope !== 'person');
-    });
-    let s = freshSeason(def);
-    s = finishAndNext(def, pick(def, s, 'cell_stone_spear'));
-    expect(progress(s, 'stone_spear')).toBeCloseTo(1, 6);
-    keepAlive(def, s);
-    s = finishAndNext(def, pick(def, s, 'cell_grinding_stone'));
-    expect(progress(s, 'grinding_stone')).toBeCloseTo(1, 6);
-    expect(progress(s, 'stone_spear')).toBeCloseTo(1.5, 6);
-    expect(s.history.at(-1)!.reports.at(-1)!.lines.map((l) => l.key)).toContain('line.tech.drift');
-  });
-});
-
-describe('이어 가던 칸의 정의 (§B4.4, 2026-11-27 확정)', () => {
-  /** 칸 상태를 직접 쓴다: 일 기록(work)이 있는 달, 선물(gift) */
-  const set = (s: GameState, id: string, st: Partial<TechCellState> & { worked?: number[]; gifted?: number }) => {
-    const { worked = [], ...rest } = st;
-    const log: TechLogEntry[] = worked.map((m) => ({ kind: 'work', amount: 1 / 3, month: m }));
-    if (st.gifted) log.push({ kind: 'gift', amount: st.gifted, month: Math.max(0, ...worked) + 1 });
-    s.tech[id] = { status: 'active', progress: worked.length / 3 + (st.gifted ?? 0), gifted: st.gifted ?? 0, log, ...rest };
-  };
-
-  it('없음: 처음 상태, 또는 전략으로 고른 칸이 모두 켜졌으면 이어 가던 칸이 없다', () => {
-    const s = springGame('c1');
-    expect(continuingCell(ch1, s)).toBeUndefined();
-    set(s, 'stone_spear', { status: 'done', progress: 1, worked: [1, 2, 3] });
-    expect(continuingCell(ch1, s)).toBeUndefined();
-  });
-
-  it('선물로만 찬 칸은 이어 가던 칸이 아니다 (진척은 남는다)', () => {
-    let s = springGame('c2');
-    s = gift(ch1, s, 'tent_repair', 1 / 3);
-    expect(status(s, 'tent_repair')).toBe('active');
-    expect(progress(s, 'tent_repair')).toBeCloseTo(1 / 3, 6);
-    expect(peekCell(s, 'tent_repair').lastProgress).toBeUndefined();
-    expect(continuingCell(ch1, s)).toBeUndefined();
-    // 전략으로 한 번 고른 뒤 선물을 더 받아도 이어 가던 칸이다
-    set(s, 'stone_spear', { worked: [1], gifted: 1 / 6 });
-    expect(continuingCell(ch1, s)).toBe('stone_spear');
-  });
-
-  it('잠긴 칸은 일 기록이 있어도 이어 가던 칸이 아니다 (앞 칸 중 고르다 만 칸으로 넘어간다)', () => {
-    const s = springGame('c3');
-    set(s, 'grinding_stone', { worked: [1] });
-    set(s, 'sled', { status: 'locked', worked: [2] });
-    expect(continuingCell(ch1, s)).toBe('grinding_stone');
-    set(s, 'grinding_stone', { status: 'open', progress: 0 });
-    expect(continuingCell(ch1, s)).toBeUndefined();
-  });
-
-  it('가장 최근에 고른 칸. 그 칸이 켜지면 그 전에 고르다 만 칸으로 넘어간다 (계절 턴: 칸 자리가 갈래마다)', () => {
-    const def = tweakDef((d) => {
-      d.tech.cells.find((c) => c.id === 'stone_spear')!.seasons = 3;
-      d.tech.cells.find((c) => c.id === 'grinding_stone')!.seasons = 2;
-      d.content.events = d.content.events.filter((e) => e.scope !== 'person');
-    });
-    let s = freshSeason(def);
-    s = finishAndNext(def, pick(def, s, 'cell_stone_spear'));
-    expect(continuingCell(def, s)).toBe('stone_spear');
-    keepAlive(def, s);
-    s = finishAndNext(def, pick(def, s, 'cell_grinding_stone'));
-    expect(continuingCell(def, s)).toBe('grinding_stone');
-    expect(peekCell(s, 'stone_spear').log.at(-1)!.kind).toBe('drift');
-    keepAlive(def, s);
-    s = finishAndNext(def, pick(def, s, 'cell_grinding_stone'));
-    expect(status(s, 'grinding_stone')).toBe('done');
-    expect(status(s, 'stone_spear')).not.toBe('done');
-    expect(continuingCell(def, s)).toBe('stone_spear');
-  });
-
-  it('계절 턴: "발전하지 않는다" 철에는 이어 가던 칸이 나아가지 않고, 선물만 받은 칸은 다른 칸을 골라도 나아가지 않는다', () => {
-    const def = tweakDef((d) => {
-      d.tech.cells.find((c) => c.id === 'stone_spear')!.seasons = 3;
-      d.content.events = d.content.events.filter((e) => e.scope !== 'person');
-    });
-    let s = freshSeason(def);
-    s = gift(def, s, 'tent_repair', 0.5);
-    s = finishAndNext(def, pick(def, s, 'cell_stone_spear'));
-    expect(continuingCell(def, s)).toBe('stone_spear');
-    keepAlive(def, s);
-    s = finishAndNext(def, pick(def, s, 'season_camp_work'));
-    expect(progress(s, 'stone_spear')).toBeCloseTo(1, 6);
-    expect(progress(s, 'tent_repair')).toBeCloseTo(0.5, 6);
-    // 다른 칸(갈돌)을 고르면 이어 가던 칸(돌창 손질)만 절반 속도로, 선물만 받은 천막 보수는 그대로
-    keepAlive(def, s);
-    s = finishAndNext(def, pick(def, s, 'season_camp_work', 'cell_grinding_stone'));
-    expect(progress(s, 'stone_spear')).toBeCloseTo(1.5, 6);
-    expect(progress(s, 'tent_repair')).toBeCloseTo(0.5, 6);
-  });
-});
-
-describe('계절 턴의 "발전하지 않는다"와 겨울 저장분', () => {
-  it('식량 전략만 고른 계절 턴에는 마을 수확 +10% (발전 인원이 식량에 붙는다)', () => {
-    const def = tweakDef((d) => {
-      d.content.events = d.content.events.filter((e) => e.scope !== 'person');
-    });
-    const s0 = freshSeason(def);
-    const food = pick(def, s0, 'season_camp_work');
-    expect(getStat(def, food, 'yield.gather').parts.some((p) => p.source === 'tech.none')).toBe(true);
-    const withCell = pick(def, s0, 'cell_grinding_stone');
-    expect(getStat(def, withCell, 'yield.gather').parts.some((p) => p.source === 'tech.none')).toBe(false);
-  });
-
-  it('겨울 "저장분으로 버틴다": 저장분 70% 이상일 때 후보, 배급 90%(감축), 발전 진척 +1철 (2철 칸이 한 철에 켜진다)', () => {
-    const def = tweakDef((d) => {
-      d.tech.cells.find((c) => c.id === 'grinding_stone')!.seasons = 2;
-      d.content.events = d.content.events.filter((e) => e.scope !== 'person');
-    });
-    let s = freshSeason(def);
-    for (let i = 0; i < 3; i++) {
-      keepAlive(def, s);
-      s = finishAndNext(def, pick(def, s, 'season_camp_work'));
-    }
-    expect(s.work.turn.firstMonth).toBe(22); // 2년차 겨울 (12월)
-    keepAlive(def, s);
-    regen(def, s);
-    const ws = s.work.candidates.find((c) => c.policyId === 'winter_stores');
-    expect(ws?.hint).toBe('sure');
-    const a = finishMonth(def, pick(def, s, 'winter_stores', 'cell_grinding_stone'));
-    expect(status(a, 'grinding_stone')).toBe('done');
-    expect(peekCell(a, 'grinding_stone').log.map((l) => l.kind)).toEqual(['work', 'winter']);
-    expect(a.work.maxHunger).toBe(1);
-    // 저장분이 모자라면 나오지 않는다
-    const poor = structuredClone(s);
-    poor.stores.food = [{ kind: 'dried_meat', kg: 300 }];
-    regen(def, poor);
-    expect(poor.work.candidates.some((c) => c.policyId === 'winter_stores')).toBe(false);
-  });
-});
-
 describe('신석기', () => {
-  it('갈래 둘의 끝이 켜지면 신석기 깃발과 결말', () => {
+  it('갈래 둘의 끝이 켜지면 신석기 깃발과 결말 (연구로 마지막 칸을 켠다)', () => {
     const def = tweakDef((d) => {
       d.tech.cells.push({
         id: 'village',
@@ -335,16 +444,16 @@ describe('신석기', () => {
         unlocks: [{ kind: 'policy', id: 'season_camp_work' }],
         scene: { bg: '{camp}' },
       });
+      d.content.policies.push({ ...d.content.policies.find((p) => p.id === 'research_tent_repair')!, id: 'research_village', tech: 'village' });
       d.content.events = d.content.events.filter((e) => e.scope !== 'person');
     });
-    const s = springGame('n1', def);
-    for (const id of ['stone_spear', 'sled', 'tent_repair']) Object.assign(s.tech[id]!, { status: 'done', progress: 1 });
-    s.tech['village'] = { status: 'locked', progress: 0.99, gifted: 0, log: [{ kind: 'work', amount: 0.99, month: 1 }], lastProgress: 1 };
+    let s = springGame('n1', def);
+    for (const id of ['stone_spear', 'sled', 'tent_repair']) Object.assign(s.tech[id]!, { status: 'done', progress: work(def, id) });
     refreshTech(def, s);
-    expect(status(s, 'village')).toBe('active');
-    // 이어 가던 칸(마을)이 저절로 나아가 켜진다 → 갈래 끝 둘
-    const small = s.work.candidates.find((c) => findPolicy(def, c.policyId).slot === 'growth' && !findPolicy(def, c.policyId).tech)!;
-    const e = finishMonth(def, pick(def, s, small.policyId));
+    s.tech['village']!.progress = 0.75; // 1년차 한 달 = 1명 × 1/3, 남은 0.25를 채운다
+    refreshTech(def, s);
+    s.research.target = 'village'; // 게임 첫 달이라 명령 대신 상태에 (S1-c)
+    const e = finishMonth(def, pickFood(def, s));
     expect(status(e, 'village')).toBe('done');
     expect(e.flags['neolithic']).toBeDefined();
     expect(e.flags['neolithic.hunt_water']).toBeDefined();
@@ -362,21 +471,19 @@ describe('예전 지식의 흡수, 쿨다운, 운반', () => {
     s.knowledge.has.push('storage_pit');
     ensureTech(ch1, s);
     expect(progress(s, 'sled')).toBe(0);
-    expect(progress(s, 'cave_fortify')).toBeCloseTo(0.5, 6);
+    expect(progress(s, 'cave_fortify')).toBeCloseTo(0.5 * work(ch1, 'cave_fortify'), 6);
     expect(status(s, 'cave_fortify')).toBe('active');
     s.tech = {};
     s.knowledge.has.push('sled');
     ensureTech(ch1, s);
-    expect(progress(s, 'sled')).toBeCloseTo(0.5, 6);
+    expect(progress(s, 'sled')).toBeCloseTo(0.5 * work(ch1, 'sled'), 6);
     expect(status(s, 'sled')).toBe('locked'); // 갈래 끝은 앞 칸 전에는 잠김
   });
 
-  it('쿨다운은 턴 단위: N턴 뒤에 다시 나온다 (계절 턴에서 2 = 한 철 쉼, 1 = 바로 다음 철)', () => {
-    const def = tweakDef((d) => {
+  it('쿨다운은 턴 단위: N턴 뒤에 다시 나온다 (계절 턴에서 2 = 한 철 쉼)', () => {
+    const def = noPersonEvents((d) => {
       d.content.policies.find((p) => p.id === 'season_forest_hunt')!.cooldown = 2;
-      // 쿨다운만 본다: 사냥에서 바위가 죽어도 후보가 사라지지 않게 이끄는 사람 조건을 뺀다
       delete d.content.policies.find((p) => p.id === 'season_forest_hunt')!.leader;
-      d.content.events = d.content.events.filter((e) => e.scope !== 'person');
     });
     let s = freshSeason(def);
     s = finishAndNext(def, pick(def, s, 'season_forest_hunt'));
@@ -387,10 +494,9 @@ describe('예전 지식의 흡수, 쿨다운, 운반', () => {
   });
 
   it('계절 턴에 두고 온 고기는 이 철의 결과에 한 줄 (말리는 법도 짐꾼도 없을 때)', () => {
-    const def = tweakDef((d) => {
+    const def = noPersonEvents((d) => {
       d.balance.stats['carry.perPerson'] = 1;
       d.balance.carry.portersMaxDays = 0;
-      d.content.events = d.content.events.filter((e) => e.scope !== 'person');
     });
     const s0 = freshSeason(def, ch1);
     s0.knowledge.has = s0.knowledge.has.filter((k) => k !== def.balance.carry.dryKnowledge);
@@ -401,25 +507,26 @@ describe('예전 지식의 흡수, 쿨다운, 운반', () => {
     expect(s.work.cohesionBy?.['leftover.abandon'] ?? 0).toBe(0);
   });
 
-  it('1년차 겨울 준비를 마치면 그 칸에 절반 (끌개 엮기 → 끌개 칸, 저장 구덩이 → 굴 다지기 칸). 이 작은 발전은 계절 턴에 나오지 않는다', () => {
+  it('1년차 겨울 준비를 마치면 그 칸에 절반 (저장 구덩이 → 굴 다지기 칸). 이 마을 일은 계절 턴에 나오지 않는다', () => {
     const s = springGame('w1');
     s.knowledge.progress['storage_pit'] = 3;
     const e = finishMonth(ch1, pickFood(ch1, s));
     expect(e.knowledge.has).toContain('storage_pit');
-    expect(progress(e, 'cave_fortify')).toBeCloseTo(0.5, 6);
+    expect(progress(e, 'cave_fortify')).toBeCloseTo(0.5 * work(ch1, 'cave_fortify'), 6);
     expect(peekCell(e, 'cave_fortify').log.at(-1)!.kind).toBe('gift');
     const y2 = toFirstSeason();
     expect(y2.work.candidates.some((c) => ['make_sled', 'cave_fortify'].includes(c.policyId))).toBe(false);
   });
 
-  it('돌창 손질이 켜지면 들소 몰이가 1년차 겨울 달 턴에도 나온다 (상순에 몰고 하순에 나른다)', () => {
+  it('돌창 손질이 켜지면 들소 몰이가 1년차 겨울 달 턴에도 나온다', () => {
     const s = newGame('w2'); // 숨은 늦가을 시작: 11월
     s.tech['stone_spear']!.status = 'done';
     refreshTech(ch1, s);
     regen(ch1, s);
     expect(s.work.candidates.some((c) => c.policyId === 'bison_drive')).toBe(true);
     const e = finishMonth(ch1, pick(ch1, s, 'bison_drive'));
-    expect(e.work.ledger.filter((l) => l.source.startsWith('catch.')).length).toBeLessThanOrEqual(1);
+    // 상순에 한 번만 몬다 (사냥 한 번 = 고기 짐 한 줄)
+    expect(e.work.ledger.filter((l) => l.source.startsWith('catch.') && l.res === 'haul').length).toBeLessThanOrEqual(1);
   });
 
   it('짐꾼 몫: 천막 보수(물가 야영) +25%, 끌개 +50% (시험값)', () => {
@@ -431,7 +538,7 @@ describe('예전 지식의 흡수, 쿨다운, 운반', () => {
     expect(stat(ch1, s, 'carry.porterMul')).toBeCloseTo(1.75, 6);
   });
 
-  it('헤드리스: 1년차 + 2년(20턴)을 첫 후보로 끝까지 돈다 (칸이 켜진다)', () => {
+  it('헤드리스: 1년차 + 2년(20턴)을 첫 후보로 끝까지 돈다 (4월 첫 갈래 목표로 칸이 켜진다)', () => {
     const s = springGame('h1');
     let turns = 0;
     for (; turns < 20 && s.step !== 'ended'; turns++) {

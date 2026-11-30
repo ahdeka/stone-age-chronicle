@@ -6,6 +6,7 @@
 
 import type { Condition, EventOption, Narrative, PolicyStep, PolicyTemplate, TechTreeDef } from '../../../engine';
 import { huntCosts, huntPower } from './policies';
+import { ch1Balance } from './balance';
 
 const cellDone = (id: string) => ({ type: 'tech' as const, id, status: ['done' as const] });
 const inSeasonTurn: Condition[] = [{ type: 'turnKind', in: ['season'] }];
@@ -179,8 +180,8 @@ export const ch1TechPolicies: PolicyTemplate[] = [
     steps: { early: [{ kind: 'narrate', narrative: 'waterside_camp' }] },
   },
   {
-    // 겨울 "저장분으로 버틴다" (§B4.5): 저장분이 이 철 소비의 70% 이상일 때. 배급 90%로 먹고(감축 판정),
-    // 마을 가까이 일만 하며 남는 손이 발전에 붙는다(그 철 발전 진척 +1철)
+    // 겨울 "저장분으로 버틴다" (§B4.5, §C3.1): 저장분이 이 철 소비의 70% 이상일 때. 배급 90%로 먹고(감축 판정),
+    // 마을 가까이 일만 하며 남는 손이 연구에 붙는다(연구 무리 +3명, 가속은 하나만 — 박차와 겹치지 않는다)
     id: 'winter_stores',
     slot: 'food',
     turn: 'season',
@@ -188,7 +189,7 @@ export const ch1TechPolicies: PolicyTemplate[] = [
     appearsWhen: [{ type: 'season', in: ['winter'] }, { type: 'foodDays', min: 63 }],
     priority: 50,
     cooldown: 0,
-    techBonus: 1,
+    researchBoost: ch1Balance.research.winterStoresBoost,
     monthMods: [
       { stat: 'ration.cap', op: 'mul', value: 0.9 },
       { stat: 'yield.gather', op: 'mul', value: 0.5 },
@@ -232,7 +233,6 @@ export const ch1TechKo: Record<string, string> = {
   'tech.grinding_stone': '갈돌',
   'tech.tent_repair': '천막 보수',
   'tech.cave_fortify': '굴 다지기',
-  'tech.none': '발전 대신 식량에 붙은 사람들',
   // 갈래 이름 (나무 화면, 전략 카드의 "사냥·물가 · 1번째")
   'branch.hunt_water': '사냥·물가',
   'branch.seed': '씨앗',
@@ -269,27 +269,22 @@ export const ch1TechKo: Record<string, string> = {
   'tech.grinding_stone.work': '{leader:이} 넓적한 돌을 골라 가운데를 오목하게 갈아 냈다.',
   'tech.tent_repair.work': '사람들이 해진 가죽을 걷어 내고 새 가죽을 덧대 꿰맸다.',
   'tech.cave_fortify.work': '굴 입구에 가시나무 울타리를 두르고 안쪽에 구덩이를 팠다.',
-  // 칸 전략 카드
-  'policy.cell_stone_spear.name': '돌창 손질',
-  'policy.cell_stone_spear.summary': '사냥꾼들이 창끝을 다시 갈고 자루를 바꾼다.',
-  'policy.cell_stone_spear.brief': '창끝을 다시 간다.',
-  'policy.cell_stone_spear.cost': '3명이 마을 일에서 빠진다.',
-  'policy.cell_sled.name': '끌개',
-  'policy.cell_sled.summary': '장대와 가죽끈으로 짐을 끄는 끌개를 엮는다.',
-  'policy.cell_sled.brief': '짐 끄는 끌개를 엮는다.',
-  'policy.cell_sled.cost': '가죽 2장 · 3명이 마을 일에서 빠진다.',
-  'policy.cell_grinding_stone.name': '갈돌',
-  'policy.cell_grinding_stone.summary': '열매와 풀씨를 가는 넓적한 돌을 다듬는다.',
-  'policy.cell_grinding_stone.brief': '씨를 가는 돌을 다듬는다.',
-  'policy.cell_grinding_stone.cost': '2명이 마을 일에서 빠진다.',
-  'policy.cell_tent_repair.name': '천막 보수',
-  'policy.cell_tent_repair.summary': '해진 천막에 새 가죽을 덧대 비를 막는다.',
-  'policy.cell_tent_repair.brief': '천막에 가죽을 덧댄다.',
-  'policy.cell_tent_repair.cost': '가죽 6장 · 3명이 마을 일에서 빠진다.',
-  'policy.cell_cave_fortify.name': '굴 다지기',
-  'policy.cell_cave_fortify.summary': '입구에 가시 울타리를 두르고 굴 안쪽에 저장 구덩이를 판다.',
-  'policy.cell_cave_fortify.brief': '울타리와 저장 구덩이.',
-  'policy.cell_cave_fortify.cost': '장작 100kg · 4명이 마을 일에서 빠진다.',
+  // 연구 항목 (진행 화면·결과의 전략 이름. 연구는 고르는 카드가 아니다)
+  'policy.research_stone_spear.name': '돌창 손질',
+  'policy.research_stone_spear.summary': '사냥꾼들이 창끝을 다시 갈고 자루를 바꾼다.',
+  'policy.research_stone_spear.brief': '창끝을 다시 간다.',
+  'policy.research_sled.name': '끌개',
+  'policy.research_sled.summary': '장대와 가죽끈으로 짐을 끄는 끌개를 엮는다.',
+  'policy.research_sled.brief': '짐 끄는 끌개를 엮는다.',
+  'policy.research_grinding_stone.name': '갈돌',
+  'policy.research_grinding_stone.summary': '열매와 풀씨를 가는 넓적한 돌을 다듬는다.',
+  'policy.research_grinding_stone.brief': '씨를 가는 돌을 다듬는다.',
+  'policy.research_tent_repair.name': '천막 보수',
+  'policy.research_tent_repair.summary': '해진 천막에 새 가죽을 덧대 비를 막는다.',
+  'policy.research_tent_repair.brief': '천막에 가죽을 덧댄다.',
+  'policy.research_cave_fortify.name': '굴 다지기',
+  'policy.research_cave_fortify.summary': '입구에 가시 울타리를 두르고 굴 안쪽에 저장 구덩이를 판다.',
+  'policy.research_cave_fortify.brief': '울타리와 저장 구덩이.',
   // 칸이 여는 전략
   'policy.bison_drive.name': '들소 몰이',
   'policy.bison_drive.summary': '손질한 창을 들고 동쪽 초원에서 큰 짐승을 몬다.',
@@ -310,7 +305,7 @@ export const ch1TechKo: Record<string, string> = {
   'policy.winter_stores.name': '저장분으로 버틴다',
   'policy.winter_stores.summary': '쌓아 둔 것을 아껴 먹으며 굴 가까이에서 손일을 한다.',
   'policy.winter_stores.brief': '아껴 먹고 손일을 한다.',
-  'policy.winter_stores.cost': '배급 90% · 결속이 조금 흔들린다. 발전이 한 철 빨라진다.',
+  'policy.winter_stores.cost': '배급 90% · 결속이 조금 흔들린다. 연구 무리 +3명 (박차와 겹치지 않는다).',
   'nar.acorn_grind.1': '아이들이 떡갈나무 아래에서 도토리를 주워 왔다. 어른들은 갈돌에 갈아 개울물에 우렸다.',
   'nar.waterside_camp.1': '고친 천막을 강가 자갈밭에 쳤다. 사람들은 해가 뜨면 물에 들어가고 해가 지면 불가에 모였다.',
   'nar.winter_stores.1': '사람들은 쌓아 둔 것을 조금씩 덜어 먹었다. 남는 손은 불가에서 돌을 갈고 가죽을 꿰맸다.',
@@ -321,7 +316,7 @@ export const ch1TechKo: Record<string, string> = {
   'event.wolves_circle_camp.res.fence': '사람들은 가시 울타리 안쪽에 모여 불을 지켰다. 늑대들은 울타리 밖을 돌다 새벽에 물러갔다.',
   // 진척과 켜짐 (정산 줄)
   'line.tech.work': '{cell} 진척 {pct}%',
-  'line.tech.drift': '손이 남는 사람들이 틈틈이 {cell:을} 이어 갔다 (진척 {pct}%)',
+
   'line.tech.done': '{cell:이} 켜졌다. 부족이 할 수 있는 일이 하나 늘었다.',
   'line.tech.neolithic': '두 갈래의 끝에 닿았다. 새 시대가 가까이 왔다.',
   'chron.tech.done': '{tribe:은} {cell:을} 익혔다.',

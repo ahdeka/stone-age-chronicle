@@ -21,7 +21,8 @@ import { living, sortForCrew } from '../people/people';
 import { nextFloat, nextInt, weightedIndex } from '../rng/rng';
 import { addLot } from '../stores/food';
 import { currentHaul, currentPlace } from '../policy/current';
-import { addTechProgress } from '../tech/tech';
+import { addTechProgress, setResearchTarget } from '../tech/tech';
+import { cellWork, findCell } from '../tech/query';
 
 export interface RunCtx {
   def: ChapterDefinition;
@@ -332,10 +333,15 @@ export function applyEffect(ctx: RunCtx, e: Effect): void {
       return;
     }
     case 'tech': {
-      if (e.progress) addTechProgress(ctx, e.id, e.progress, 'work', e.by);
-      if (e.gift) addTechProgress(ctx, e.id, e.gift, 'gift', e.by);
+      // 콘텐츠 값은 칸 일의 비율 (0.5 = 절반, §C3.4)
+      const work = cellWork(findCell(ctx.def, e.id));
+      if (e.progress) addTechProgress(ctx, e.id, e.progress * work, 'work', e.by);
+      if (e.gift) addTechProgress(ctx, e.id, e.gift * work, 'gift', e.by);
       return;
     }
+    case 'research':
+      setResearchTarget(ctx.def, state, e.target);
+      return;
     case 'clue': {
       state.clues = state.clues.filter((c) => c.id !== e.id);
       if (!e.remove) {

@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { ch1, choose, keepAlive, newGame, pick, run, springGame, toFirstSeason, tweakDef } from '../../test/fixtures';
-import { applyCommand, calendarDate, createGame, findPolicy } from '../index';
+import { applyCommand, calendarDate, createGame, findPolicy, firewoodDays, foodDays, totalKg } from '../index';
 import { firstChoice, playTurn, playTurns } from '../headless';
 import { deserialize, serialize, SAVE_FORMAT } from '../save/save';
 import { SAVE_VERSION } from '../save/version';
@@ -150,6 +150,7 @@ describe('계절 턴의 결정론과 저장', () => {
     delete v5['turn'];
     delete v5['tech'];
     delete v5['arcs'];
+    delete v5['research'];
     delete (v5['work'] as Record<string, unknown>)['turn'];
     for (const h of v5['history'] as Record<string, unknown>[]) {
       delete h['turn'];
@@ -157,7 +158,7 @@ describe('계절 턴의 결정론과 저장', () => {
       delete h['firstMonth'];
     }
     const file = JSON.stringify({ format: SAVE_FORMAT, generation: 'monthly', saveVersion: 5, chapterId: 'ch1', savedAt: null, state: v5 });
-    const r = deserialize(file);
+    const r = deserialize(file, ch1);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     const m = r.state;
@@ -168,7 +169,9 @@ describe('계절 턴의 결정론과 저장', () => {
     expect(m.arcs).toEqual({});
     expect(m.history.map((h) => h.turn)).toEqual(m.history.map((h) => h.month));
     // 칸 상태는 비어 있다가 다음 턴 첫머리에 장 정의에서 만든다
-    expect({ ...m, tech: s.tech }).toEqual(s);
+    // 연구 목표는 진행 중 계획의 연구 항목에서 되살린다
+    expect(m.research.carry).toBe(0);
+    expect({ ...m, tech: s.tech, research: s.research }).toEqual(s);
     const y2 = toFirstSeason(ch1, m);
     expect(y2.work.turn.kind).toBe('season');
   });
@@ -182,13 +185,13 @@ describe('세이브 v6 → v7 (R1-b)', () => {
     // R1-a에서는 쿨다운이 달이었다: 지금 달 + 4 → 남은 4달 = 2철
     v6['cooldowns'] = { season_forest_hunt: y2.month + 4, gone: y2.month - 1 };
     const file = JSON.stringify({ format: SAVE_FORMAT, generation: 'monthly', saveVersion: 6, chapterId: 'ch1', savedAt: null, state: v6 });
-    const r = deserialize(file);
+    const r = deserialize(file, ch1);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.state.cooldowns).toEqual({ season_forest_hunt: y2.turn + 2 });
     const y1 = springGame('mig7');
     const v6a = { ...(structuredClone(y1) as unknown as Record<string, unknown>), saveVersion: 6, cooldowns: { x: 5 } };
-    const r1 = deserialize(JSON.stringify({ format: SAVE_FORMAT, generation: 'monthly', saveVersion: 6, chapterId: 'ch1', savedAt: null, state: v6a }));
+    const r1 = deserialize(JSON.stringify({ format: SAVE_FORMAT, generation: 'monthly', saveVersion: 6, chapterId: 'ch1', savedAt: null, state: v6a }), ch1);
     expect(r1.ok && r1.state.cooldowns).toEqual({ x: 5 });
   });
 });
@@ -199,9 +202,10 @@ describe('개발용 2년차 봄 프리셋 (R2-c)', () => {
     expect(calendarDate(ch1, s)).toMatchObject({ year: 2, season: 'spring', number: 3 });
     expect(s.work.turn).toMatchObject({ kind: 'season', months: 3, firstMonth: 13 });
     expect(s.turn).toBe(1);
-    expect(s.tech['grinding_stone']).toMatchObject({ status: 'done', progress: 1, gifted: 0 });
+    expect(s.tech['grinding_stone']).toMatchObject({ status: 'done', progress: 2, gifted: 0 });
+    expect(s.research).toEqual({ carry: 0 });
     expect(s.tech['grinding_stone']!.log.map((l) => l.kind)).toEqual(['work', 'work', 'work']);
-    expect(s.tech['sled']).toMatchObject({ status: 'locked', progress: 0.5, gifted: 0.5 });
+    expect(s.tech['sled']).toMatchObject({ status: 'locked', progress: 1.5, gifted: 1.5 });
     expect(s.facilities['wood_shed']).toBe(1);
     // 한 해가 지났다: 족장 마루는 봄 시작(38세)보다 한 살 많다
     expect(Math.floor((s.month - s.people['maru']!.birthMonth) / 12)).toBe(39);
@@ -220,17 +224,57 @@ describe('개발용 2년차 봄 프리셋 (R2-c)', () => {
   });
 });
 
+describe('개발용 1년차 2월 프리셋 (S1-c, year1_feb)', () => {
+  it('1년차 2월 달 턴으로 시작: sure 100판 p50 값, 연구 목표 돌창 손질 67%, 갈돌 켜짐, 끌개 절반 선물', () => {
+    const s = createGame(ch1, { seed: 'f1', presetId: 'year1_feb' });
+    expect(calendarDate(ch1, s)).toMatchObject({ year: 1, season: 'winter', number: 2 });
+    expect(s.work.turn).toMatchObject({ kind: 'month', months: 1, firstMonth: 12 });
+    expect(Object.values(s.people).filter((p) => p.alive).length).toBe(34);
+    expect(Math.round(totalKg(s.stores.food))).toBe(3);
+    expect(s.stores.firewood).toBe(1090);
+    expect(s.cohesion).toBe(56);
+    expect(s.facilities['wood_shed']).toBe(1);
+    expect(s.knowledge.has).toEqual(expect.arrayContaining(['fur_clothes', 'ice_fishing', 'meat_drying', 'sled']));
+    expect(s.tech['grinding_stone']).toMatchObject({ status: 'done' });
+    expect(s.tech['stone_spear']).toMatchObject({ status: 'active' });
+    expect(s.tech['stone_spear']!.progress).toBeCloseTo(2, 6);
+    expect(s.tech['sled']).toMatchObject({ status: 'locked', gifted: 1.5 });
+    expect(s.research.target).toBe('stone_spear');
+    // 세이브 왕복
+    const r = deserialize(serialize(s));
+    expect(r.ok && r.state).toEqual(s);
+  });
+
+  it('2월 한 달 뒤 2년차 계절 턴으로 넘어가고, 2년차 겨울 끝(5턴)까지 막힘 없이 간다', () => {
+    const s = createGame(ch1, { seed: 'f2', presetId: 'year1_feb' });
+    playTurn(ch1, s, firstChoice);
+    applyCommand(ch1, s, { type: 'nextMonth' });
+    expect(s.step === 'ended' || s.work.turn.kind === 'season').toBe(true);
+    for (let i = 0; i < 4 && s.step !== 'ended'; i++) {
+      keepAlive(ch1, s);
+      playTurn(ch1, s, firstChoice);
+      if (s.step === 'settlement') applyCommand(ch1, s, { type: 'nextMonth' });
+    }
+    expect(s.step === 'ended' || calendarDate(ch1, s).year === 3).toBe(true);
+  });
+});
+
 describe('한가운데 사건 칩의 값 (R2-c-1, §B2.3 중간 정산)', () => {
-  it('한가운데 단계가 시작할 때의 저장분을 남긴다', () => {
+  it('한가운데 사건의 칩 값 = 그 단계(한가운데) 시작 값 (철 초 값이 아니다)', () => {
+    // 시드 고정: year2_spring · 'y2mid'에서 초입 한 달 뒤 식량이 철 초 값(430kg)과 다르다
     const s = createGame(ch1, { seed: 'y2mid', presetId: 'year2_spring' });
+    // 마을 가까이 한 철은 한가운데에 걸음이 없다: 사건이 멈춘 때의 저장분이 곧 한가운데가 시작한 때의 저장분이다
+    expect(findPolicy(ch1, 'season_camp_work').steps.mid).toBeUndefined();
     const s1 = pickSeason(ch1, s);
     expect(s1.step).toBe('decision');
     expect(s1.work.decision).toMatchObject({ slot: 'mid' });
     const at = s1.work.stageStart!;
-    expect(at.foodKg).toBeGreaterThan(0);
-    expect(at.foodDays).toBeGreaterThan(0);
-    expect(at.firewood).toBeGreaterThan(0);
-    // 철 초보다 줄었다 (초입 한 달을 먹었다)
-    expect(at.foodKg).toBeLessThan(s.work.start.food);
+    expect(at.foodKg).toBeCloseTo(totalKg(s1.stores.food), 6);
+    expect(at.foodDays).toBeCloseTo(foodDays(ch1, s1), 6);
+    expect(at.firewood).toBeCloseTo(s1.stores.firewood, 6);
+    expect(at.firewoodDays).toBeCloseTo(firewoodDays(ch1, s1), 6);
+    // 이 시드에서는 철 초 값과 실제로 다르다 (철 초 값을 썼다면 위 비교가 깨진다)
+    expect(Math.abs(at.foodKg - s.work.start.food)).toBeGreaterThan(50);
+    expect(Math.abs(at.firewood - s.work.start.firewood)).toBeGreaterThan(1);
   });
 });

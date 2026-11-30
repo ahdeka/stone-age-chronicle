@@ -140,7 +140,7 @@ export const ch1Policies: PolicyTemplate[] = [
   {
     // 늪지 너머 (시안의 방침, P6의 시작): 갈대호수 사람들을 찾는다
     id: 'marsh_scouting',
-    slot: 'growth',
+    slot: 'village',
     category: 'explore',
     appearsWhen: [warm, { type: 'flag', id: 'reed_lake_met', present: false }],
     relevance: [{ when: [{ type: 'season', in: ['spring', 'summer'] }], add: 10 }],
@@ -179,7 +179,7 @@ export const ch1Policies: PolicyTemplate[] = [
     // 그물 짜기 (이끼): 그물이 늘면 물고기 떼를 더 잡는다
     id: 'net_making',
     prep: 'winter',
-    slot: 'growth',
+    slot: 'village',
     category: 'craft',
     appearsWhen: [artisanReady, { type: 'goods', id: 'net', max: 2 }, warm],
     priority: 28,
@@ -216,7 +216,7 @@ export const ch1Policies: PolicyTemplate[] = [
   {
     // 바위굴 찾기 (C3, P3): 여름에 찾으면 곰이 비운 굴, 겨울에 찾으면 곰이 잠든 굴
     id: 'find_rock_cave',
-    slot: 'growth',
+    slot: 'village',
     category: 'explore',
     appearsWhen: [{ type: 'shelter', in: ['tent'] }, { type: 'place', id: 'north_cave', discovered: false }, { type: 'month', min: 3 }],
     relevance: [
@@ -288,7 +288,7 @@ export const ch1Policies: PolicyTemplate[] = [
     // 굴 다지기 (P4): 가시 울타리와 저장 구덩이 → 저장 구덩이 지식, 영구 거처 목표
     id: 'cave_fortify',
     prep: 'winter',
-    slot: 'growth',
+    slot: 'village',
     category: 'shelter',
     appearsWhen: [{ type: 'shelter', in: ['rock_cave'] }, { type: 'knowledge', id: 'storage_pit', has: false }],
     priority: 30,
@@ -302,7 +302,7 @@ export const ch1Policies: PolicyTemplate[] = [
     // 장작 비축 (P2): 덧집을 지어 장작을 더 쌓아 둔다
     id: 'firewood_stockpile',
     prep: 'winter',
-    slot: 'growth',
+    slot: 'village',
     category: 'firewood',
     // 덧집을 다 짓고 장작이 거의 차 있으면 나오지 않는다 (③a: 여름 내내 일손을 장작에 묶는 함정)
     appearsWhen: [
@@ -322,7 +322,7 @@ export const ch1Policies: PolicyTemplate[] = [
     // 가죽 손질과 겨울옷 (P5)
     id: 'tan_hides',
     prep: 'winter',
-    slot: 'growth',
+    slot: 'village',
     category: 'craft',
     appearsWhen: [{ type: 'goods', id: 'hide', min: 6 }, { type: 'knowledge', id: 'fur_clothes', has: false }],
     relevance: [{ when: [{ type: 'season', in: ['autumn'] }], add: 15 }],
@@ -336,7 +336,7 @@ export const ch1Policies: PolicyTemplate[] = [
   {
     // 갈대호수 찾아가기 (P6): 만난 뒤에는 직접 찾아가 바꾼다
     id: 'reed_lake_visit',
-    slot: 'growth',
+    slot: 'village',
     category: 'trade',
     appearsWhen: [{ type: 'flag', id: 'reed_lake_met' }, warm, { type: 'goods', id: 'hide', min: 3 }],
     priority: 33,
@@ -495,7 +495,7 @@ export const ch1Policies: PolicyTemplate[] = [
     // 끌개 엮기 (P7): 장인이 끌개를 엮는다 → 운반 한계가 오른다
     id: 'make_sled',
     prep: 'winter',
-    slot: 'growth',
+    slot: 'village',
     category: 'craft',
     appearsWhen: [artisanReady, { type: 'knowledge', id: 'sled', has: false }, { type: 'season', in: ['summer', 'autumn', 'winter'] }],
     relevance: [{ when: [{ type: 'flag', id: 'ikki_idea_sled' }], add: 20 }],
@@ -527,7 +527,7 @@ export const ch1Policies: PolicyTemplate[] = [
     // 얼음 낚시 도구 (P8): 뼈 작살과 얼음 깨는 돌망치 → 겨울 식량원
     id: 'ice_tools',
     prep: 'winter',
-    slot: 'growth',
+    slot: 'village',
     category: 'craft',
     appearsWhen: [artisanReady, { type: 'knowledge', id: 'ice_fishing', has: false }, { type: 'season', in: ['autumn', 'winter'] }],
     relevance: [
@@ -561,7 +561,7 @@ export const ch1Policies: PolicyTemplate[] = [
   {
     id: 'winter_prep',
     prep: 'winter',
-    slot: 'growth',
+    slot: 'village',
     category: 'firewood',
     appearsWhen: [{ type: 'season', in: ['autumn', 'winter'] }],
     relevance: [{ when: [{ type: 'firewoodDays', max: 10 }], add: 40 }],
@@ -716,7 +716,7 @@ export const ch1Policies: PolicyTemplate[] = [
     // 아픈 사람 간호 (C5): 노을이 돌본다. 버드나무 껍질이 있으면 확실하다
     id: 'nurse_sick',
     prep: 'winter',
-    slot: 'growth',
+    slot: 'village',
     category: 'care',
     appearsWhen: [healerReady, { type: 'person', match: { ailing: true } }],
     relevance: [{ when: [{ type: 'person', match: { seat: 'elder', ailing: true } }], add: 20 }],

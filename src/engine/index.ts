@@ -15,16 +15,31 @@ export { LEFTOVER_OPTIONS, leftoverAvailable } from './month/month';
 export { serialize, deserialize, SAVE_FORMAT } from './save/save';
 export { SAVE_VERSION } from './save/version';
 export { seedToState, nextFloat, nextInt, chance, weightedIndex, shuffled, cloneRng } from './rng/rng';
-export { playMonth, playMonths, playTurn, playTurns, availableOptions, firstChoice, candidatesBySlot, planWith, type Strategy } from './headless';
+export { playMonth, playMonths, playTurn, playTurns, availableOptions, firstChoice, candidatesBySlot, idleCandidate, planWith, type Strategy } from './headless';
 export { coldestMonthFirewood, cohesionBand, crewSplit, ailingCount, monthStartOf } from './display';
 export { goalProgress, MEASURES, type GoalProgress, type PathProgress } from './goals/progress';
 export { resolveSceneSpec } from './month/briefing';
 export { sumLedger } from './month/month';
 export { turnAt, turnKindAt, isSeasonTurn } from './month/turn';
-export { cellPolicies, cellPolicyId, CELL_POLICY_PREFIX, canStartCell, continuingCell, ensureTech, giftCap, lastWorked, requiresMet } from './tech/tech';
-export { branchesDone, findCell, isBranchEnd, nextCell, peekCell } from './tech/query';
-export { techView, type CellView, type HiddenReason, type LockReason, type OpenKind, type OpenView, type TechView } from './tech/view';
-export { previewPlan, expectedVillageFood, slotOf, workingAdults, type PlanLabor, type PlanPreview } from './policy/plan';
+export {
+  researchPolicies,
+  researchPolicyId,
+  RESEARCH_POLICY_PREFIX,
+  canStartCell,
+  startBlock,
+  ensureTech,
+  giftCap,
+  requiresMet,
+  researchBoostOf,
+  researchRate,
+  setResearchTarget,
+  researchClosed,
+} from './tech/tech';
+export { refreshVillageCandidates } from './policy/candidates';
+export { villageEffects, type VillageEffect } from './policy/village';
+export { branchNext, branchesDone, cellShare, cellWork, findCell, isBranchEnd, nextCell, peekCell, researchCell, researchPath } from './tech/query';
+export { techView, type CellView, type LockReason, type OpenKind, type OpenView, type TechView } from './tech/view';
+export { previewPlan, expectedVillageFood, slotOf, workingAdults, type PlanLabor, type PlanPreview, type ResearchPreview, type ResearchStop } from './policy/plan';
 export { villageHelpers } from './people/people';
 export { currentEntry, currentPlace, planCrew } from './policy/current';
 export { BONUS_PREFIXES } from './month/upkeep';

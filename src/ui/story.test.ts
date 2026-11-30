@@ -104,7 +104,14 @@ describe('결과 화면의 나무 한 줄 (R2-c-1)', () => {
 
   it('켜짐·진척·저절로를 한 줄로, 먼저 볼 칸은 켜진 칸', () => {
     const t = techSummary(tr, [g('line.tech.drift', 'tent_repair', 50), g('line.tech.done', 'grinding_stone'), { key: 'line.knowledge', group: 'info' }]);
-    expect(t).toEqual({ text: '천막 보수 50% · 저절로 · 갈돌 켜짐', focus: 'grinding_stone' });
+    expect(t).toEqual({ text: '천막 보수 50% · 저절로 · 갈돌 켜짐', focus: 'grinding_stone', done: 'grinding_stone' });
+  });
+
+  it('연구 줄은 이번 턴 시작 % → 끝 %, 켜진 칸은 "· 켜짐" (S1-c, 내부 단위 일 없음)', () => {
+    const w: Line = { key: 'line.tech.work', group: 'growth', params: { cell: { key: 'tech.sled' }, from: 0, pct: 50 } };
+    const d: Line = { key: 'line.tech.done', group: 'growth', params: { cell: { key: 'tech.stone_spear' }, from: 50 } };
+    expect(techSummary(tr, [w])?.text).toBe('끌개 0% → 50%');
+    expect(techSummary(tr, [d])?.text).toBe('돌창 손질 50% → 100% · 켜짐');
   });
 
   it('칸 줄이 없으면 없다', () => {

@@ -46,17 +46,27 @@ export function foodCandidate(def: ChapterDefinition, s: GameState) {
   return c;
 }
 
-/** 아무 식량 전략이나 고른다 (버티기가 있으면 버티기). 달을 넘기기만 하면 되는 시험용 */
-export function pickFood(def: ChapterDefinition, s: GameState): GameState {
-  return run(def, s, { type: 'choosePlan', uids: [foodCandidate(def, s).uid] });
+/** 마을 일 "아무것도 하지 않음" 후보 */
+export function idleUid(def: ChapterDefinition, s: GameState): string {
+  const c = s.work.candidates.find((x) => findPolicy(def, x.policyId).idle);
+  if (!c) throw new Error('no idle candidate');
+  return c.uid;
 }
 
-/** 후보 중 이 전략을 고른다. 발전 전략만 주면 식량 칸은 foodCandidate로 채운다. growthId로 발전을 붙인다 */
-export function pick(def: ChapterDefinition, s: GameState, policyId: string, growthId?: string): GameState {
+/** 아무 식량 전략이나 고른다 (버티기가 있으면 버티기) + 아무것도 하지 않음. 달을 넘기기만 하면 되는 시험용 */
+export function pickFood(def: ChapterDefinition, s: GameState): GameState {
+  return run(def, s, { type: 'choosePlan', uids: [foodCandidate(def, s).uid, idleUid(def, s)] });
+}
+
+/** 후보 중 이 전략을 고른다. 마을 일만 주면 식량 칸은 foodCandidate로, 식량만 주면 마을 일은 "아무것도 하지 않음"으로 채운다.
+ *  villageId로 마을 일을 붙인다. 큰 일은 혼자 */
+export function pick(def: ChapterDefinition, s: GameState, policyId: string, villageId?: string): GameState {
   const c = candidate(s, policyId);
+  const slot = findPolicy(def, c.policyId).slot;
   const uids = [c.uid];
-  if (findPolicy(def, c.policyId).slot === 'growth') uids.unshift(foodCandidate(def, s).uid);
-  if (growthId) uids.push(candidate(s, growthId).uid);
+  if (slot === 'village') uids.unshift(foodCandidate(def, s).uid);
+  if (villageId) uids.push(candidate(s, villageId).uid);
+  else if (slot === 'food') uids.push(idleUid(def, s));
   return run(def, s, { type: 'choosePlan', uids });
 }
 
@@ -79,10 +89,10 @@ export const STAY: PolicyTemplate = {
   steps: {},
 };
 
-/** 방침과 사건을 시험용으로 바꾼 장 정의 */
+/** 방침과 사건을 시험용으로 바꾼 장 정의 (버티기 · 아무것도 하지 않음 · 연구 항목은 남긴다) */
 export function defWith(policies: PolicyTemplate[], fn?: (d: ChapterDefinition) => void): ChapterDefinition {
   return tweakDef((d) => {
-    d.content.policies = [...policies, ...d.content.policies.filter((p) => p.fallback)];
+    d.content.policies = [...policies, ...d.content.policies.filter((p) => p.fallback || p.idle || p.slot === 'research')];
     fn?.(d);
   });
 }
@@ -114,7 +124,8 @@ export function keepAlive(def: ChapterDefinition, s: GameState): void {
 }
 
 /** 첫 계절 턴(2년차 봄)의 전략 고르기까지 진행한다. 1년차는 첫 번째 후보만 고른다 */
-export function toFirstSeason(def: ChapterDefinition = ch1, s: GameState = springGame('season', def)): GameState {
+// 시드: 1년차를 firstChoice로 돌아 34명 · 바위가 살아 2년차 봄에 닿는 시드 (S1-b: 1년차 연구 1명으로 'season'에서는 바위가 죽는다)
+export function toFirstSeason(def: ChapterDefinition = ch1, s: GameState = springGame('season-5', def)): GameState {
   const cur = structuredClone(s);
   for (let guard = 0; guard < 30 && cur.work.turn.kind !== 'season'; guard++) {
     keepAlive(def, cur);

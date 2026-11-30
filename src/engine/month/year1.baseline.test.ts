@@ -1,0 +1,63 @@
+// 1년차 비교 시험 (S1-c-1 끝 값으로 찍음, DESIGN §C13 "1년차 결과 비교 시험은 S1 끝 값으로 새로 찍는다").
+// 화면 작업(S1-c-2 · S3)이 엔진 결과를 바꾸지 않는지 보는 그물이다. 엔진·콘텐츠·밸런스를 일부러 바꿨으면
+// 바뀐 값을 확인한 뒤 `npx vitest run -u src/engine/month/year1.baseline.test.ts`로 다시 찍는다.
+//
+// 비교하는 것: 시드 5개 × 1년차 12달(3월~2월, 봄 프리셋), 달마다
+//   고른 전략(식량 · 마을 일) · 연구 목표와 연구 칸 · 인구 · 사망 누계 · 식량 kg · 장작 kg · 결속 · 굶주림 단계 · 켜진 칸 · 연대기 줄 수
+// 전략: 첫 번째 후보(firstChoice) + 목표가 비면 열린 칸 중 데이터 순서로 첫 칸(3월 제외), 사건은 첫 선택지
+
+import { describe, expect, it } from 'vitest';
+import { ch1 } from '../../test/fixtures';
+import { createGame } from '../core/createGame';
+import { applyCommand } from '../core/reduce';
+import { findPolicy } from '../core/lookup';
+import { firstChoice, playTurn, type Strategy } from '../headless';
+import { totalKg } from '../stores/food';
+import { researchClosed } from '../tech/tech';
+import { population } from '../people/people';
+
+const SEEDS = ['base-1', 'base-2', 'base-3', 'base-4', 'base-5'];
+
+const strat: Strategy = {
+  ...firstChoice,
+  pickResearch: (def, s) => {
+    if (researchClosed(def, s) || s.research.target !== undefined) return undefined;
+    return def.tech.cells.find((c) => s.tech[c.id]?.status === 'open' || s.tech[c.id]?.status === 'active')?.id;
+  },
+};
+
+function year1(seed: string) {
+  const s = createGame(ch1, { seed });
+  const rows: string[] = [];
+  for (let m = 0; m < 12 && s.step !== 'ended'; m++) {
+    playTurn(ch1, s, strat);
+    const plan = s.work.plan.map((e) => `${findPolicy(ch1, e.bound.policyId).slot}:${e.bound.policyId}`).join(',');
+    const done = ch1.tech.cells.filter((c) => s.tech[c.id]?.status === 'done').map((c) => c.id).join(',');
+    const dead = Object.values(s.people).filter((p) => !p.alive).length;
+    rows.push(
+      [
+        `m${s.month}`,
+        plan,
+        `r=${s.research.target ?? '-'}`,
+        `pop=${population(s)}`,
+        `dead=${dead}`,
+        `food=${Math.round(totalKg(s.stores.food))}`,
+        `wood=${Math.round(s.stores.firewood)}`,
+        `coh=${Math.round(s.cohesion)}`,
+        `hunger=${s.hungerStage}`,
+        `cells=${done || '-'}`,
+        `chron=${s.chronicle.length}`,
+      ].join(' '),
+    );
+    if (s.step === 'settlement') applyCommand(ch1, s, { type: 'nextMonth' });
+  }
+  return rows;
+}
+
+describe('1년차 비교 (S1-c-1 끝 값)', () => {
+  for (const seed of SEEDS) {
+    it(`시드 ${seed}: 12달 값이 찍어 둔 것과 같다`, () => {
+      expect(year1(seed)).toMatchSnapshot();
+    });
+  }
+});

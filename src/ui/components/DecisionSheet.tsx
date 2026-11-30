@@ -6,11 +6,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Hint, PlanLabor, SceneSpec, TechView } from '../../engine';
 import { useT } from '../i18n';
-import { branchName, cellName, cellPct, costText, openKind, openName, splitAround } from '../techText';
 import { useTree } from '../tree';
-import type { Choice, DecisionModel } from './Decision';
-import { CellIcon, Prog, cellParts } from './TechTree';
-import tt from './tree.module.css';
+import type { Choice, DecisionModel, ResearchModel, ResearchStatus } from './Decision';
+import { CellIcon } from './TechTree';
 import { Icon, RiskBadge } from './bits';
 import { Portrait, SceneView } from './SceneView';
 import d from './sheet.module.css';
@@ -197,7 +195,7 @@ interface CardProps {
   scene?: SceneSpec;
   num: number;
   selected: boolean;
-  accent: 'food' | 'growth' | 'option';
+  accent: 'food' | 'village' | 'option';
   disabled?: boolean;
   blockText?: string;
   full?: string;
@@ -242,7 +240,7 @@ export function ChoiceCard({ title, brief, meta, hint, scene, num, selected, acc
   );
 }
 
-export type PlanStep = 1 | 2;
+export type PlanStep = 0 | 1 | 2;
 
 interface StepsProps {
   step: PlanStep;
@@ -251,7 +249,7 @@ interface StepsProps {
   onStep: (s: PlanStep) => void;
 }
 
-/** 단계 표시 "1 식량 · 2 발전": 누르면 그 단계로, 지금 단계 강조 */
+/** 단계 표시 "0 연구 · 1 식량 · 2 마을 일": 누르면 그 단계로, 지금 단계 강조 */
 export function PlanSteps({ step, canGrowth, onStep }: StepsProps) {
   const tr = useT();
   const item = (n: PlanStep, label: string, enabled: boolean) => (
@@ -262,6 +260,10 @@ export function PlanSteps({ step, canGrowth, onStep }: StepsProps) {
   );
   return (
     <nav className={d.steps} aria-label={tr.t('ui.plan.steps')}>
+      {item(0, tr.t('ui.plan.step.research'), true)}
+      <span className={d.stepSep} aria-hidden="true">
+        ·
+      </span>
       {item(1, tr.t('ui.plan.step.food'), true)}
       <span className={d.stepSep} aria-hidden="true">
         ·
@@ -278,18 +280,25 @@ interface PlanBodyProps {
   labor: PlanLabor;
   growthInfo: Map<string, { meta: string; blocked?: string; kg?: number }>;
   majorPicked: boolean;
+  /** 고른 카드 기준 연구 한 줄 (②단계 머리) */
+  research?: ResearchStatus;
+  /** 후보가 바뀌어 풀린 마을 일 알림 (②단계 맨 위) */
+  lost?: string;
   onPick: (c: Choice) => void;
+  onPickResearch: (id: string) => void;
   onStep: (s: PlanStep) => void;
 }
 
 /** 전략 틀. ①단계: 조언 4칸 → 식량 카드 → 큰 일 한 줄 / ②단계: 고른 식량 한 줄 → 일손 막대 → 발전 카드 */
-export function PlanBody({ model, step, picked, labor, growthInfo, majorPicked, onPick, onStep }: PlanBodyProps) {
+export function PlanBody({ model, step, picked, labor, growthInfo, majorPicked, research, lost, onPick, onPickResearch, onStep }: PlanBodyProps) {
   const tr = useT();
   const food = model.choices.filter((c) => c.group === 'food');
-  const growth = model.choices.filter((c) => c.group === 'growth');
+  const growth = model.choices.filter((c) => c.group === 'village');
   const major = model.choices.filter((c) => c.group === 'major');
   const total = Math.max(1, labor.total);
   const full = (c: Choice) => [c.desc, c.cost].filter(Boolean).join(' ');
+
+  if (step === 0 && model.plan) return <ResearchBody model={model.plan.research} onPick={onPickResearch} />;
 
   if (step === 1)
     return (
@@ -326,6 +335,11 @@ export function PlanBody({ model, step, picked, labor, growthInfo, majorPicked, 
   const tech = model.plan?.tech;
   return (
     <div className={d.plan}>
+      {lost && (
+        <div className={d.lost} role="status">
+          {lost}
+        </div>
+      )}
       {pickedFood && (
         <div className={d.foodLine}>
           <span>
@@ -343,22 +357,22 @@ export function PlanBody({ model, step, picked, labor, growthInfo, majorPicked, 
         <b className={d.laborTotal}>{tr.t('ui.chip.workers', { n: labor.total })}</b>
         <div className={d.laborBar} aria-hidden="true">
           <div className={d.laborFood} style={{ width: `${(labor.food / total) * 100}%` }} />
-          <div className={d.laborGrowth} style={{ width: `${(labor.growth / total) * 100}%` }} />
+          <div className={d.laborGrowth} style={{ width: `${((labor.job + labor.research) / total) * 100}%` }} />
           <div className={d.laborVillage} style={{ width: `${(labor.village / total) * 100}%` }} />
         </div>
         <span className={d.laborText}>
-          <b className={d.foodInk}>{tr.t('ui.plan.laborFood', { n: labor.food })}</b> · <b className={d.growthInk}>{tr.t('ui.plan.laborGrowth', { n: labor.growth })}</b>
+          <b className={d.foodInk}>{tr.t('ui.plan.laborFood', { n: labor.food })}</b> · <b className={d.growthInk}>{tr.t('ui.plan.laborJob', { n: labor.job })}</b> ·{' '}
+          <b className={d.growthInk}>{tr.t('ui.plan.laborResearch', { n: labor.research })}</b>
           {labor.village > 0 && ` · ${tr.t('ui.plan.laborVillage', { n: labor.village })}`}
           {labor.helpers > 0 && <span className={u.muted}> {tr.t('ui.plan.laborHelpers', { n: labor.helpers })}</span>}
         </span>
       </div>
 
       <section className={d.slot}>
-        {tech ? <GrowthHead tech={tech} /> : null}
-        {tech && <DriftLine tech={tech} />}
+        {tech ? <GrowthHead tech={tech} research={research} /> : null}
         <div className={d.row} style={{ gridTemplateColumns: `repeat(${Math.max(4, growth.length)}, minmax(0, 1fr))` }}>
           {growth.map((c, i) => (
-            <GrowthCard key={c.id} c={c} num={i + 1} info={growthInfo.get(c.id)} tech={tech} selected={picked.includes(c.id)} full={full(c)} onPick={() => onPick(c)} />
+            <GrowthCard key={c.id} c={c} num={i + 1} info={growthInfo.get(c.id)} selected={picked.includes(c.id)} full={full(c)} onPick={() => onPick(c)} />
           ))}
         </div>
       </section>
@@ -366,52 +380,88 @@ export function PlanBody({ model, step, picked, labor, growthInfo, majorPicked, 
   );
 }
 
-/** ②단계 머리: "발전 전략 · 갈래마다 다음 칸 하나 · 1개 고른다" + 숨은 칸 수 · 나무에서 보기 (T) */
-function GrowthHead({ tech }: { tech: TechView }) {
+/** ②단계 머리: "마을 일 · 1개 고른다" + 연구 한 줄(고른 식량 기준, 이끄는 사람) · 나무에서 보기 (T) */
+function GrowthHead({ tech, research }: { tech: TechView; research?: ResearchStatus }) {
   const tr = useT();
   const tree = useTree();
-  // 비용이 모자란 칸은 숨지 않고 흐린 카드로 나온다
-  const hidden = tech.cells.filter((c) => c.hidden && c.hidden.kind !== 'cost').length;
   return (
     <div className={d.slotHead}>
       <h3 className={`${d.slotTitle} ${d.growthInk}`}>{tr.t('ui.plan.group.growth')}</h3>
-      <span className={d.slotSub}>{tr.t(`ui.plan.group.growth.sub.${tech.turnKind}`)}</span>
+      <span className={d.slotSub} data-research-line="">
+        {tr.t(`ui.plan.group.growth.sub.${tech.turnKind}`)}
+        {research && (
+          <>
+            {' · '}
+            <span className={research.warn ? d.warnInk : undefined}>{research.text}</span>
+            {research.leader && <> · {research.leader}</>}
+          </>
+        )}
+      </span>
       {tree && (
         <button type="button" className={d.treeLink} onClick={() => tree.open(undefined, true)}>
-          {hidden > 0 ? tr.t('ui.plan.hiddenLink', { n: hidden }) : tr.t('ui.plan.treeLink')}
+          {tr.t('ui.plan.treeLink')}
         </button>
       )}
     </div>
   );
 }
 
-const LOOP = (
-  <svg width={16} height={16} viewBox="0 0 16 16" aria-hidden="true" style={{ flex: 'none' }}>
-    <path d="M13 8 a5 5 0 1 1 -2 -4 M11 1 v3 h-3" fill="none" stroke="var(--growth-ink)" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
-);
-
-/** 균형 규칙 한 줄 (§B4.4): 카드 줄 위. 이어 가던 칸 이름은 굵게 */
-function DriftLine({ tech }: { tech: TechView }) {
+/** ⓪단계 (S1-c): 연구 목표 카드 — 지금 목표 + 갈래마다 다음에 채울 칸 + 쉰다. 고르면 바로 목표가 바뀐다. 1년차 첫 달은 안내만 */
+function ResearchBody({ model, onPick }: { model: ResearchModel; onPick: (id: string) => void }) {
   const tr = useT();
-  if (!tech.continuing || tech.driftAmount <= 1e-9) {
-    return (
-      <div className={d.drift}>
-        {LOOP}
-        <span>{tr.t(`ui.plan.drift.none.${tech.turnKind}`)}</span>
-      </div>
-    );
-  }
-  const name = cellName(tr, tech.continuing);
-  const [a, b, c] = splitAround(tr.t(`ui.plan.drift.${tech.turnKind}`, { cell: name }), name);
+  const tree = useTree();
   return (
-    <div className={d.drift}>
-      {LOOP}
-      <span>
-        {a}
-        <b className={d.growthInk}>{b}</b>
-        {c}
-      </span>
+    <div className={d.plan} data-step="research">
+      <section className={d.slot}>
+        <div className={d.slotHead}>
+          <h3 className={`${d.slotTitle} ${d.growthInk}`}>{tr.t('ui.plan.group.research')}</h3>
+          <span className={d.slotSub}>{tr.t('ui.plan.group.research.sub')}</span>
+          {tree && !model.closed && (
+            <button type="button" className={d.treeLink} onClick={() => tree.open(undefined, true)}>
+              {tr.t('ui.plan.research.treeLink')}
+            </button>
+          )}
+        </div>
+        {model.notice && (
+          <div className={d.notice} role="status">
+            {model.notice}
+          </div>
+        )}
+        {model.closed ? (
+          <div className={d.closed}>{tr.t('ui.plan.research.closed')}</div>
+        ) : (
+          <div className={d.row} style={{ gridTemplateColumns: `repeat(${Math.max(4, model.cards.length)}, minmax(0, 1fr))` }}>
+            {model.cards.map((c, i) => (
+              <button
+                key={c.id}
+                type="button"
+                className={`${d.gcard} ${d.rcard} ${c.selected ? d.gOn : ''}`}
+                aria-pressed={c.selected}
+                data-research-card={c.id}
+                onClick={() => onPick(c.id)}
+              >
+                <span className={d.rTop}>
+                  <CellIcon id={c.id === 'rest' ? 'none' : c.id} size={30} />
+                  {c.tag && <span className={`${d.rTag} ${c.now ? d.rNow : ''}`}>{c.tag}</span>}
+                </span>
+                <span className={d.gBody}>
+                  <span className={d.cardTop}>
+                    <span className={d.num} aria-hidden="true">
+                      {i + 1}
+                    </span>
+                    <b className={`${d.cardTitle} ${u.serif}`}>{c.title}</b>
+                  </span>
+                  {c.lines.map((l, k) => (
+                    <span key={k} className={`${d.l} ${k === 0 ? d.lm : ''} ${l.warn ? d.warnInk : ''}`}>
+                      {l.text}
+                    </span>
+                  ))}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
@@ -420,68 +470,29 @@ interface GrowthCardProps {
   c: Choice;
   num: number;
   info?: { meta: string; blocked?: string; kg?: number };
-  tech?: TechView;
   selected: boolean;
   full: string;
   onPick: () => void;
 }
 
 /**
- * ②단계 발전 카드 (시안 plan.html): 그림 위에 갈래·몇 번째 칸(또는 "겨울 준비")과 상태, 막혔으면 경고색 띠.
- * 칸: 진척(이어 가던 칸은 이번 턴에 저절로 찰 몫을 점선으로), 걸리는 철·인원·맡을 사람, 비용과 식량 kg, 여는 것, "나무에서 보기".
+ * ②단계 마을 일 카드 (S1-a 최소 표시, 시안 plan.html의 발전 카드 틀): 그림 위에 "겨울 준비" 이름표, 막혔으면 경고색 띠.
+ * 대가 한 줄(인원 · 식량 kg)과 한 줄 설명.
  */
-function GrowthCard({ c, num, info, tech, selected, full, onPick }: GrowthCardProps) {
+function GrowthCard({ c, num, info, selected, full, onPick }: GrowthCardProps) {
   const tr = useT();
-  const tree = useTree();
-  const v = c.cell;
-  const kind = tech?.turnKind ?? 'month';
   const blocked = info?.blocked;
-  const none = c.id === '__no_growth__';
-  const kgText = info?.kg !== undefined ? (info.kg > 0 ? tr.t('ui.plan.cost', { kg: info.kg }) : tr.t('ui.plan.noCost')) : undefined;
   const lines: { text: string; cls?: string; k?: string }[] = [];
-  let bar: ReactNode = null;
-  let driftLine: string | undefined;
-  if (v && tech) {
-    const step = kind === 'month' ? 1 / 3 : 1;
-    const parts: { k: 'w' | 'g' | 'd' | 'next'; v: number }[] = cellParts(v);
-    if (v.continuing && tech.driftAmount > 1e-9 && !selected) parts.push({ k: 'next', v: tech.driftAmount });
-    bar = (
-      <span className={d.pr}>
-        <Prog total={v.seasons} parts={parts} step={step} />
-        <span>{cellPct(v)}%</span>
-      </span>
-    );
-    // 이미 시작한 칸이 이번 턴을 마치면 켜질 때만 (처음 손대는 1철 칸마다 붙이면 늘 같은 줄이 된다)
-    const soon = v.progress > 1e-9 && v.seasons - v.progress <= tech.rate + 1e-9;
-    if (soon) lines.push({ text: tr.t(`ui.plan.cell.soon.${kind}`), cls: d.soon });
-    if (v.costPaid) lines.push({ text: [c.cellCrewShort, kgText].filter(Boolean).join(' · '), cls: d.lm });
-    else {
-      lines.push({ text: c.cellCrew ?? '', cls: d.lm });
-      lines.push({ text: [costText(tr, v), kgText].filter(Boolean).join(' · '), cls: d.lm });
-    }
-    const o = v.opens[0];
-    if (o) lines.push({ k: tr.t('ui.plan.cell.opens'), text: tr.t('ui.plan.cell.open', { name: openName(tr, o), kind: openKind(tr, o) }) });
-    // 저절로 찰 몫 한 줄: "켜진다" 줄이 있으면 뺀다 (막대의 점선과 카드 줄 위 균형 규칙 문장에 같은 내용이 있다)
-    if (v.continuing && tech.driftAmount > 1e-9 && !selected && !soon) driftLine = tr.t(`ui.plan.cell.drift.${kind}`, { pct: Math.round((tech.driftAmount / v.seasons) * 100) });
-  } else if (none) {
-    if (kind === 'season') {
-      lines.push({ text: tr.t('ui.plan.noGrowth.food.season'), cls: d.lm });
-      lines.push({ text: tr.t('ui.plan.noGrowth.bonus.season') });
-    } else lines.push({ text: tr.t('ui.plan.noGrowth.brief'), cls: d.lm });
-    if (tech?.continuing) lines.push({ text: tr.t(`ui.plan.noGrowth.rest.${kind}`), cls: d.lm });
-  } else {
-    if (info?.meta ?? c.meta) lines.push({ text: (info?.meta ?? c.meta)!, cls: d.lm });
-    if (c.brief) lines.push({ text: c.brief });
-  }
-  const where = v ? tr.t('ui.plan.cell.where', { branch: branchName(tr, v.branch), n: v.order }) : c.prep ? tr.t('ui.plan.prep') : undefined;
+  if (info?.meta ?? c.meta) lines.push({ text: (info?.meta ?? c.meta)!, cls: d.lm });
+  if (c.brief) lines.push({ text: c.brief });
+  const where = c.prep ? tr.t('ui.plan.prep') : undefined;
   return (
-    <div className={`${d.gcard} ${selected ? d.gOn : ''} ${blocked ? d.gBlocked : ''}`} data-growth-card={v?.id ?? c.id}>
+    <div className={`${d.gcard} ${selected ? d.gOn : ''} ${blocked ? d.gBlocked : ''}`} data-growth-card={c.id}>
       <button type="button" className={d.gMain} aria-pressed={selected} aria-disabled={!!blocked} title={full} onClick={() => !blocked && onPick()}>
         <span className={d.picWrap}>
-          <span className={`${d.pic} ${none || !c.scene ? d.picNone : ''}`}>
-            {c.scene && !none ? <SceneView scene={c.scene} /> : <CellIcon id="none" size={48} />}
-            {where && <span className={`${d.picTag} ${d.picTl} ${c.prep && !v ? d.tagPrep : ''}`}>{where}</span>}
-            {v && <span className={`${d.picTr}`}>{statusTag(tr, v.status)}</span>}
+          <span className={`${d.pic} ${!c.scene ? d.picNone : ''}`}>
+            {c.scene ? <SceneView scene={c.scene} /> : <CellIcon id="none" size={48} />}
+            {where && <span className={`${d.picTag} ${d.picTl} ${d.tagPrep}`}>{where}</span>}
           </span>
           {blocked && (
             <span className={d.whyTop}>
@@ -495,34 +506,17 @@ function GrowthCard({ c, num, info, tech, selected, full, onPick }: GrowthCardPr
               {num}
             </span>
             <b className={`${d.cardTitle} ${u.serif}`}>{c.title}</b>
-            {v?.continuing && <span className={`${tt.tag} ${tt.tagCont} ${d.contTag}`}>{tr.t('ui.tree.cont')}</span>}
           </span>
-          {bar}
           {lines.map((l, i) => (
             <span key={i} className={`${d.l} ${l.cls ?? ''}`}>
               {l.k && <span className={d.lk}>{l.k}</span>}
               {l.text}
             </span>
           ))}
-          {driftLine && (
-            <span className={d.drift1}>
-              {LOOP} {driftLine}
-            </span>
-          )}
         </span>
       </button>
-      {v && tree && (
-        <button type="button" className={d.see} onClick={() => tree.open(v.id, true)}>
-          {tr.t('ui.plan.see')}
-        </button>
-      )}
     </div>
   );
-}
-
-function statusTag(tr: ReturnType<typeof useT>, status: string) {
-  const cls = { locked: tt.tagLock, open: tt.tagOpen, active: tt.tagAct, done: tt.tagDone }[status] ?? tt.tagOpen;
-  return <span className={`${tt.tag} ${cls} ${d.picTagBg}`}>{tr.t(`ui.tree.status.${status}`)}</span>;
 }
 
 /** 사건 틀: 그림 + 본문·대사 → 선택지 한 줄 */

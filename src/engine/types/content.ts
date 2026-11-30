@@ -77,8 +77,9 @@ export type PolicyStep = (
   when?: Condition[];
 };
 
-/** 전략 칸 (DESIGN.md §6.4): 식량(어떻게 먹을까) / 발전(어디로 클까) / 큰 일(두 칸을 모두 쓴다) */
-export type PolicySlot = 'food' | 'growth' | 'major';
+/** 전략 칸 (DESIGN.md §C2): 식량(어떻게 먹을까) / 마을 일(마을 안의 일, 턴마다 하나) / 큰 일(1년차 전용, 식량 + 마을 일 두 칸) /
+ *  연구(고르는 칸이 아니다 — 연구 목표에서 엔진이 계획에 붙인다, engine/tech/research) */
+export type PolicySlot = 'food' | 'village' | 'major' | 'research';
 
 export interface PolicyTemplate {
   id: Id;
@@ -87,10 +88,13 @@ export interface PolicyTemplate {
   /** 어느 턴에 나오는 전략인가 (DESIGN.md §B2). 기본 'month'(1년차). 'season' 전략의 단계(early/mid/late)는
    *  초입·한가운데·끝자락의 달이고, 단계마다 그 달 첫 순에 한 번 실행한다 */
   turn?: 'month' | 'season' | 'any';
-  /** 발전 칸 전략: 이 칸에 일손을 붙인다 (장 정의의 tech.cells에서 만든다, engine/tech) */
+  /** 연구 항목: 이 칸에 연구 무리를 붙인다 (장 정의의 tech.cells에서 만든다, engine/tech/research) */
   tech?: Id;
-  /** 이 전략을 고른 턴에 발전 칸 진척을 더 준다 (철 단위. 겨울 "저장분으로 버틴다" +1철, §B4.5) */
-  techBonus?: number;
+  /** 연구 가속 (§C3.1): 이 전략을 고른 턴에 연구 무리에 더하는 사람 수. 'crew' = 이 전략의 무리 수 (마을 일 "연구에 박차").
+   *  한 턴에 가속이 여럿이면 가장 큰 것 하나만 쓴다 */
+  researchBoost?: number | 'crew';
+  /** 마을 일 "아무것도 하지 않음" (§C4.1): 늘 후보에 들고, 공짜 금지 검사에서 빠진다 */
+  idle?: boolean;
   /** 위험 단서를 조건으로 정한다 (판정이 없는 전략. 처음 맞는 것) */
   hintWhen?: { when: Condition[]; hint: Hint }[];
   category: Id;
@@ -101,7 +105,7 @@ export interface PolicyTemplate {
   once?: boolean;
   /** 버티기 방침: 후보에 늘 하나 들어간다 */
   fallback?: boolean;
-  /** "겨울 준비" 이름표 (1년차 작은 발전, §B3.6). 1년차 가을·겨울에 balance.tech.prepBonus 가산 */
+  /** "겨울 준비" 이름표 (1년차 마을 일, §C4.2). 1년차 가을·겨울에 balance.village.prepBonus 가산 */
   prep?: 'winter';
   crew?: CrewSpec;
   /** 원정지. 없으면 마을 근처 */
@@ -109,7 +113,7 @@ export interface PolicyTemplate {
   /** 묻어 둔 고기마다 후보를 하나씩 만든다 (원정지 = 은닉물 장소, 가치·거리 순 최대 maxCacheTargets개) */
   bindCache?: boolean;
   leader?: PersonQuery;
-  /** 이끄는 사람이 없거나 다른 자리에 있으면 대신 맡는 사람 (발전 칸의 fallback, §B4.3) */
+  /** 이끄는 사람이 없거나 다른 자리에 있으면 대신 맡는 사람 (연구 칸의 fallback, §C3.1) */
   leaderFallback?: PersonQuery;
   /** 마을 일손 중 장작에 쓰는 비율을 고정한다 (없으면 장작 상황에 따라 자동) */
   firewoodShare?: number;

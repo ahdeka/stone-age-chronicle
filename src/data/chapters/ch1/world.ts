@@ -16,6 +16,7 @@ import type {
   WeatherDef,
   YieldDef,
 } from '../../../engine';
+import { ch1SeasonYield, ch1SeasonYieldStats } from './balance';
 
 export const ch1FoodKinds: FoodKindDef[] = [
   { id: 'raw_meat', spoil: { frozen: 0.005, cold: 0.015, mild: 0.06, warm: 0.15 }, carryFactor: 1 },
@@ -79,7 +80,7 @@ export const ch1Places: PlaceDef[] = [
       spring: { gather: 5, fish: 2, fish_run: 10, eggs: 6, greens: 6 },
       summer: { gather: 4, fish: 3, greens: 12 },
       autumn: { gather: 4, fish: 1.5, nuts: 12, snare: 6 },
-      winter: { gather: 1, winter_fish: 5, snare: 6 },
+      winter: { gather: 1, winter_fish: 6.5, snare: 6 },
     },
     stockMax: { gather: 400, fish: 300, fish_run: 1600, eggs: 500, greens: 2500, nuts: 2000, snare: 900, winter_fish: 900 },
     recoverPerMonth: 0.3,
@@ -164,6 +165,12 @@ export const ch1GlobalMods: ModifierDef[] = [
   // 여름 풀과 열매: 알달(늦봄)부터 돋는다
   { stat: 'yield.greens', op: 'add', value: 1, when: [{ type: 'any', of: [{ type: 'season', in: ['summer'] }, { type: 'monthOfYear', in: ['egg'] }] }] },
   { stat: 'yield.nuts', op: 'add', value: 1, when: [{ type: 'monthOfYear', in: ['fruit', 'reindeer'] }] },
+  // 계절 턴 수확 배율 (S1-b, §C9): 철마다 마을 수확 스탯에 곱한다 (balance.ts ch1SeasonYield)
+  ...Object.entries(ch1SeasonYield).flatMap(([season, value]) =>
+    value === 1
+      ? []
+      : ch1SeasonYieldStats.map((stat): ModifierDef => ({ stat, op: 'mul', value, when: [{ type: 'turnKind', in: ['season'] }, { type: 'season', in: [season as 'spring'] }] })),
+  ),
 ];
 
 export const ch1Weather: WeatherDef[] = [

@@ -115,7 +115,7 @@ export function GameView({ def, state, onChange, onQuit }: Props) {
     <TreeContext.Provider value={treeApi}>
       <ScrollTop screen={key} />
       {body}
-      {tree && <TechTree key={`${state.turn}-${tree.focus ?? ''}`} def={def} state={state} focus={tree.focus} fromPlan={tree.fromPlan} barMode={barMode} onClose={treeApi.close} />}
+      {tree && <TechTree key={`${state.turn}-${tree.focus ?? ''}`} def={def} state={state} focus={tree.focus} fromPlan={tree.fromPlan} barMode={barMode} onClose={treeApi.close} send={state.step === 'ended' ? undefined : send} />}
       {import.meta.env.DEV && <DebugPanel def={def} state={state} onChange={onChange} />}
     </TreeContext.Provider>
   );

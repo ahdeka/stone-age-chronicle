@@ -8,7 +8,7 @@ import { chapters, commonStrings } from '../data/registry';
 import { availableOptions, createGame, reduce, type GameState } from '../engine';
 import { createTranslator } from '../i18n';
 import { ch1, choose, finishMonth, keepAlive, newGame, pick, pickFood, run, springGame, toFirstSeason } from '../test/fixtures';
-import { COST_PREFIX, decisionModel, DecisionPopup } from './components/Decision';
+import { decisionModel, DecisionPopup, lostText, reconcilePicked } from './components/Decision';
 import { ensureTech } from '../engine/tech/tech';
 import { generateCandidates } from '../engine/policy/candidates';
 import { orderChips, PlanBody } from './components/DecisionSheet';
@@ -46,8 +46,14 @@ function step2(s: GameState): string {
   const model = decisionModel(tr, ch1, s)!;
   const food = model.choices.find((c) => c.group === 'food')!;
   const picked = [food.id];
-  const growthInfo = new Map(model.choices.filter((c) => c.group === 'growth').map((c) => [c.id, model.plan!.growthMeta(food.id, c.id)]));
-  return html(withTree(<PlanBody model={model} step={2} picked={picked} labor={model.plan!.labor(picked)} growthInfo={growthInfo} majorPicked={false} onPick={noop} onStep={noop} />));
+  const growthInfo = new Map(model.choices.filter((c) => c.group === 'village').map((c) => [c.id, model.plan!.growthMeta(food.id, c.id)]));
+  return html(withTree(<PlanBody model={model} step={2} picked={picked} labor={model.plan!.labor(picked)} growthInfo={growthInfo} majorPicked={false} research={model.plan!.researchStatus(picked)} onPick={noop} onPickResearch={noop} onStep={noop} />));
+}
+
+/** 전략 팝업 ①단계 (팝업은 늘 ⓪에서 열린다, S1-c) */
+function step1(s: GameState): string {
+  const model = decisionModel(tr, ch1, s)!;
+  return html(withTree(<PlanBody model={model} step={1} picked={[]} labor={model.plan!.labor([])} growthInfo={new Map()} majorPicked={false} onPick={noop} onPickResearch={noop} onStep={noop} />));
 }
 
 function sheet(s: GameState): string {
@@ -121,7 +127,14 @@ describe('화면', () => {
   });
 
   it('방침 팝업: 핵심 칩, 조언자 대사, 위험 배지, 대가, 투입 인원', () => {
-    const h = sheet(newGame('ui'));
+    const s0 = newGame('ui');
+    const p0 = sheet(s0);
+    // 팝업은 ⓪ 연구에서 열린다 (S1-c): 단계 표시 셋, 연구 카드, "다음: 식량 고르기"
+    expect(p0).toContain('전략 고르기 단계');
+    expect(p0).toContain('연구 목표');
+    expect(p0).toContain('다음: 식량 고르기');
+    expect(p0).toContain('마을 일');
+    const h = p0 + step1(s0);
     expect(h).toContain('이번 달 전략');
     expect(h).toContain('순록 떼 15일 안에 지나감');
     expect(h).toContain('1년차 · 가을 · 11월');
@@ -133,42 +146,46 @@ describe('화면', () => {
     // ①단계 (4차 피드백): 단계 표시, 식량 카드, 큰 일 줄, "다음: 발전 고르기". 발전 카드는 ②단계에
     expect(h).toContain('식량 전략');
     expect(h).toContain('전략 고르기 단계');
-    expect(h).toContain('다음: 발전 고르기');
     expect(h).not.toContain('발전하지 않는다');
     expect(h).toContain(tr.t('policy.reindeer_big_hunt.brief'));
     expect(h).not.toContain('⟨');
   });
 
-  it('전략 팝업 ②단계: 고른 식량 한 줄, 일손 막대, 발전 카드와 "발전하지 않는다"', () => {
+  it('전략 팝업 ②단계: 고른 식량 한 줄, 일손 막대(마을 일 · 연구), 마을 일 카드와 "아무것도 하지 않음"', () => {
     const s = springGame('ui-step2');
     const model = decisionModel(tr, ch1, s)!;
     const food = model.choices.find((c) => c.group === 'food')!;
     const picked = [food.id];
-    const growthInfo = new Map(model.choices.filter((c) => c.group === 'growth').map((c) => [c.id, model.plan!.growthMeta(food.id, c.id)]));
-    const h = html(<PlanBody model={model} step={2} picked={picked} labor={model.plan!.labor(picked)} growthInfo={growthInfo} majorPicked={false} onPick={noop} onStep={noop} />);
+    const growthInfo = new Map(model.choices.filter((c) => c.group === 'village').map((c) => [c.id, model.plan!.growthMeta(food.id, c.id)]));
+    const h = html(withTree(<PlanBody model={model} step={2} picked={picked} labor={model.plan!.labor(picked)} growthInfo={growthInfo} majorPicked={false} research={model.plan!.researchStatus(picked)} onPick={noop} onPickResearch={noop} onStep={noop} />));
     expect(h).toContain(`식량: ${food.title}`);
     expect(h).toContain('바꾸기');
-    expect(h).toContain('발전 전략');
-    expect(h).toContain('발전하지 않는다');
-    expect(h).toMatch(/발전 \d+명/);
+    expect(h).toContain('마을 일');
+    expect(h).toContain('아무것도 하지 않음');
+    expect(h).toMatch(/마을 일 \d+명/);
+    expect(h).toMatch(/연구 \d+명/);
+    // 1년차 3월: 연구는 없다 (첫 달은 살아남기, S1-c)
+    expect(h).toContain('첫 달은 살아남기');
+    // 마을 일 카드는 실제 효과 ("아무것도 하지 않음" 대비 kg 없음)
+    expect(h).toContain('마을 수확 +10%');
+    expect(h).not.toContain('식량 약 −');
     expect(h).not.toContain('⟨');
   });
 
-  it('발전 나무 (R2-b-2): 1년차는 12칸 전체, 달 눈금, 숨음 이유, 잠긴 갈래 끝의 갈래 이름, 준비 중 칸, 신석기 0 / 2', () => {
+  it('발전 나무: 1년차는 12칸 전체, 달 눈금, 잠긴 갈래 끝의 갈래 이름, 준비 중 칸, 연구 목표 칸 (신석기 n/2 없음)', () => {
     const s = springGame('ui-tree1');
     const h = html(withTree(<TechTree def={ch1} state={s} fromPlan={false} barMode="live" onClose={noop} />));
     expect((h.match(/data-cell="/g) ?? []).length).toBe(12);
     expect(h).toContain('발전 나무');
     expect(h).toContain('0/12');
     expect(h).toContain('눈금 한 칸 = 한 달');
-    expect(h).toContain('2년차부터 한 철씩 나무가 이어진다');
-    expect(h).toContain('숨음 · 1년차엔 한 번에 칸 하나');
     expect(h).toContain('사냥·물가 칸 하나가 켜져야 함');
     expect(h).toContain('준비 중');
     expect(h).toContain('갈래 끝');
-    expect(h).toContain('신석기');
-    expect(h).toContain('0 / 2');
-    expect(h).toContain('이번 달 전략에 나온다');
+    expect(h).not.toContain('신석기');
+    expect(h).not.toContain('0 / 2');
+    expect(h).toContain('data-fit="research"');
+    expect(h).toContain('첫 달은 살아남기');
     expect(h).toContain('← 돌아가기');
     expect(h).not.toContain('⟨');
   });
@@ -177,62 +194,144 @@ describe('화면', () => {
     const s = toFirstSeason();
     const h = html(withTree(<TechTree def={ch1} state={s} focus="grinding_stone" fromPlan barMode="live" onClose={noop} />));
     expect(h).toContain('눈금 한 칸 = 한 철');
-    expect(h).toContain('고르지 않은 칸의 진척은 사라지지 않는다');
     expect(h).toContain('← 전략으로 돌아가기');
     expect(h).toContain('보는 칸');
     expect(h).toContain('칸 자세히 · 씨앗 1번째 칸');
     expect(h).not.toContain('⟨');
   });
 
-  it('전략 팝업 ②단계 칸 카드 (R2-b-2): 갈래·몇 번째, 진척, 여는 것, 나무에서 보기, 균형 규칙 한 줄', () => {
-    const h = step2(toFirstSeason());
-    expect(h).toMatch(/(사냥·물가|씨앗|집) · 1번째/);
-    expect(h).toContain('나무에서 보기');
-    expect(h).toContain('연다');
-    expect(h).toContain('갈래마다 다음 칸 하나 · 1개 고른다');
-    expect(h).toContain('이번 철 식량 +10%');
+  it('발전 나무: 연구 목표와 길 (잠긴 끌개를 목표로 하면 돌창 손질이 길에 든다)', () => {
+    const s = toFirstSeason();
+    s.tech = {};
+    s.research = { carry: 0 };
+    ensureTech(ch1, s);
+    s.research.target = 'sled';
+    const h = html(withTree(<TechTree def={ch1} state={s} fromPlan={false} barMode="live" onClose={noop} />));
+    expect(h).toContain('연구 목표');
+    expect(h).toContain('목표로 가는 길');
     expect(h).not.toContain('⟨');
   });
 
-  it('전략 팝업 ②단계 1년차: 칸 1개 + "겨울 준비" 이름표, 이어 가던 칸은 점선 미리 채움과 "이 달엔 쉰다"', () => {
-    let s = springGame('ui-cont');
+  it('전략 팝업 ②단계 계절 턴: 마을 일 카드 (장작 쌓기 · 아무것도 하지 않음), 연구 한 줄, 나무에서 보기', () => {
+    const s = toFirstSeason();
+    s.research = { carry: 0, target: 'stone_spear' };
+    s.work.candidates = generateCandidates(ch1, s);
+    const h = step2(s);
+    expect(h).toContain('마을 안의 일 · 1개 고른다');
+    expect(h).toContain('장작 쌓기');
+    expect(h).toContain('아무것도 하지 않음');
+    expect(h).toMatch(/연구: 돌창 손질 \d+% → \d+% · \d+명/);
+    // 내부 단위 "일"은 화면에 없다 (S1-c)
+    expect(h).not.toMatch(/일 \+\d|남은 일 \d/);
+    // 열쇠 사람 예약 (S1-c)
+    // 첫 식량 전략을 바위가 이끌면 대신 이끼가 (fallback)
+    expect(h).toMatch(/(바위|이끼)는 이번 철 연구를 이끈다/);
+    expect(h).toContain('3명 · 장작 +300kg');
+    expect(h).toContain('나무에서 보기');
+    expect(h).not.toContain('⟨');
+  });
+
+  it('전략 팝업 ⓪단계 계절 턴 (S1-c): 지금 목표 + 갈래마다 다음에 채울 칸 + 쉰다, 진척 · 무리 · 여는 것', () => {
+    const s = toFirstSeason();
+    s.research = { carry: 0, target: 'sled' };
+    s.work.candidates = generateCandidates(ch1, s);
+    const h = sheet(s);
+    expect(h).toContain('data-step="research"');
+    // 지금 목표(끌개)가 맨 앞, 잠겼으니 길
+    expect(h).toMatch(/data-research-card="sled"[\s\S]*지금 목표[\s\S]*잠김 · 돌창 손질부터 채운다/);
+    // 갈래마다 다음에 채울 칸 (점수가 아니라 앞 칸부터)
+    for (const id of ['stone_spear', 'tent_repair', 'rest']) expect(h).toContain(`data-research-card="${id}"`);
+    // 씨앗 갈래는 켜지지 않은 엔진 칸이 남았을 때만 (이 판은 1년차에 갈돌이 켜졌다)
+    if (s.tech['grinding_stone']?.status !== 'done') expect(h).toContain('data-research-card="grinding_stone"');
+    expect(h).toMatch(/연구 무리 3명/);
+    expect(h).toContain('켜지면 ');
+    expect(h).toContain('쌓인 진척은 남는다');
+    expect(h).toContain('끌개 목표 · 먼저 돌창 손질');
+    expect(h).toMatch(/진척 \d+% · 약 \d+철/);
+    expect(h).not.toMatch(/남은 일|일 \+|\d\.\d철/);
+    expect(h).toContain('다음: 식량 고르기');
+    expect(h).not.toContain('⟨');
+  });
+
+  it('후보가 바뀌면 남은 마을 일은 그대로, 없어진 박차는 풀고 한 줄 알림 (S1-c)', () => {
+    const def = ch1;
+    let s = toFirstSeason();
+    s.research = { carry: 0, target: 'stone_spear' };
+    s.work.candidates = generateCandidates(def, s);
+    const m1 = decisionModel(tr, def, s)!;
+    const boost = m1.choices.find((c) => c.policyId === 'village_boost')!;
+    const food = m1.choices.find((c) => c.group === 'food')!;
+    // 박차를 고른 뒤 "쉰다"
+    s = run(def, s, { type: 'setResearch', target: 'rest' });
+    const m2 = decisionModel(tr, def, s)!;
+    expect(m2.key).toBe(m1.key); // 같은 결정: 고른 것과 단계를 지우지 않는다
+    const r = reconcilePicked([food.id, boost.id], m1.choices, m2.choices);
+    expect(r.picked).toEqual([food.id]);
+    expect(lostText(tr, r.lost)).toBe('목표가 없어 연구에 박차를 고를 수 없다');
+    // 남은 마을 일을 골랐으면 그대로
+    const idle = m1.choices.find((c) => c.idle)!;
+    expect(reconcilePicked([food.id, idle.id], m1.choices, m2.choices)).toEqual({ picked: [food.id, idle.id], lost: [] });
+    // ②단계 맨 위 알림
+    const h = html(withTree(<PlanBody model={m2} step={2} picked={r.picked} labor={m2.plan!.labor(r.picked)} growthInfo={new Map()} majorPicked={false} research={m2.plan!.researchStatus(r.picked)} lost={lostText(tr, r.lost)} onPick={noop} onPickResearch={noop} onStep={noop} />));
+    expect(h).toContain('목표가 없어 연구에 박차를 고를 수 없다');
+    expect(h).not.toContain('⊘');
+    expect(h).toContain('연구를 쉰다');
+  });
+
+  it('목표 칸이 켜진 다음 턴: ⓪ 알림, 결과 줄 "다음 연구 목표는 다음 철 전략에서 정한다"', () => {
+    let s = toFirstSeason();
+    s.research = { carry: 0, target: 'stone_spear' };
+    s.work.candidates = generateCandidates(ch1, s);
     keepAlive(ch1, s);
-    s = finishMonth(ch1, pick(ch1, s, 'cell_stone_spear'));
+    s = finishMonth(ch1, pickFood(ch1, s));
+    expect(s.tech['stone_spear']!.status).toBe('done');
+    const q = html(withTree(<ResultScreen def={ch1} state={s} onNext={noop} />));
+    expect(q).toMatch(/돌창 손질 \d+% → 100% · 켜짐/);
+    expect(q).toContain('다음 연구 목표는 다음 철 전략에서 정한다');
+    s = run(ch1, s, { type: 'nextMonth' });
+    if (s.step === 'policy') {
+      const p = sheet(s);
+      expect(p).toContain('돌창 손질이 켜졌다 · 다음 연구 목표를 고른다');
+      expect(p).toContain('연구 목표 없음 · 이번 철 연구는 멈춘다');
+    }
+  });
+
+  it('발전 나무 "연구 목표로" 단추와 연구 목표 칸 (S1-c)', () => {
+    const s = toFirstSeason();
+    s.tech = {};
+    s.research = { carry: 0, target: 'sled' };
+    ensureTech(ch1, s);
+    const h = html(withTree(<TechTree def={ch1} state={s} focus="sled" fromPlan={false} barMode="live" onClose={noop} send={noop} />));
+    expect(h).toContain('연구 목표');
+    expect(h).toContain('길: 돌창 손질 → 끌개');
+    expect(h).toMatch(/연구 무리 3명으로 약 \d+철/);
+    // 소수 철 · 내부 단위 "일"을 쓰지 않는다 (칸 기록은 진척 %)
+    expect(h).not.toMatch(/\d\.\d철|일 \d|남은 일/);
+    expect(h).toContain('data-set-target="rest"');
+    const g = html(withTree(<TechTree def={ch1} state={s} focus="grinding_stone" fromPlan={false} barMode="live" onClose={noop} send={noop} />));
+    expect(g).toContain('data-set-target="grinding_stone"');
+    expect(g).toContain('연구 목표로');
+    // 목표가 아닌 잠긴 칸: 고르기 전에 길을 한 줄로
+    const free = structuredClone(s);
+    delete free.research.target;
+    const l = html(withTree(<TechTree def={ch1} state={free} focus="sled" fromPlan={false} barMode="live" onClose={noop} send={noop} />));
+    expect(l).toContain('잠긴 칸이라 돌창 손질부터 채운다');
+    expect(l).toContain('data-set-target="sled"');
+    // 첫 달은 단추가 잠긴다
+    const y1 = springGame('ui-tree-closed');
+    const c = html(withTree(<TechTree def={ch1} state={y1} focus="grinding_stone" fromPlan={false} barMode="live" onClose={noop} send={noop} />));
+    expect(c).toContain('첫 달은 연구 목표를 정하지 않는다');
+  });
+
+  it('전략 팝업 ②단계 1년차: 겨울 준비 이름표가 붙은 마을 일', () => {
+    let s = newGame('ui-prep');
+    keepAlive(ch1, s);
+    s = finishMonth(ch1, pickFood(ch1, s));
     s = run(ch1, s, { type: 'nextMonth' });
     keepAlive(ch1, s);
     const h = step2(s);
     expect(h).toContain('겨울 준비');
-    expect(h).toContain('↻ 이어 가던 칸');
-    expect(h).toContain('반 달 몫씩 나아갑니다');
-    expect(h).toContain('고르지 않아도 이번 달 +17%');
-    expect(h).toContain('이어 가던 칸도 이 달엔 쉰다');
     expect(h).not.toContain('⟨');
-  });
-
-  it('비용이 모자란 칸은 숨지 않고 흐린 카드로 보이고 고를 수 없다 (R2-b-2 검토)', () => {
-    const s = toFirstSeason();
-    s.tech = {};
-    ensureTech(ch1, s);
-    // 집 갈래의 다음 칸이 천막 보수가 되게 (굴 다지기는 저장 구덩이 선물로 반쯤 차 있으면 먼저 나온다)
-    s.tech['cave_fortify'] = { status: 'locked', progress: 0, gifted: 0, log: [] };
-    s.stores.goods['hide'] = 4; // 천막 보수는 가죽 6장
-    s.work.candidates = generateCandidates(ch1, s);
-    expect(s.work.candidates.some((c) => c.policyId === 'cell_tent_repair')).toBe(false);
-    const model = decisionModel(tr, ch1, s)!;
-    const card = model.choices.find((c) => c.id === `${COST_PREFIX}tent_repair`)!;
-    expect(card.disabled).toBe(true);
-    const food = model.choices.find((c) => c.group === 'food')!;
-    expect(model.plan!.growthMeta(food.id, card.id).blocked).toBe('가죽 2장 모자람');
-    // 고를 수 없다: 명령에 들어가지 않고, 막힌 카드라 팝업도 고르지 않는다
-    const cmd = model.plan!.command([food.id, card.id]);
-    expect(cmd.type === 'choosePlan' && cmd.uids.includes(card.id)).toBe(false);
-    const h = step2(s);
-    expect(h).toContain('같이 못 고름');
-    expect(h).toContain('가죽 2장 모자람');
-    expect(h).toContain('data-growth-card="tent_repair"');
-    // 나무에는 "흐린 카드 · 가죽 2장 모자람", 숨은 칸 수에는 들지 않는다
-    const tree = html(withTree(<TechTree def={ch1} state={s} fromPlan barMode="live" onClose={noop} />));
-    expect(tree).toContain('흐린 카드 · 가죽 2장 모자람');
   });
 
   it('모든 사건을 팝업으로 띄워도 누락 문자열이 없다', () => {
@@ -338,7 +437,8 @@ describe('화면', () => {
     expect(h).toContain('얼음이 갈라진다, 물고기가 돌아온다');
     expect(h).toContain('긴 겨울을 넘겼다');
     expect(h).not.toContain('⟨');
-    const p = sheet(s);
+    const p = sheet(s) + step1(s);
+    expect(p).toContain('첫 달은 살아남기 · 다음 달부터 연구 목표를 정한다');
     expect(p).toContain('봄 물고기 떼 잡기');
     expect(p).toContain('거의 확실하다');
     expect(p).toContain('1년차 · 봄 · 3월');

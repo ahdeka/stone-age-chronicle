@@ -91,7 +91,7 @@ export interface BoundPolicy {
   place?: Id;
 }
 
-/** 이번 달 전략 하나 (식량 칸, 발전 칸, 큰 일). 원정지와 짐은 전략마다 따로 들고 다닌다 */
+/** 이번 턴 전략 하나 (식량 칸, 마을 일, 큰 일, 연구 — 연구는 엔진이 연구 목표에서 붙인다). 원정지와 짐은 전략마다 따로 들고 다닌다 */
 export interface PlanEntry {
   slot: PolicySlot;
   bound: BoundPolicy;
@@ -295,8 +295,9 @@ export type Step = 'policy' | 'decision' | 'settlement' | 'ended';
 export type CellStatus = 'locked' | 'open' | 'active' | 'done';
 
 export interface TechLogEntry {
-  /** work = 일손, gift = 사람·이웃의 선물, drift = 균형 규칙의 저절로 진행, winter = 저장분으로 버틴 겨울 */
-  kind: 'work' | 'gift' | 'drift' | 'winter';
+  /** work = 연구 무리(가속 포함), carry = 앞 칸에서 넘긴 몫, gift = 사람·이웃의 선물.
+   *  drift(균형 규칙)·winter(저장분 버티기의 +1철)는 세이브 v7까지의 기록이다 — 더 생기지 않는다 */
+  kind: 'work' | 'carry' | 'gift' | 'drift' | 'winter';
   by?: Id;
   amount: number;
   month: number;
@@ -304,16 +305,21 @@ export interface TechLogEntry {
 
 export interface TechCellState {
   status: CellStatus;
-  /** 철 단위 (0.5 = 절반) */
+  /** 일 단위 (§C3.1: 한 사람이 한 철 일한 양. 칸의 일의 양에 닿으면 켜진다). 세이브 v7까지는 철 단위였다 */
   progress: number;
-  /** 사람·이웃이 채운 몫 (칸의 maxShare까지) */
+  /** 사람·이웃이 채운 몫 (일 단위, 칸 일의 maxShare까지) */
   gifted: number;
-  /** 마지막으로 전략으로 일한 달(선물·저절로 나아간 몫은 바꾸지 않는다). 세이브 v7까지는 선물에도 바뀌었으므로
-   *  "이어 가던 칸"은 이 값이 아니라 log의 일 기록으로 정한다(continuingCell) */
-  lastProgress?: number;
   costPaid?: boolean;
   doneMonth?: number;
   log: TechLogEntry[];
+}
+
+/** 연구 (DESIGN.md §C3.4, 세이브 v8) */
+export interface ResearchState {
+  /** 목표 칸. 'rest' = 쉰다. 없음 = 아직 고르기 전 (전략 팝업 ⓪단계가 뜬다) */
+  target?: Id | 'rest';
+  /** 다음 턴 연구 일에 붙을 넘긴 몫 (일 단위) */
+  carry: number;
 }
 
 export interface ArcState {
@@ -355,6 +361,8 @@ export interface GameState {
   projects: Record<Id, number>;
   /** 발전 나무의 칸 상태 (DESIGN.md §B3.3, 세이브 v6). 없는 칸은 장 정의에서 계산한다 */
   tech: Record<Id, TechCellState>;
+  /** 연구 목표와 넘긴 몫 (DESIGN.md §C3, 세이브 v8) */
+  research: ResearchState;
   /** 인물 이야기 줄기 (DESIGN.md §B5.2, 세이브 v6). R3에서 채운다 */
   arcs: Record<Id, ArcState>;
   clues: { id: Id; until?: number }[];
