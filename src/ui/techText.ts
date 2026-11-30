@@ -9,17 +9,16 @@ export const branchName = (tr: Translator, id: string) => tr.t(`branch.${id}`);
 /** 진척 % (내림) */
 export const cellPct = (v: Pick<CellView, 'progress' | 'work'>) => Math.floor((v.progress / v.work) * 100 + 1e-6);
 
-/** 일의 양을 기본 연구 무리로 걸리는 턴 글로 (rate = 한 턴에 쌓이는 일): 1년차 "3달", 계절 턴 "1철" */
+/** 일의 양을 기본 연구 무리로 걸리는 턴 글로 (rate = 한 턴에 쌓이는 일): 1년차 "3달", 계절 턴 "2철". 올림한 정수 (S1-c: 소수 철을 쓰지 않는다) */
 export function workDur(tr: Translator, work: number, rate: number, kind: 'month' | 'season'): string {
   const turns = rate > 1e-9 ? work / rate : 0;
-  return durText(tr, kind === 'month' ? turns / 3 : turns, kind);
+  return tr.t(`ui.tree.dur.${kind}`, { n: Math.max(work > 1e-9 ? 1 : 0, Math.ceil(turns - 1e-9)) });
 }
 
-/** 철 수를 턴 단위 글로: 1년차 "3달", 계절 턴 "1철". 소수는 한 자리 */
+/** 철 수를 턴 단위 글로: 1년차 "3달", 계절 턴 "1철". 올림한 정수 */
 export function durText(tr: Translator, seasons: number, kind: 'month' | 'season'): string {
   const n = kind === 'month' ? seasons * 3 : seasons;
-  const r = Math.round(n * 10) / 10;
-  return tr.t(`ui.tree.dur.${kind}`, { n: Number.isInteger(r) ? r : r.toFixed(1) });
+  return tr.t(`ui.tree.dur.${kind}`, { n: Math.ceil(n - 1e-9) });
 }
 
 export function personName(tr: Translator, s: GameState, id: string | undefined): string | undefined {
@@ -35,10 +34,10 @@ export function crewWho(tr: Translator, s: GameState, v: CellView): string | und
   return a ?? b;
 }
 
-/** 무리 한 줄: "1철 · 일 3 · 바위 또는 이끼" (걸리는 때는 기본 연구 무리 기준, rate = 한 턴에 쌓이는 일) */
+/** 무리 한 줄: "1철 · 바위 또는 이끼" (걸리는 때는 기본 연구 무리 기준, rate = 한 턴에 쌓이는 일. 내부 단위 "일"은 보이지 않는다) */
 export function crewLine(tr: Translator, s: GameState, v: CellView, kind: 'month' | 'season', rate?: number): string {
   const dur = rate !== undefined ? workDur(tr, v.work, rate, kind) : durText(tr, v.seasons, kind);
-  return [dur, tr.t('ui.tree.work', { n: Math.round(v.work * 10) / 10 }), crewWho(tr, s, v)].filter(Boolean).join(' · ');
+  return [dur, crewWho(tr, s, v)].filter(Boolean).join(' · ');
 }
 
 /** 시작 비용: "가죽 6장 · 장작 100kg" / "비용 없음" / 이미 냈으면 "비용은 냈다" */
@@ -100,11 +99,11 @@ export function doneAtText(tr: Translator, def: ChapterDefinition, s: GameState,
   return tr.t('ui.tree.doneAt', { year: d.year, season: tr.t(`season.${d.season}`) });
 }
 
-/** 칸 기록 한 줄 (칸 자세히). 양은 일 단위 → 기본 연구 무리로 걸리는 턴 */
-export function logText(tr: Translator, def: ChapterDefinition, s: GameState, l: TechLogEntry, kind: 'month' | 'season', rate: number): string {
+/** 칸 기록 한 줄 (칸 자세히). 양은 그 칸의 진척 % ("+33%"), 내부 단위 "일"은 보이지 않는다 */
+export function logText(tr: Translator, def: ChapterDefinition, s: GameState, l: TechLogEntry, work: number): string {
   const d = calendarDate(def, s, l.month);
   const date = tr.t('ui.date.short', { year: d.year, num: d.number });
-  const amt = workDur(tr, l.amount, rate, kind);
+  const amt = `${Math.max(1, Math.round((l.amount / Math.max(work, 1e-9)) * 100))}%`;
   if (l.kind === 'gift') {
     const who = personName(tr, s, l.by);
     return who ? tr.t('ui.tree.log.gift', { date, who, amt }) : tr.t('ui.tree.log.giftAnon', { date, amt });

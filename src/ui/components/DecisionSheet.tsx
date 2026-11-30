@@ -6,9 +6,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Hint, PlanLabor, SceneSpec, TechView } from '../../engine';
 import { useT } from '../i18n';
-import { cellName, cellPct } from '../techText';
 import { useTree } from '../tree';
-import type { Choice, DecisionModel } from './Decision';
+import type { Choice, DecisionModel, ResearchModel, ResearchStatus } from './Decision';
 import { CellIcon } from './TechTree';
 import { Icon, RiskBadge } from './bits';
 import { Portrait, SceneView } from './SceneView';
@@ -241,7 +240,7 @@ export function ChoiceCard({ title, brief, meta, hint, scene, num, selected, acc
   );
 }
 
-export type PlanStep = 1 | 2;
+export type PlanStep = 0 | 1 | 2;
 
 interface StepsProps {
   step: PlanStep;
@@ -250,7 +249,7 @@ interface StepsProps {
   onStep: (s: PlanStep) => void;
 }
 
-/** 단계 표시 "1 식량 · 2 발전": 누르면 그 단계로, 지금 단계 강조 */
+/** 단계 표시 "0 연구 · 1 식량 · 2 마을 일": 누르면 그 단계로, 지금 단계 강조 */
 export function PlanSteps({ step, canGrowth, onStep }: StepsProps) {
   const tr = useT();
   const item = (n: PlanStep, label: string, enabled: boolean) => (
@@ -261,6 +260,10 @@ export function PlanSteps({ step, canGrowth, onStep }: StepsProps) {
   );
   return (
     <nav className={d.steps} aria-label={tr.t('ui.plan.steps')}>
+      {item(0, tr.t('ui.plan.step.research'), true)}
+      <span className={d.stepSep} aria-hidden="true">
+        ·
+      </span>
       {item(1, tr.t('ui.plan.step.food'), true)}
       <span className={d.stepSep} aria-hidden="true">
         ·
@@ -277,18 +280,25 @@ interface PlanBodyProps {
   labor: PlanLabor;
   growthInfo: Map<string, { meta: string; blocked?: string; kg?: number }>;
   majorPicked: boolean;
+  /** 고른 카드 기준 연구 한 줄 (②단계 머리) */
+  research?: ResearchStatus;
+  /** 후보가 바뀌어 풀린 마을 일 알림 (②단계 맨 위) */
+  lost?: string;
   onPick: (c: Choice) => void;
+  onPickResearch: (id: string) => void;
   onStep: (s: PlanStep) => void;
 }
 
 /** 전략 틀. ①단계: 조언 4칸 → 식량 카드 → 큰 일 한 줄 / ②단계: 고른 식량 한 줄 → 일손 막대 → 발전 카드 */
-export function PlanBody({ model, step, picked, labor, growthInfo, majorPicked, onPick, onStep }: PlanBodyProps) {
+export function PlanBody({ model, step, picked, labor, growthInfo, majorPicked, research, lost, onPick, onPickResearch, onStep }: PlanBodyProps) {
   const tr = useT();
   const food = model.choices.filter((c) => c.group === 'food');
   const growth = model.choices.filter((c) => c.group === 'village');
   const major = model.choices.filter((c) => c.group === 'major');
   const total = Math.max(1, labor.total);
   const full = (c: Choice) => [c.desc, c.cost].filter(Boolean).join(' ');
+
+  if (step === 0 && model.plan) return <ResearchBody model={model.plan.research} onPick={onPickResearch} />;
 
   if (step === 1)
     return (
@@ -325,6 +335,11 @@ export function PlanBody({ model, step, picked, labor, growthInfo, majorPicked, 
   const tech = model.plan?.tech;
   return (
     <div className={d.plan}>
+      {lost && (
+        <div className={d.lost} role="status">
+          {lost}
+        </div>
+      )}
       {pickedFood && (
         <div className={d.foodLine}>
           <span>
@@ -354,7 +369,7 @@ export function PlanBody({ model, step, picked, labor, growthInfo, majorPicked, 
       </div>
 
       <section className={d.slot}>
-        {tech ? <GrowthHead tech={tech} /> : null}
+        {tech ? <GrowthHead tech={tech} research={research} /> : null}
         <div className={d.row} style={{ gridTemplateColumns: `repeat(${Math.max(4, growth.length)}, minmax(0, 1fr))` }}>
           {growth.map((c, i) => (
             <GrowthCard key={c.id} c={c} num={i + 1} info={growthInfo.get(c.id)} selected={picked.includes(c.id)} full={full(c)} onPick={() => onPick(c)} />
@@ -365,29 +380,88 @@ export function PlanBody({ model, step, picked, labor, growthInfo, majorPicked, 
   );
 }
 
-/** ②단계 머리: "마을 일 · 1개 고른다" + 연구 한 줄(최소 표시, 화면 개편은 S1-c · S3) · 나무에서 보기 (T) */
-function GrowthHead({ tech }: { tech: TechView }) {
+/** ②단계 머리: "마을 일 · 1개 고른다" + 연구 한 줄(고른 식량 기준, 이끄는 사람) · 나무에서 보기 (T) */
+function GrowthHead({ tech, research }: { tech: TechView; research?: ResearchStatus }) {
   const tr = useT();
   const tree = useTree();
-  const r = tech.research;
-  const cell = r.cell ? tech.cells.find((c) => c.id === r.cell) : undefined;
-  const research =
-    r.target === 'rest'
-      ? tr.t('ui.plan.research.rest')
-      : r.target && cell
-        ? tr.t('ui.plan.research.line', { cell: cellName(tr, cell.id), pct: cellPct(cell) })
-        : tr.t('ui.plan.research.none');
   return (
     <div className={d.slotHead}>
       <h3 className={`${d.slotTitle} ${d.growthInk}`}>{tr.t('ui.plan.group.growth')}</h3>
-      <span className={d.slotSub}>
-        {tr.t(`ui.plan.group.growth.sub.${tech.turnKind}`)} · {research}
+      <span className={d.slotSub} data-research-line="">
+        {tr.t(`ui.plan.group.growth.sub.${tech.turnKind}`)}
+        {research && (
+          <>
+            {' · '}
+            <span className={research.warn ? d.warnInk : undefined}>{research.text}</span>
+            {research.leader && <> · {research.leader}</>}
+          </>
+        )}
       </span>
       {tree && (
         <button type="button" className={d.treeLink} onClick={() => tree.open(undefined, true)}>
           {tr.t('ui.plan.treeLink')}
         </button>
       )}
+    </div>
+  );
+}
+
+/** ⓪단계 (S1-c): 연구 목표 카드 — 지금 목표 + 갈래마다 다음에 채울 칸 + 쉰다. 고르면 바로 목표가 바뀐다. 1년차 첫 달은 안내만 */
+function ResearchBody({ model, onPick }: { model: ResearchModel; onPick: (id: string) => void }) {
+  const tr = useT();
+  const tree = useTree();
+  return (
+    <div className={d.plan} data-step="research">
+      <section className={d.slot}>
+        <div className={d.slotHead}>
+          <h3 className={`${d.slotTitle} ${d.growthInk}`}>{tr.t('ui.plan.group.research')}</h3>
+          <span className={d.slotSub}>{tr.t('ui.plan.group.research.sub')}</span>
+          {tree && !model.closed && (
+            <button type="button" className={d.treeLink} onClick={() => tree.open(undefined, true)}>
+              {tr.t('ui.plan.research.treeLink')}
+            </button>
+          )}
+        </div>
+        {model.notice && (
+          <div className={d.notice} role="status">
+            {model.notice}
+          </div>
+        )}
+        {model.closed ? (
+          <div className={d.closed}>{tr.t('ui.plan.research.closed')}</div>
+        ) : (
+          <div className={d.row} style={{ gridTemplateColumns: `repeat(${Math.max(4, model.cards.length)}, minmax(0, 1fr))` }}>
+            {model.cards.map((c, i) => (
+              <button
+                key={c.id}
+                type="button"
+                className={`${d.gcard} ${d.rcard} ${c.selected ? d.gOn : ''}`}
+                aria-pressed={c.selected}
+                data-research-card={c.id}
+                onClick={() => onPick(c.id)}
+              >
+                <span className={d.rTop}>
+                  <CellIcon id={c.id === 'rest' ? 'none' : c.id} size={30} />
+                  {c.tag && <span className={`${d.rTag} ${c.now ? d.rNow : ''}`}>{c.tag}</span>}
+                </span>
+                <span className={d.gBody}>
+                  <span className={d.cardTop}>
+                    <span className={d.num} aria-hidden="true">
+                      {i + 1}
+                    </span>
+                    <b className={`${d.cardTitle} ${u.serif}`}>{c.title}</b>
+                  </span>
+                  {c.lines.map((l, k) => (
+                    <span key={k} className={`${d.l} ${k === 0 ? d.lm : ''} ${l.warn ? d.warnInk : ''}`}>
+                      {l.text}
+                    </span>
+                  ))}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

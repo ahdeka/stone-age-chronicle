@@ -233,12 +233,16 @@ export function settleResearch(ctx: RunCtx): void {
     const work = (crewN + researchBoostOf(def, state)) * researchRate(def, state);
     const carried = r.carry;
     r.carry = 0;
+    const from = pctOf(def, state, id);
     const addC = carried > EPS ? addTechProgress(ctx, id, carried, 'carry') : 0;
     const addW = addTechProgress(ctx, id, work, 'work');
     if (peekCell(state, id).status === 'done') {
       const left = carried + work - addC - addW;
       if (left > EPS) r.carry = left * def.balance.research.carryShare;
-    } else if (addC + addW > EPS) techLine(state, 'line.tech.work', { cell: cellLabel(id), pct: pctOf(def, state, id) });
+      // 결과 화면 "돌창 손질 50% → 100% · 켜짐": 켜짐 줄에 이번 턴 시작 %
+      const done = currentReport(state).lines.find((l) => l.key === 'line.tech.done' && (l.params?.['cell'] as { key?: string } | undefined)?.key === `tech.${id}`);
+      if (done) done.params = { ...done.params, from };
+    } else if (addC + addW > EPS) techLine(state, 'line.tech.work', { cell: cellLabel(id), from, pct: pctOf(def, state, id) });
   }
   refreshTech(def, state);
 

@@ -5,7 +5,7 @@
 // 숨은 칸은 여기서 고를 수 없다 (보기만 한다).
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { techView, type CellView, type ChapterDefinition, type GameState } from '../../engine';
+import { researchClosed, researchPath, techView, type CellView, type ChapterDefinition, type Command, type GameState, type TechView } from '../../engine';
 import { TECH_ICONS } from '../../assets/techIcons';
 import { useT } from '../i18n';
 import {
@@ -78,9 +78,11 @@ interface Props {
   /** 판 위의 지표 바: 아래 화면과 같은 기준 (월초 상황은 지금 값, 진행 중은 월초 기준) */
   barMode: StatusMode;
   onClose: () => void;
+  /** 연구 목표를 바꾸는 명령 (S1-c "연구 목표로"). 없으면 보기만 한다 */
+  send?: (c: Command) => void;
 }
 
-export function TechTree({ def, state, focus, fromPlan, barMode, onClose }: Props) {
+export function TechTree({ def, state, focus, fromPlan, barMode, onClose, send }: Props) {
   const tr = useT();
   const view = useMemo(() => techView(def, state, (id) => tr.has(`tech.${id}.need`)), [def, state, tr]);
   const kind = view.turnKind;
@@ -139,7 +141,7 @@ export function TechTree({ def, state, focus, fromPlan, barMode, onClose }: Prop
       <div className={t.head}>
         <h2 className={`${t.h2} ${u.serif}`}>{tr.t('ui.tree.title')}</h2>
         <span className={t.sum}>
-          {tr.t('ui.tree.sum.cells')} <b>{view.done}</b> / {view.total} · {tr.t('ui.tree.sum.ends')} <b>{view.endsDone}</b> / {view.endsNeed}
+          {tr.t('ui.tree.sum.cells')} <b>{view.done}</b> / {view.total}
         </span>
         <div className={t.legend} aria-hidden="true">
           <span>
@@ -197,41 +199,8 @@ export function TechTree({ def, state, focus, fromPlan, barMode, onClose }: Prop
         </div>
 
         <div className={t.side}>
-          <Detail def={def} state={state} v={selected} step={step} kind={kind} rate={view.rate} />
-          <section className={`${t.panel} ${t.neo}`} data-fit="neo">
-            <div className={t.neoTop}>
-              <b className={u.serif}>{tr.t('ui.tree.neo')}</b>
-              <span>{tr.t('ui.tree.neo.count', { n: view.endsDone, m: view.endsNeed })}</span>
-            </div>
-            <div className={t.slots} aria-hidden="true">
-              {Array.from({ length: view.endsNeed }, (_, i) => (
-                <i key={i} className={i < view.endsDone ? t.on : ''} />
-              ))}
-            </div>
-            <div className={t.rule}>{tr.t('ui.tree.neo.rule', { n: view.endsNeed })}</div>
-            <ul className={t.ends}>
-              {view.branches.map((b) => {
-                const end = view.cells.find((c) => c.branch === b && c.isEnd);
-                if (!end) return null;
-                const state2 =
-                  end.status === 'done'
-                    ? tr.t('ui.tree.status.done')
-                    : end.status === 'active'
-                      ? tr.t('ui.tree.neo.active', { pct: cellPct(end) })
-                      : end.status === 'open'
-                        ? tr.t('ui.tree.neo.open')
-                        : lockText(tr, end.lock);
-                return (
-                  <li key={b} style={{ ['--bc' as string]: `var(--br-${b})` }}>
-                    <i className={t.dot} />
-                    <span className={t.what} title={`${tr.t('ui.tree.neo.line', { branch: branchName(tr, b), cell: cellName(tr, end.id) })} · ${state2}`}>
-                      {tr.t('ui.tree.neo.line', { branch: branchName(tr, b), cell: cellName(tr, end.id) })} · <span className={end.status === 'done' ? t.ok : ''}>{state2}</span>
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
+          <Detail def={def} state={state} v={selected} step={step} kind={kind} rate={view.rate} send={send} />
+          <ResearchPanel def={def} state={state} view={view} send={send} />
         </div>
       </div>
 
@@ -321,11 +290,11 @@ function CellBox({ def, state, v, step, kind, selected, onSelect, refFn }: CellP
   );
 }
 
-function Detail({ def, state, v, step, kind, rate }: { def: ChapterDefinition; state: GameState; v: CellView; step: number; kind: 'month' | 'season'; rate: number }) {
+function Detail({ def, state, v, step, kind, rate, send }: { def: ChapterDefinition; state: GameState; v: CellView; step: number; kind: 'month' | 'season'; rate: number; send?: (c: Command) => void }) {
   const tr = useT();
   const extra = extraText(tr, v.id);
   const who = crewWho(tr, state, v);
-  const left = v.status === 'done' ? tr.t('ui.tree.d.leftDone') : v.planned ? tr.t('ui.tree.lock.planned') : workDur(tr, Math.max(0, v.work - v.progress), rate, kind);
+  const left = v.status === 'done' ? tr.t('ui.tree.d.leftDone') : v.planned ? tr.t('ui.tree.lock.planned') : tr.t('ui.tree.d.leftDur', { dur: workDur(tr, Math.max(0, v.work - v.progress), rate, kind) });
   const log = v.log.slice(-3);
   return (
     <section className={`${t.panel} ${t.detail}`} data-fit="detail" aria-live="polite">
@@ -335,7 +304,9 @@ function Detail({ def, state, v, step, kind, rate }: { def: ChapterDefinition; s
         <StatusTag v={v} />
         {v.target && <span className={`${t.tag} ${t.tagCont}`}>{tr.t('ui.tree.cont')}</span>}
         {v.inPlan && <span className={`${t.tag} ${t.tagOpen}`}>{tr.t(`ui.tree.d.inPlan.${kind}`)}</span>}
+        <TargetButton def={def} state={state} v={v} send={send} />
       </div>
+      <TargetNote def={def} state={state} v={v} send={send} />
       <Prog total={v.work} parts={cellParts(v)} step={step} height={10} />
       <dl className={t.dl}>
         <dt>{tr.t('ui.tree.d.left')}</dt>
@@ -369,10 +340,69 @@ function Detail({ def, state, v, step, kind, rate }: { def: ChapterDefinition; s
       {v.status === 'locked' && v.lock && <div className={t.note}>{lockText(tr, v.lock)}</div>}
       {log.map((l, i) => (
         <div key={i} className={t.logline}>
-          {logText(tr, def, state, l, kind, rate)}
+          {logText(tr, def, state, l, v.work)}
         </div>
       ))}
       {v.gifted > 1e-9 && !v.target && <div className={`${t.note} ${t.bigOnly}`}>{tr.t('ui.tree.d.note')}</div>}
+    </section>
+  );
+}
+
+/** 칸 자세히의 "연구 목표로" (S1-c): 이름표 줄 안의 작은 단추. 누르면 바로 목표가 바뀐다. 켜진 칸 · 준비 중 칸 · 이미 목표인 칸은 없음, 첫 달은 잠김 */
+function TargetButton({ def, state, v, send }: { def: ChapterDefinition; state: GameState; v: CellView; send?: (c: Command) => void }) {
+  const tr = useT();
+  if (!send || v.planned || v.status === 'done' || v.target) return null;
+  return (
+    <button type="button" className={t.mini} disabled={researchClosed(def, state)} onClick={() => send({ type: 'setResearch', target: v.id })} data-set-target={v.id}>
+      {tr.t('ui.tree.setTarget')}
+    </button>
+  );
+}
+
+/** 단추 아래 한 줄: 첫 달이면 까닭, 잠긴 칸이면 길("잠긴 칸이라 돌창 손질부터 채운다"). 이미 목표면 길은 오른쪽 "연구 목표" 칸에 */
+function TargetNote({ def, state, v, send }: { def: ChapterDefinition; state: GameState; v: CellView; send?: (c: Command) => void }) {
+  const tr = useT();
+  if (!send || v.planned || v.status === 'done' || v.target) return null;
+  const path = researchPath(def, state, v.id);
+  const first = path[0] && path[0] !== v.id ? path[0] : undefined;
+  const note = researchClosed(def, state) ? tr.t('ui.tree.setTarget.closed') : first ? tr.t('ui.tree.setTarget.path', { cell: cellName(tr, first) }) : '';
+  return note ? <div className={t.note} data-target-row={v.id}>{note}</div> : null;
+}
+
+/** 옆줄 아래 "연구 목표" 칸 (S1-c, "신석기 n/2" 자리. 세 과제 칸은 S2): 목표 · 진척, 길, 지금 무리로 걸리는 때, 쉰다 */
+function ResearchPanel({ def, state, view, send }: { def: ChapterDefinition; state: GameState; view: TechView; send?: (c: Command) => void }) {
+  const tr = useT();
+  const r = view.research;
+  const closed = researchClosed(def, state);
+  const kind = view.turnKind;
+  const target = r.target && r.target !== 'rest' ? view.cells.find((c) => c.id === r.target) : undefined;
+  const left = r.path.reduce((a, id) => {
+    const c = view.cells.find((x) => x.id === id);
+    return a + (c ? Math.max(0, c.work - c.progress) : 0);
+  }, 0);
+  const n = def.balance.research.crew[kind];
+  return (
+    <section className={`${t.panel} ${t.neo}`} data-fit="research">
+      <div className={t.neoTop}>
+        <b className={u.serif}>{tr.t('ui.tree.rp')}</b>
+        {target && <span>{cellPct(target)}%</span>}
+        {send && !closed && r.target !== 'rest' && (
+          <button type="button" className={t.mini} onClick={() => send({ type: 'setResearch', target: 'rest' })} data-set-target="rest">
+            {tr.t('ui.tree.rp.restBtn')}
+          </button>
+        )}
+      </div>
+      <div className={t.rule}>
+        {closed
+          ? tr.t('ui.plan.research.closed')
+          : r.target === 'rest'
+            ? tr.t('ui.tree.rp.rest')
+            : target
+              ? cellName(tr, target.id)
+              : tr.t('ui.tree.rp.none')}
+      </div>
+      {target && r.path.length > 1 && <div className={t.note}>{tr.t('ui.tree.rp.path', { path: r.path.map((id) => cellName(tr, id)).join(' → ') })}</div>}
+      {target && <div className={t.note}>{tr.t('ui.tree.rp.dur', { n, dur: workDur(tr, left, view.rate, kind) })}</div>}
     </section>
   );
 }

@@ -220,7 +220,7 @@ export const ch1VillageKo: Record<string, string> = {
   'policy.village_ration.name': '배급 줄이기',
   'policy.village_ration.summary': '한 철 동안 덜 먹고 저장분을 아낀다.',
   'policy.village_ration.brief': '배급 80%로 아낀다.',
-  'policy.village_ration.cost': '배급 80% · 결속이 흔들리고 몸이 약해진다.',
+  'policy.village_ration.cost': '배급 80% · 결속이 흔들린다.',
   'policy.village_care.name': '돌보기',
   'policy.village_care.summary': '2명이 아픈 사람과 다친 사람 곁을 지킨다.',
   'policy.village_care.brief': '아픈 사람 곁을 지킨다.',

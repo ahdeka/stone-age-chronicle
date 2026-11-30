@@ -631,3 +631,33 @@
     display: none;
   }
 }
+
+/* 칸 자세히의 "연구 목표로" · 연구 목표 칸의 "쉰다" (S1-c): 이름표 줄 높이의 작은 단추 */
+.mini {
+  padding: 1px 10px;
+  border-radius: 9px;
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  font-weight: 700;
+  color: #1b1712;
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  cursor: pointer;
+}
+.mini:disabled {
+  background: none;
+  color: var(--text-muted);
+  border-color: var(--border-soft);
+  cursor: default;
+}
+.mini:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.neoTop .mini {
+  margin-left: 8px;
+  background: none;
+  color: var(--prose);
+  border-color: var(--border);
+}
