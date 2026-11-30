@@ -7,8 +7,8 @@ import { firstChoice, playTurn } from '../headless';
 import { generateCandidates } from '../policy/candidates';
 import { previewPlan } from '../policy/plan';
 import { applyCommand } from '../core/reduce';
-import { ensureTech, refreshTech } from './tech';
-import { cellWork, findCell, peekCell, researchPath } from './query';
+import { ensureTech, presetCellsDone, refreshTech } from './tech';
+import { branchNext, cellWork, findCell, peekCell, researchPath } from './query';
 import type { ChapterDefinition, GameState, PolicyTemplate } from '../types';
 
 const status = (s: GameState, id: string) => peekCell(s, id).status;
@@ -73,7 +73,9 @@ describe('칸 상태와 연구 목표', () => {
     const free = previewPlan(ch1, s, [s.work.candidates.find((c) => findPolicy(ch1, c.policyId).slot === 'food')!.uid, s.work.candidates.find((c) => findPolicy(ch1, c.policyId).idle)!.uid]);
     expect(free.research.stop).toEqual({ reason: 'none' });
     expect(free.labor.research).toBe(0);
-    s = target(ch1, s, 'stone_spear');
+    // 3월(게임 첫 달)은 명령으로 목표를 정할 수 없다 (살아남기, S1-c). 규칙 시험이라 상태에 바로 넣는다
+    expect(applyCommand(ch1, structuredClone(s), { type: 'setResearch', target: 'stone_spear' })).toBe('error.researchClosed');
+    s.research.target = 'stone_spear';
     keepAlive(ch1, s);
     s = finishMonth(ch1, pickFood(ch1, s));
     const e = researchEntry(s)!;
@@ -141,6 +143,58 @@ describe('칸 상태와 연구 목표', () => {
     expect(s.research.target).toBeUndefined();
     const order = ['stone_spear', 'sled'].sort((a, b) => peekCell(s, a).doneMonth! - peekCell(s, b).doneMonth!);
     expect(order).toEqual(['stone_spear', 'sled']);
+  });
+
+  it('3차 기록의 고정 선택: 켜진 칸 순서가 돌창 손질(봄) → 끌개(여름) → 이삭 풀밭(겨울)', () => {
+    // 이삭 풀밭은 콘텐츠에서 아직 준비 중 칸이라 이 시험 안에서만 엔진 칸으로 넣는다 (3명 × 2철 = 일 6, 갈돌 뒤).
+    // 3차 기록: 갈돌은 1년차에 켜졌고, 2년차 봄에 끌개를 목표로(길: 돌창 손질부터), 가을에 이삭 풀밭을 목표로, 겨울은 저장분으로 버틴다
+    const def = noPersonEvents((d) => {
+      d.tech.planned = (d.tech.planned ?? []).filter((c) => c.id !== 'grain_meadow');
+      d.tech.cells.push({ id: 'grain_meadow', branch: 'seed', order: 2, requires: { all: ['grinding_stone'] }, seasons: 2, crew: { adults: 3 }, unlocks: [{ kind: 'policy', id: 'season_camp_work' }], scene: { bg: '{camp}' } });
+      d.content.policies.push({ ...d.content.policies.find((p) => p.id === 'research_tent_repair')!, id: 'research_grain_meadow', tech: 'grain_meadow' });
+    });
+    let s = freshSeason(def);
+    presetCellsDone(def, s, [{ id: 'grinding_stone', workedMonths: [4, 5, 6] }]);
+    expect(s.work.turn.firstMonth).toBe(13);
+    // 봄: 끌개를 목표로 → 돌창 손질부터
+    s = target(def, s, 'sled');
+    s.stores.goods['hide'] = 10;
+    keepAlive(def, s);
+    s = finishAndNext(def, pick(def, s, 'season_camp_work'));
+    // 여름: 목표 그대로 → 끌개
+    s.stores.goods['hide'] = 10;
+    keepAlive(def, s);
+    s = finishAndNext(def, pick(def, s, 'season_camp_work'));
+    // 가을: 목표가 비었다 → 이삭 풀밭 (한 철로는 다 못 채운다)
+    expect(s.research.target).toBeUndefined();
+    s = target(def, s, 'grain_meadow');
+    keepAlive(def, s);
+    s = finishAndNext(def, pick(def, s, 'season_camp_work'));
+    expect(status(s, 'grain_meadow')).toBe('active');
+    // 겨울: 저장분으로 버틴다 (남는 손이 연구에 붙는다)
+    expect(s.work.turn.firstMonth).toBe(22);
+    keepAlive(def, s);
+    regen(def, s);
+    s = finishMonth(def, pick(def, s, 'winter_stores'));
+    const done = ['stone_spear', 'sled', 'grain_meadow'].map((id) => ({ id, month: peekCell(s, id).doneMonth! }));
+    expect(done.every((d) => d.month !== undefined)).toBe(true);
+    expect([...done].sort((a, b) => a.month - b.month).map((d) => d.id)).toEqual(['stone_spear', 'sled', 'grain_meadow']);
+    // 켜진 철: 봄(13~15) · 여름(16~18) · 겨울(22~24)
+    expect(done.map((d) => Math.floor((d.month - 13) / 3))).toEqual([0, 1, 3]);
+  });
+
+  it('⓪ 갈래별 추천 칸은 그 갈래에서 다음에 채울 칸 (order가 가장 낮은 켜지지 않은 칸, 진척은 보지 않는다)', () => {
+    const def = noPersonEvents();
+    const s = freshSeason(def);
+    expect(branchNext(def, s, 'hunt_water')).toBe('stone_spear');
+    expect(branchNext(def, s, 'home')).toBe('tent_repair');
+    // 뒤 칸에 진척이 더 많아도 앞 칸
+    s.tech['sled']!.progress = 2;
+    expect(branchNext(def, s, 'hunt_water')).toBe('stone_spear');
+    Object.assign(s.tech['stone_spear']!, { status: 'done', progress: work(def, 'stone_spear') });
+    expect(branchNext(def, s, 'hunt_water')).toBe('sled');
+    Object.assign(s.tech['sled']!, { status: 'done', progress: work(def, 'sled') });
+    expect(branchNext(def, s, 'hunt_water')).toBeUndefined();
   });
 
   it('갈래 끝의 길: 앞 칸 중 진척이 가장 많은 칸 (같으면 앞 칸)', () => {
@@ -398,7 +452,7 @@ describe('신석기', () => {
     refreshTech(def, s);
     s.tech['village']!.progress = 0.75; // 1년차 한 달 = 1명 × 1/3, 남은 0.25를 채운다
     refreshTech(def, s);
-    s = target(def, s, 'village');
+    s.research.target = 'village'; // 게임 첫 달이라 명령 대신 상태에 (S1-c)
     const e = finishMonth(def, pickFood(def, s));
     expect(status(e, 'village')).toBe('done');
     expect(e.flags['neolithic']).toBeDefined();

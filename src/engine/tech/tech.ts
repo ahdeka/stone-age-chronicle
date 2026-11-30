@@ -185,6 +185,11 @@ export function payCellCost(ctx: RunCtx, id: Id): void {
 
 // ── 연구 목표 ──
 
+/** 아직 연구 목표를 정할 수 없는 때: 1년차 첫 달(살아남기, §C2.2). 달 턴에만 */
+export function researchClosed(def: ChapterDefinition, state: GameState): boolean {
+  return state.work.turn.kind === 'month' && state.month < def.balance.research.opensMonth;
+}
+
 /** 연구 목표를 정한다 (명령 setResearch, 효과 research). 켜진 칸·없는 칸은 거부 */
 export function setResearchTarget(def: ChapterDefinition, state: GameState, target: Id | 'rest'): string | undefined {
   if (target !== 'rest') {

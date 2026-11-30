@@ -38,6 +38,8 @@ export const ch1Balance: ChapterBalance = {
     crew: { month: 1, season: 3 },
     carryShare: 0.5,
     winterStoresBoost: 3,
+    // 3월(게임 첫 달)은 연구 없이 살아남기. 4월 첫 갈래 사건이 첫 목표를 정한다 (§C2.2)
+    opensMonth: 2,
   },
   /** 마을 일 (§C4) */
   village: {

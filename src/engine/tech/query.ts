@@ -93,3 +93,11 @@ export function nextCell(def: ChapterDefinition, state: GameState, branch: Id): 
 export function branchesDone(def: ChapterDefinition, state: GameState): Id[] {
   return def.tech.branches.filter((b) => def.tech.cells.some((c) => c.branch === b && isBranchEnd(c) && isCellDone(state, c.id)));
 }
+
+/** ⓪단계 갈래별 추천 칸 (S1-c): 그 갈래에서 다음에 채울 칸 = 켜지지 않은 칸 중 order가 가장 낮은 칸.
+ *  진척 · 점수를 보지 않는다(화면이 특정 칸으로 이끌지 않게). 잠긴 칸이어도 고르면 길이 앞 칸부터 채운다. 다 켜졌으면 없음 */
+export function branchNext(def: ChapterDefinition, state: GameState, branch: Id): Id | undefined {
+  return def.tech.cells
+    .filter((c) => c.branch === branch && !isCellDone(state, c.id))
+    .sort((a, b) => a.order - b.order)[0]?.id;
+}

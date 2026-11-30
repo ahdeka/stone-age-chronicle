@@ -47,6 +47,8 @@ export interface ResearchPreview {
   carry: number;
   /** 이번 턴 칸의 남은 일 */
   remaining: number;
+  /** 연구를 이끄는 열쇠 사람 (칸의 crew.person, 없으면 fallback). 칸에 열쇠 사람이 없으면 없음. 화면 "○○는 이번 철 연구를 이끈다" */
+  leader?: Id;
   stop?: ResearchStop;
 }
 
@@ -108,7 +110,7 @@ export { workingAdults };
 const isWorking = (def: ChapterDefinition, state: GameState, x: Person) => !x.isChief && band(def, state, x) === 'adult' && laborUnits(def, state, x) > 0;
 
 /** 무리에 든 사람 중 "일할 사람"(족장이 아닌, 일할 수 있는 성인)만 센다 — 막대 칸의 합이 total이 되게 */
-function countWorking(def: ChapterDefinition, state: GameState, ids: readonly Id[]): number {
+export function countWorking(def: ChapterDefinition, state: GameState, ids: readonly Id[]): number {
   const set = new Set(ids);
   return living(state).filter((p) => set.has(p.id) && isWorking(def, state, p)).length;
 }
@@ -196,7 +198,7 @@ function formResearch(
     hint: 'sure',
     score: 0,
   };
-  return { entry: { slot: 'research', bound, haul: [] }, preview: { ...preview, crew: countWorking(def, state, bound.crew) } };
+  return { entry: { slot: 'research', bound, haul: [] }, preview: { ...preview, crew: countWorking(def, state, bound.crew), ...(leader ? { leader: leader.id } : {}) } };
 }
 
 export function previewPlan(def: ChapterDefinition, state: GameState, uids: readonly Id[]): PlanPreview {

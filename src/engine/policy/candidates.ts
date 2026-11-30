@@ -101,9 +101,47 @@ export function cacheTargets(def: ChapterDefinition, state: GameState): string[]
     .map(([id]) => id);
 }
 
+/** 후보 점수: 우선순위 + 지터 + 상황 가산 (공사 이어 가기, 1년차 겨울 준비). jitter는 −1~1 (난수 없이 다시 고를 때는 0) */
+function candidateScore(def: ChapterDefinition, state: GameState, p: PolicyTemplate, actors: Record<string, string>, jitter: number): number {
+  const b = def.balance.policy;
+  let score = p.priority + jitter * b.jitter;
+  for (const r of p.relevance ?? []) if (allTrue(def, state, r.when, actors)) score += r.add;
+  if (p.builds && (state.projects[p.builds.facility] ?? 0) > 0) score += b.projectBonus;
+  // 1년차 겨울 준비 마을 일: 가을·겨울에 가산 (박차·아무것도 하지 않음과 다투게)
+  const prep = def.balance.village.prepBonus;
+  if (p.prep === 'winter' && state.work.turn.kind === 'month' && prep.seasons.includes(monthDef(def, state).season)) score += prep.add;
+  return score;
+}
+
+type Scored = { p: PolicyTemplate; bound: BoundPolicy; offered: boolean };
+
+/** 점수 순 후보에서 한 칸을 n장까지 (범주마다 maxPerCategory) */
+function takeSlot(def: ChapterDefinition, scored: readonly Scored[], slot: PolicySlot, n: number, keep: (s: Scored) => boolean = () => true): Scored[] {
+  const b = def.balance.policy;
+  const picked: Scored[] = [];
+  const perCat: Record<string, number> = {};
+  for (const s of scored) {
+    if (s.p.slot !== slot || !s.offered || !keep(s)) continue;
+    if (picked.length >= n) break;
+    if ((perCat[s.p.category] ?? 0) >= b.maxPerCategory) continue;
+    picked.push(s);
+    perCat[s.p.category] = (perCat[s.p.category] ?? 0) + 1;
+  }
+  return picked;
+}
+
+/** 마을 일 (§C4.1): 조건이 맞는 것 중 점수 순 villageSlots장 + 늘 나오는 "아무것도 하지 않음"(맨 끝) */
+function villageSlot(def: ChapterDefinition, state: GameState, scored: readonly Scored[]): Scored[] {
+  const b = def.balance.policy;
+  const urgent = foodDays(def, state) < b.urgentFoodDays;
+  const jobs = takeSlot(def, scored, 'village', urgent ? b.urgentVillageSlots : b.villageSlots, (s) => !s.p.idle);
+  const idle = scored.find((s) => s.p.slot === 'village' && s.p.idle && s.offered);
+  return idle ? [...jobs, idle] : jobs;
+}
+
 export function generateCandidates(def: ChapterDefinition, state: GameState): BoundPolicy[] {
   const b = def.balance.policy;
-  const scored: { p: PolicyTemplate; bound: BoundPolicy; offered: boolean }[] = [];
+  const scored: Scored[] = [];
   const savedPlace = state.work.probePlace;
   for (const p of def.content.policies) {
     // 연구 항목은 후보가 아니다. 다른 턴 종류의 전략은 버티기 방침이라도 넣지 않는다
@@ -119,12 +157,7 @@ export function generateCandidates(def: ChapterDefinition, state: GameState): Bo
     for (const place of targets) {
       if (place) state.work.probePlace = place;
       const hint = policyHint(def, state, p, { crew: formed.crew, ...(formed.leader ? { leader: formed.leader } : {}), actors });
-      let score = p.priority + (nextFloat(state.rng) * 2 - 1) * b.jitter;
-      for (const r of p.relevance ?? []) if (allTrue(def, state, r.when, actors)) score += r.add;
-      if (p.builds && (state.projects[p.builds.facility] ?? 0) > 0) score += b.projectBonus;
-      // 1년차 겨울 준비 마을 일: 가을·겨울에 가산 (박차·아무것도 하지 않음과 다투게)
-      const prep = def.balance.village.prepBonus;
-      if (p.prep === 'winter' && state.work.turn.kind === 'month' && prep.seasons.includes(monthDef(def, state).season)) score += prep.add;
+      const score = candidateScore(def, state, p, actors, nextFloat(state.rng) * 2 - 1);
       if (place) {
         if (savedPlace === undefined) delete state.work.probePlace;
         else state.work.probePlace = savedPlace;
@@ -147,20 +180,8 @@ export function generateCandidates(def: ChapterDefinition, state: GameState): Bo
   scored.sort((x, y) => y.bound.score - x.bound.score);
 
   const urgent = foodDays(def, state) < b.urgentFoodDays;
-  const take = (slot: PolicySlot, n: number, keep: (s: (typeof scored)[number]) => boolean = () => true) => {
-    const picked: typeof scored = [];
-    const perCat: Record<string, number> = {};
-    for (const s of scored) {
-      if (s.p.slot !== slot || !s.offered || !keep(s)) continue;
-      if (picked.length >= n) break;
-      if ((perCat[s.p.category] ?? 0) >= b.maxPerCategory) continue;
-      picked.push(s);
-      perCat[s.p.category] = (perCat[s.p.category] ?? 0) + 1;
-    }
-    return picked;
-  };
   const foodN = urgent ? b.urgentFoodSlots : b.foodSlots;
-  const food = take('food', foodN);
+  const food = takeSlot(def, scored, 'food', foodN);
   // 버티기 방침: 나올 때(식량이 모자랄 때)는 늘 하나 넣는다 (자리가 차 있으면 마지막 자리를 내준다).
   // 식량 후보가 하나도 없으면 등장 조건과 무관하게 넣는다
   if (!food.some((s) => s.p.fallback)) {
@@ -170,12 +191,50 @@ export function generateCandidates(def: ChapterDefinition, state: GameState): Bo
       food.push(fb);
     }
   }
-  // 마을 일 (§C4.1): 조건이 맞는 것 중 점수 순 villageSlots장 + 늘 나오는 "아무것도 하지 않음"(맨 끝)
-  const villageN = urgent ? b.urgentVillageSlots : b.villageSlots;
-  const jobs = take('village', villageN, (s) => !s.p.idle);
-  const idle = scored.find((s) => s.p.slot === 'village' && s.p.idle && s.offered);
-  const village = idle ? [...jobs, idle] : jobs;
-  const major = take('major', 1);
+  const village = villageSlot(def, state, scored);
+  const major = takeSlot(def, scored, 'major', 1);
   // 화면 순서: 큰 일(맨 위 한 줄) → 식량 → 마을 일
   return [...major, ...food, ...village].map((s) => s.bound);
+}
+
+/**
+ * 전략을 고르는 중에 연구 목표가 바뀌면 마을 일 후보만 다시 고른다 (S1-c: ⓪에서 목표를 정하면 "연구에 박차"가 나오고,
+ * 쉬면 사라진다). 난수를 쓰지 않는다: 이미 있던 후보는 uid · 무리 · 점수를 그대로 두고, 새로 나오는 마을 일은 지터 없이 점수를 매긴다.
+ * 식량 · 큰 일 후보는 건드리지 않는다. 없어진 마을 일 · 새로 생긴 마을 일의 uid를 돌려준다
+ */
+export function refreshVillageCandidates(def: ChapterDefinition, state: GameState): { removed: Id[]; added: Id[] } {
+  const old = state.work.candidates;
+  const isVillage = (c: BoundPolicy) => def.content.policies.find((p) => p.id === c.policyId)?.slot === 'village';
+  const before = old.filter(isVillage);
+  const scored: Scored[] = [];
+  for (const p of def.content.policies) {
+    if (p.slot !== 'village' || !fitsTurn(state, p) || !isAvailable(def, state, p)) continue;
+    const had = before.find((c) => c.policyId === p.id);
+    if (had) {
+      scored.push({ p, bound: had, offered: true });
+      continue;
+    }
+    const formed = formCrew(def, state, p);
+    if (!formed) continue;
+    const actors: Record<string, string> = formed.leader ? { leader: formed.leader.id } : {};
+    const hint = policyHint(def, state, p, { crew: formed.crew, ...(formed.leader ? { leader: formed.leader } : {}), actors });
+    scored.push({
+      p,
+      bound: {
+        uid: nextUid(state, 'p'),
+        policyId: p.id,
+        crew: formed.crew.map((x) => x.id),
+        ...(formed.leader ? { leaderId: formed.leader.id } : {}),
+        hint,
+        score: candidateScore(def, state, p, actors, 0),
+      },
+      offered: true,
+    });
+  }
+  scored.sort((x, y) => y.bound.score - x.bound.score);
+  const village = villageSlot(def, state, scored).map((s) => s.bound);
+  state.work.candidates = [...old.filter((c) => !isVillage(c)), ...village];
+  const now = new Set(village.map((c) => c.uid));
+  const was = new Set(before.map((c) => c.uid));
+  return { removed: before.filter((c) => !now.has(c.uid)).map((c) => c.uid), added: village.filter((c) => !was.has(c.uid)).map((c) => c.uid) };
 }

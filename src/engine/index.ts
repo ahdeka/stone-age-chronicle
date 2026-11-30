@@ -33,8 +33,11 @@ export {
   researchBoostOf,
   researchRate,
   setResearchTarget,
+  researchClosed,
 } from './tech/tech';
-export { branchesDone, cellShare, cellWork, findCell, isBranchEnd, nextCell, peekCell, researchCell, researchPath } from './tech/query';
+export { refreshVillageCandidates } from './policy/candidates';
+export { villageEffects, type VillageEffect } from './policy/village';
+export { branchNext, branchesDone, cellShare, cellWork, findCell, isBranchEnd, nextCell, peekCell, researchCell, researchPath } from './tech/query';
 export { techView, type CellView, type LockReason, type OpenKind, type OpenView, type TechView } from './tech/view';
 export { previewPlan, expectedVillageFood, slotOf, workingAdults, type PlanLabor, type PlanPreview, type ResearchPreview, type ResearchStop } from './policy/plan';
 export { villageHelpers } from './people/people';

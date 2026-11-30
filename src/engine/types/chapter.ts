@@ -321,6 +321,8 @@ export interface ChapterBalance {
     carryShare: number;
     /** 가속 "저장분으로 버틴다"가 더하는 사람 수 (§B4.5의 +1철을 일로 바꾼 값) */
     winterStoresBoost: number;
+    /** 연구 목표를 정할 수 있는 첫 게임 달 (1년차 3월 = 1은 살아남기, §C2.2). 그 전 달 턴에는 명령 setResearch를 받지 않는다 */
+    opensMonth: number;
   };
   /** 마을 일 (DESIGN.md §C4) */
   village: {

@@ -165,6 +165,7 @@ export const commonKo: Record<string, string> = {
   'error.planNeedsVillage': '마을 일을 하나 골라야 한다.',
   'error.unknownCell': '없는 칸이다.',
   'error.cellDone': '이미 켜진 칸이다.',
+  'error.researchClosed': '첫 달에는 연구 목표를 정하지 않는다.',
   'error.planLabor': '마을에 남길 사람이 모자라 두 전략을 함께 할 수 없다.',
   'error.planCrew': '일할 사람이 모자라 두 전략을 함께 할 수 없다.',
   'error.planPerson': '이끌 사람이 이미 다른 전략을 맡았다.',
