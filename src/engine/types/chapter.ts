@@ -343,6 +343,8 @@ export interface ChapterBalance {
     recoverCohesion: { perPhase: number; upTo: number };
     /** 정상 배급 한 순마다 hungerDays가 줄어드는 양 */
     recoverPerPhase: number;
+    /** 계절 턴에 고른 배급(먹을 것이 있는데 cap만큼 먹은 순): 굶은 날을 쌓지 않고 이만큼 준다 (S1-b, §C4.1: 대가는 결속과 병 확률) */
+    chosenRecoverPerPhase: number;
     /** 이만큼 굶은 날이 쌓이면 쓰러짐 판정 (약한 사람 / 나머지) */
     collapseDays: { vulnerable: number; others: number };
     /** 쓰러짐 확률 = collapseChance × (1 + 넘긴 날 / collapseSlopeDays), 최대 collapseMax (순당) */

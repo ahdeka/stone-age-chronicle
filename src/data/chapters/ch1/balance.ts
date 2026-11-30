@@ -13,10 +13,10 @@ export const ch1AgeBands: AgeBandDef[] = [
 /** 계절 턴 마을 살림 수확 배율 (S1-b, DESIGN.md §C9): 한 철 내내 마을 둘레를 넓게 오가며 거둔다.
  *  계절 턴에만 마을 수확 스탯(yield.*)에 곱한다. 1년차 달 턴에는 없다 */
 export const ch1SeasonYield: Record<'spring' | 'summer' | 'autumn' | 'winter', number> = {
-  spring: 1,
-  summer: 1,
-  autumn: 1,
-  winter: 1,
+  spring: 1.7,
+  summer: 1.2,
+  autumn: 1.3,
+  winter: 2.2,
 };
 /** 배율을 받는 마을 수확 스탯 */
 export const ch1SeasonYieldStats = ['yield.gather', 'yield.fish', 'yield.fish_run', 'yield.eggs', 'yield.greens', 'yield.nuts', 'yield.snare', 'yield.winter_fish'] as const;
@@ -90,6 +90,7 @@ export const ch1Balance: ChapterBalance = {
     /** 배급이 다 차면 결속이 평소(봄 시작값 55)까지 돌아온다 (DESIGN.md §10.6, ③a) */
     recoverCohesion: { perPhase: 1, upTo: 55 },
     recoverPerPhase: 5,
+    chosenRecoverPerPhase: 2,
     collapseDays: { vulnerable: 12, others: 25 },
     collapseChance: 0.03,
     collapseSlopeDays: 30,

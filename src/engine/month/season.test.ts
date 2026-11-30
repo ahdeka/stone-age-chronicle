@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { ch1, choose, keepAlive, newGame, pick, run, springGame, toFirstSeason, tweakDef } from '../../test/fixtures';
-import { applyCommand, calendarDate, createGame, findPolicy } from '../index';
+import { applyCommand, calendarDate, createGame, findPolicy, firewoodDays, foodDays, totalKg } from '../index';
 import { firstChoice, playTurn, playTurns } from '../headless';
 import { deserialize, serialize, SAVE_FORMAT } from '../save/save';
 import { SAVE_VERSION } from '../save/version';
@@ -225,16 +225,21 @@ describe('개발용 2년차 봄 프리셋 (R2-c)', () => {
 });
 
 describe('한가운데 사건 칩의 값 (R2-c-1, §B2.3 중간 정산)', () => {
-  it('한가운데 단계가 시작할 때의 저장분을 남긴다', () => {
+  it('한가운데 사건의 칩 값 = 그 단계(한가운데) 시작 값 (철 초 값이 아니다)', () => {
+    // 시드 고정: year2_spring · 'y2mid'에서 초입 한 달 뒤 식량이 철 초 값(430kg)과 다르다
     const s = createGame(ch1, { seed: 'y2mid', presetId: 'year2_spring' });
+    // 마을 가까이 한 철은 한가운데에 걸음이 없다: 사건이 멈춘 때의 저장분이 곧 한가운데가 시작한 때의 저장분이다
+    expect(findPolicy(ch1, 'season_camp_work').steps.mid).toBeUndefined();
     const s1 = pickSeason(ch1, s);
     expect(s1.step).toBe('decision');
     expect(s1.work.decision).toMatchObject({ slot: 'mid' });
     const at = s1.work.stageStart!;
-    expect(at.foodKg).toBeGreaterThan(0);
-    expect(at.foodDays).toBeGreaterThan(0);
-    expect(at.firewood).toBeGreaterThan(0);
-    // 철 초보다 줄었다 (초입 한 달을 먹었다)
-    expect(at.foodKg).toBeLessThan(s.work.start.food);
+    expect(at.foodKg).toBeCloseTo(totalKg(s1.stores.food), 6);
+    expect(at.foodDays).toBeCloseTo(foodDays(ch1, s1), 6);
+    expect(at.firewood).toBeCloseTo(s1.stores.firewood, 6);
+    expect(at.firewoodDays).toBeCloseTo(firewoodDays(ch1, s1), 6);
+    // 이 시드에서는 철 초 값과 실제로 다르다 (철 초 값을 썼다면 위 비교가 깨진다)
+    expect(Math.abs(at.foodKg - s.work.start.food)).toBeGreaterThan(50);
+    expect(Math.abs(at.firewood - s.work.start.firewood)).toBeGreaterThan(1);
   });
 });

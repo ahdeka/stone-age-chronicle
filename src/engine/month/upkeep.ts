@@ -178,8 +178,12 @@ export function consume(ctx: RunCtx): void {
   state.work.stageHunger = Math.max(state.work.stageHunger ?? 0, stage);
   const rp = (state.work.rationPhases ??= [0, 0, 0]);
   rp[stage] += 1;
+  // 계절 턴에 고른 배급(먹을 것이 있는데 cap만큼 먹은 순, 마을 일 "배급 줄이기" 등)은 굶은 날을 쌓지 않고 천천히 준다 (S1-b).
+  // 달 턴 기준의 쓰러짐 문턱이 한 철 9순 배급으로 넘어가지 않게. 대가는 감축 판정(결속)과 병 확률 (§C4.1)
+  const chosen = state.work.turn.kind === 'season' && cap < 1 && ratio >= cap - 1e-9;
   for (const p of people) {
     if (stage === 0) p.hungerDays = Math.max(0, p.hungerDays - r.recoverPerPhase);
+    else if (chosen) p.hungerDays = Math.max(0, p.hungerDays - r.chosenRecoverPerPhase);
     else p.hungerDays += d * (1 - ratio);
   }
   // 계절 턴은 순마다가 아니라 단계 끝에 한 번 판정한다 (stageCohesion, §B6.4 안 A)

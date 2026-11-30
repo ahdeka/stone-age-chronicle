@@ -165,6 +165,32 @@ describe('인원 제약 (§B4.3, §C2.1)', () => {
 });
 
 
+describe('고른 배급과 굶은 날 (S1-b, §C4.1)', () => {
+  const rationed = (food: number, turnKind: 'season' | 'month') => {
+    const s = toFirstSeason();
+    s.work.turn.kind = turnKind;
+    // 배급 80% (마을 일 "배급 줄이기"와 같은 cap)
+    s.modifiers.push({ source: 'test.ration', until: s.month + 99, mod: { stat: 'ration.cap', op: 'mul', value: 0.8 } });
+    s.stores.food = [{ kind: 'dried_meat', kg: food }];
+    for (const p of living(s)) p.hungerDays = 6;
+    consume(runCtx(ch1, s));
+    return s;
+  };
+  it('계절 턴: 먹을 것이 있는데 고른 배급만큼 먹으면 감축(1단계)이고 굶은 날은 쌓이지 않고 천천히 준다', () => {
+    const s = rationed(4000, 'season');
+    expect(s.hungerStage).toBe(1);
+    for (const p of living(s)) expect(p.hungerDays).toBe(6 - ch1.balance.ration.chosenRecoverPerPhase);
+  });
+  it('계절 턴이라도 먹을 것이 모자라 cap보다 덜 먹으면 굶은 날이 쌓인다', () => {
+    const s = rationed(1, 'season');
+    for (const p of living(s)) expect(p.hungerDays).toBeGreaterThan(6);
+  });
+  it('달 턴의 배급은 그대로 굶은 날이 쌓인다 (1년차 규칙 그대로)', () => {
+    const s = rationed(4000, 'month');
+    for (const p of living(s)) expect(p.hungerDays).toBeCloseTo(6 + ch1.balance.daysPerPhase * 0.2, 6);
+  });
+});
+
 describe('결속 계절 환산 (§B6.4 안 A)', () => {
   it('계절 턴의 순은 결속을 바꾸지 않고, 단계 끝에 한 번: 감축 −2, 굶주림 −5, 다 먹은 단계 +2 (55까지)', () => {
     const s = toFirstSeason();
