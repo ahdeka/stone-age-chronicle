@@ -55,4 +55,16 @@ console.log('\n방침 선택률 (제시 대비):', Object.fromEntries(Object.ent
 console.log('판당 사건:', Object.fromEntries(Object.entries(report.eventsPerGame).map(([k, v]) => [k, f(v)])));
 console.log('한 번도 안 나온 사건:', report.neverFired);
 console.log(`평온한 달 비율: ${f(report.quietMonthRate)}`);
+console.log('\n철별 마을 일 선택률 (턴 종류.철: 그 철 턴 수, 전략별 비율)');
+for (const [k, v] of Object.entries(report.villagePickRate)) {
+  console.log(`  ${k} (${v.turns}): ${Object.entries(v.rate).map(([id, x]) => `${id} ${f(x)}`).join(' · ')}`);
+}
+console.log('\n계절 턴 경제 (해.철, p50 · kg) — 일할 사람 · 무리 식량/연구/마을 일 · 수확 · 상한 것 · 먹은 양 · 필요량 · 철 끝 kg (며칠치) · 사망');
+for (const [k, v] of Object.entries(report.economy)) {
+  const e = v;
+  const foods = Object.entries(e.foods).sort((a, b) => b[1] - a[1]).map(([id, c]) => `${id} ${c}`).join(', ');
+  console.log(
+    `  ${k.padEnd(10)} ${String(e.games).padStart(3)}판 · ${e.workers} · ${e.foodCrew}/${e.researchCrew}/${e.jobCrew} · ${Math.round(e.harvest)} · ${Math.round(e.spoil)} · ${Math.round(e.eaten)} · ${Math.round(e.need)} · ${Math.round(e.endKg)} (${f(e.endDays)}) · ${e.deaths}  [${foods}]`,
+  );
+}
 console.log('자세한 결과: sim-report.json');

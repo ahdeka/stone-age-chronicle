@@ -124,7 +124,8 @@ export function keepAlive(def: ChapterDefinition, s: GameState): void {
 }
 
 /** 첫 계절 턴(2년차 봄)의 전략 고르기까지 진행한다. 1년차는 첫 번째 후보만 고른다 */
-export function toFirstSeason(def: ChapterDefinition = ch1, s: GameState = springGame('season', def)): GameState {
+// 시드: 1년차를 firstChoice로 돌아 34명 · 바위가 살아 2년차 봄에 닿는 시드 (S1-b: 1년차 연구 1명으로 'season'에서는 바위가 죽는다)
+export function toFirstSeason(def: ChapterDefinition = ch1, s: GameState = springGame('season-5', def)): GameState {
   const cur = structuredClone(s);
   for (let guard = 0; guard < 30 && cur.work.turn.kind !== 'season'; guard++) {
     keepAlive(def, cur);

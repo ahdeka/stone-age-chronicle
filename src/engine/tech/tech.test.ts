@@ -68,7 +68,7 @@ describe('칸 상태와 연구 목표', () => {
     expect(work(ch1, 'cave_fortify')).toBe(4);
   });
 
-  it('1년차 한 달 = 연구 무리 2명 × 1/3: 목표가 없으면 연구 항목이 없고, 정하면 2명이 마을 살림에서 빠진다', () => {
+  it('1년차 한 달 = 연구 무리 1명 × 1/3: 목표가 없으면 연구 항목이 없고, 정하면 1명이 마을 살림에서 빠진다', () => {
     let s = springGame('t2');
     const free = previewPlan(ch1, s, [s.work.candidates.find((c) => findPolicy(ch1, c.policyId).slot === 'food')!.uid, s.work.candidates.find((c) => findPolicy(ch1, c.policyId).idle)!.uid]);
     expect(free.research.stop).toEqual({ reason: 'none' });
@@ -78,10 +78,10 @@ describe('칸 상태와 연구 목표', () => {
     s = finishMonth(ch1, pickFood(ch1, s));
     const e = researchEntry(s)!;
     expect(e.bound.policyId).toBe('research_stone_spear');
-    expect(e.bound.crew.length).toBe(2);
+    expect(e.bound.crew.length).toBe(1);
     // 열쇠 사람(사냥 우두머리)이 이끈다
     expect(s.people[e.bound.leaderId!]!.advisor?.seat).toBe('hunt_leader');
-    expect(progress(s, 'stone_spear')).toBeCloseTo(2 / 3, 6);
+    expect(progress(s, 'stone_spear')).toBeCloseTo(1 / 3, 6);
     expect(status(s, 'stone_spear')).toBe('active');
   });
 
@@ -396,7 +396,7 @@ describe('신석기', () => {
     let s = springGame('n1', def);
     for (const id of ['stone_spear', 'sled', 'tent_repair']) Object.assign(s.tech[id]!, { status: 'done', progress: work(def, id) });
     refreshTech(def, s);
-    s.tech['village']!.progress = 0.5;
+    s.tech['village']!.progress = 0.75; // 1년차 한 달 = 1명 × 1/3, 남은 0.25를 채운다
     refreshTech(def, s);
     s = target(def, s, 'village');
     const e = finishMonth(def, pickFood(def, s));

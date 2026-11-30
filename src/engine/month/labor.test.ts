@@ -71,10 +71,10 @@ describe('인원 제약 (§B4.3, §C2.1)', () => {
     };
     expect(s.work.start.workers).toBe(17);
     expect(three(s)).toEqual([17, 17, 17]);
-    // 막대: 무리 없는 식량 전략은 연구 무리(1년차 2명)를 뺀 일할 사람 모두가 식량, 족장과 노인은 따로
+    // 막대: 무리 없는 식량 전략은 연구 무리(1년차 1명)를 뺀 일할 사람 모두가 식량, 족장과 노인은 따로
     const pv = previewPlan(def, s, [uid(s, 'fish_run_weirs'), idleOf(def, s)]);
     const helpers = living(s).filter((p) => (p.isChief || band(def, s, p) === 'elder') && p.ailments.length === 0).length;
-    expect(pv.labor).toEqual({ total: 17, food: 15, job: 0, research: 2, village: 0, helpers });
+    expect(pv.labor).toEqual({ total: 17, food: 16, job: 0, research: 1, village: 0, helpers });
     const hurt = living(s).find((p) => band(def, s, p) === 'adult' && !p.isChief && !p.advisor)!;
     hurt.ailments.push({ kind: 'fracture', severity: 2, healsAt: 9999 });
     expect(three(s)).toEqual([16, 16, 16]);
@@ -90,6 +90,29 @@ describe('인원 제약 (§B4.3, §C2.1)', () => {
     expect(l.research).toBe(3);
     expect(l.food + l.job + l.research + l.village).toBe(l.total);
     expect(l.total).toBe(workingAdults(ch1, s));
+  });
+
+  it('연구 무리는 마을에 남길 사람(keepHome)을 채우는 데 든다: 원정 크기는 연구가 있든 없든 같다 (S1-b)', () => {
+    // 숲 사냥 무리를 크게 잡아 keepHome 5가 원정 크기를 정하게 한다: 일할 사람 17 − 5 = 12
+    const def = tweakDef((d) => {
+      d.content.policies.find((p) => p.id === 'season_forest_hunt')!.crew = { min: 4, max: 14, keepHome: 5, prefer: 'hunt' };
+    });
+    const s = freshSeason(def);
+    const plan = (t?: string) => {
+      const st = structuredClone(s);
+      if (t) withTarget(def, st, t);
+      else st.work.candidates = generateCandidates(def, st);
+      return previewPlan(def, st, [uid(st, 'season_forest_hunt'), idleOf(def, st)]).labor;
+    };
+    const none = plan();
+    const withResearch = plan('grinding_stone');
+    expect(none.total).toBe(17);
+    expect(none.food).toBe(12);
+    expect(none.research).toBe(0);
+    expect(withResearch.food).toBe(12);
+    expect(withResearch.research).toBe(3);
+    // 남은 5명 = 연구 3 + 마을 살림 2
+    expect(withResearch.village).toBe(2);
   });
 
   it('인물 겹침: 식량 전략을 이끄는 바위가 먼저, 돌창 손질 연구는 fallback(이끼)이 맡는다. 무리는 겹치지 않는다', () => {

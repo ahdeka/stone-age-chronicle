@@ -315,7 +315,7 @@ export interface ChapterBalance {
   };
   /** 연구 (DESIGN.md §C3) */
   research: {
-    /** 연구 무리 기본 인원 (턴 종류별: 1년차 2명, 계절 턴 3명) */
+    /** 연구 무리 기본 인원 (턴 종류별: 1년차 1명, 계절 턴 3명) */
     crew: Record<TurnKind, number>;
     /** 칸이 켜지고 남은 일 중 다음 턴으로 넘기는 비율 */
     carryShare: number;

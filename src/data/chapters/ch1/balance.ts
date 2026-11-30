@@ -10,6 +10,17 @@ export const ch1AgeBands: AgeBandDef[] = [
   { id: 'elder', fromAge: 50, foodPerMonth: 25, labor: 0.5, vulnerable: true },
 ];
 
+/** 계절 턴 마을 살림 수확 배율 (S1-b, DESIGN.md §C9): 한 철 내내 마을 둘레를 넓게 오가며 거둔다.
+ *  계절 턴에만 마을 수확 스탯(yield.*)에 곱한다. 1년차 달 턴에는 없다 */
+export const ch1SeasonYield: Record<'spring' | 'summer' | 'autumn' | 'winter', number> = {
+  spring: 1,
+  summer: 1,
+  autumn: 1,
+  winter: 1,
+};
+/** 배율을 받는 마을 수확 스탯 */
+export const ch1SeasonYieldStats = ['yield.gather', 'yield.fish', 'yield.fish_run', 'yield.eggs', 'yield.greens', 'yield.nuts', 'yield.snare', 'yield.winter_fish'] as const;
+
 export const ch1Balance: ChapterBalance = {
   ...commonBalance,
   monthLimit: 60,
@@ -22,9 +33,9 @@ export const ch1Balance: ChapterBalance = {
     neolithicBranches: 2,
     doneCohesion: 2,
   },
-  /** 연구 (§C3.1): 무리 1년차 2명 · 계절 턴 3명, 남은 일 절반 넘김, 저장분 버티기 +3명 */
+  /** 연구 (§C3.1): 무리 1년차 1명 · 계절 턴 3명 (S1-b: 1년차 둘째 칸은 "연구에 박차"로), 남은 일 절반 넘김, 저장분 버티기 +3명 */
   research: {
-    crew: { month: 2, season: 3 },
+    crew: { month: 1, season: 3 },
     carryShare: 0.5,
     winterStoresBoost: 3,
   },
