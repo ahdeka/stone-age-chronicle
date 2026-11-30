@@ -1,27 +1,12 @@
-// 발전 나무 화면용 보기 (R2-b-2, 시안 docs/design/r2/tree.html). 상태를 바꾸지 않는다. 글은 만들지 않고 구조만 돌려준다.
-// 칸 12개 = 엔진 칸(def.tech.cells) + 준비 중 칸(def.tech.planned, 늘 잠김).
+// 발전 나무 화면용 보기 (R2-b-2, 시안 docs/design/r2/tree.html; S1에서 연구 목표와 길). 상태를 바꾸지 않는다. 글은 만들지 않고 구조만 돌려준다.
+// 칸 12개 = 엔진 칸(def.tech.cells) + 준비 중 칸(def.tech.planned, 늘 잠김). 진척은 일 단위(§C3.1), 막대는 progress / work.
 
 import type { CellStatus, ChapterDefinition, GameState, Id, PersonQuery, TechCellState, TechLogEntry, TechUnlock } from '../types';
-import { findPolicy, monthDef } from '../core/lookup';
 import { matchPerson } from '../conditions/evaluate';
 import { living } from '../people/people';
-import { crewSpecFor, yearOneAllows } from '../policy/candidates';
 import { totalKg } from '../stores/food';
-import { canStartCell, cellPolicyId, continuingCell } from './tech';
-import { EPS, isBranchEnd, nextCell, peekCell } from './query';
-
-/** 숨은 까닭: 열린 칸인데 이번 턴 전략 카드에 없다 */
-export type HiddenReason =
-  /** 같은 갈래의 다른 칸이 먼저 나온다 (진척이 더 많거나 앞 칸, §B4.2) */
-  | { kind: 'behind'; cell: Id }
-  /** 1년차엔 한 번에 칸 하나 (§B3.6) */
-  | { kind: 'yearOne' }
-  /** 시작 비용을 낼 수 없다 */
-  | { kind: 'cost' }
-  /** 시작할 수 있는 철이 아니다 */
-  | { kind: 'season' }
-  /** 맡을 사람이 없거나 그 밖 */
-  | { kind: 'other' };
+import { researchRate } from './tech';
+import { cellWork, EPS, isBranchEnd, peekCell, researchCell, researchPath } from './query';
 
 /** 잠긴 까닭 */
 export type LockReason =
@@ -34,7 +19,7 @@ export type LockReason =
   /** 준비 중 칸 (R4) */
   | { kind: 'planned' };
 
-export type OpenKind = 'food' | 'major' | 'growth' | 'event' | 'option';
+export type OpenKind = 'food' | 'major' | 'village' | 'event' | 'option';
 
 /** 칸이 여는 것 하나: 종류와 이름 (문자열 키 + 변수 없이 쓴다) */
 export interface OpenView {
@@ -51,20 +36,24 @@ export interface CellView {
   planned: boolean;
   isEnd: boolean;
   status: CellStatus;
-  /** 철 단위 */
+  /** 철 수 (눈금) */
   seasons: number;
+  /** 일의 양 (§C3.1) */
+  work: number;
+  /** 일 단위 */
   progress: number;
-  /** 부족이 한 몫 (일·겨울·저절로) = progress − gifted */
+  /** 부족이 한 몫 (연구 무리·넘긴 몫, 예전 기록의 저절로) = progress − gifted */
   worked: number;
   /** 사람·이웃이 준 몫 */
   gifted: number;
-  /** 이어 가던 칸 (§B4.4) */
-  continuing: boolean;
-  /** 이번 턴 전략 카드에 나온다 */
+  /** 연구 목표 칸 */
+  target: boolean;
+  /** 목표까지의 길에 든 칸 (목표 칸 포함) */
+  onPath: boolean;
+  /** 이번 턴 연구 일이 붙는 칸 (길의 첫 칸) */
   inPlan: boolean;
-  hidden?: HiddenReason;
   lock?: LockReason;
-  /** 무리: 이번 턴 종류의 인원(1년차 절반), 맡을 사람과 대신할 사람 (살아 있는 사람 id) */
+  /** 연구를 이끄는 열쇠 사람과 대신할 사람 (살아 있는 사람 id), n = 칸 인원(일의 양 계산) */
   crew?: { n: number; person?: Id; fallback?: Id };
   cost?: { goods?: Record<Id, number>; firewoodKg?: number; foodKg?: number };
   costPaid: boolean;
@@ -87,13 +76,12 @@ export interface TechView {
   /** 끝 칸이 켜진 갈래 수 / 신석기에 필요한 수 */
   endsDone: number;
   endsNeed: number;
-  continuing?: Id;
-  /** 턴 종류: 눈금 단위(달 = 1/3철, 철 = 1) */
+  /** 턴 종류 */
   turnKind: 'month' | 'season';
-  /** 이번 턴 한 번의 진척 (철) */
+  /** 기본 연구 무리로 이번 턴 쌓이는 일 (가속·넘긴 몫 빼고) */
   rate: number;
-  /** 이어 가던 칸이 이번 턴에 저절로 찰 몫 (철): 다른 발전이나 큰 일을 고르면. 이어 가던 칸이 없으면 0 */
-  driftAmount: number;
+  /** 연구 목표 ('rest' = 쉰다), 길(이번 턴 칸부터 목표까지), 넘긴 몫 */
+  research: { target?: Id | 'rest'; path: Id[]; cell?: Id; carry: number };
 }
 
 function personFor(def: ChapterDefinition, state: GameState, q: PersonQuery | undefined): Id | undefined {
@@ -107,7 +95,7 @@ function opensOf(def: ChapterDefinition, unlocks: readonly TechUnlock[]): OpenVi
   return unlocks.map((u) => {
     if (u.kind === 'policy') {
       const slot = def.content.policies.find((p) => p.id === u.id)?.slot ?? 'food';
-      return { kind: slot === 'major' ? 'major' : slot === 'growth' ? 'growth' : 'food', name: `policy.${u.id}.name` };
+      return { kind: slot === 'major' ? 'major' : slot === 'village' ? 'village' : 'food', name: `policy.${u.id}.name` };
     }
     if (u.kind === 'event') return { kind: 'event', name: `event.${u.id}.title` };
     return { kind: 'option', name: `event.${u.event}.opt.${u.option}` };
@@ -127,44 +115,26 @@ function lockOf(def: ChapterDefinition, state: GameState, id: Id, hasNeedText: (
   let best: { id: Id; p: number; order: number } | undefined;
   for (const c of def.tech.cells) {
     if (c.branch !== cell.branch || c.id === id) continue;
-    const p = peekCell(state, c.id).progress / c.seasons;
+    const p = peekCell(state, c.id).progress / cellWork(c);
     if (p <= EPS) continue;
     if (!best || p > best.p + EPS || (Math.abs(p - best.p) <= EPS && c.order < best.order)) best = { id: c.id, p, order: c.order };
   }
   return best ? { kind: 'branch', branch: cell.branch, cell: best.id } : { kind: 'branch', branch: cell.branch };
 }
 
-/** 열린 칸이 이번 턴 카드에 없는 까닭 */
-/** 열린 칸이 이번 턴 카드에 없는 까닭. 1년차는 "한 번에 칸 하나"가 비용보다 먼저다 (그 칸이 자리에 올 칸일 때만 비용 까닭) */
-function hiddenOf(def: ChapterDefinition, state: GameState, id: Id, branch: Id, otherCellInPlan: boolean): HiddenReason {
-  const next = nextCell(def, state, branch);
-  if (next && next !== id) return { kind: 'behind', cell: next };
-  if (state.work.turn.kind === 'month' && (otherCellInPlan || !yearOneAllows(def, state, id))) return { kind: 'yearOne' };
-  if (!canStartCell(def, state, id)) {
-    const cell = def.tech.cells.find((c) => c.id === id)!;
-    const c = peekCell(state, id);
-    return cell.startSeasons && c.progress <= EPS && !cell.startSeasons.includes(monthDef(def, state).season) ? { kind: 'season' } : { kind: 'cost' };
-  }
-  if (state.work.turn.kind === 'month') return { kind: 'yearOne' };
-  return { kind: 'other' };
-}
-
 /**
  * 발전 나무 보기. hasNeedText: 칸이 열리는 조건 글을 따로 가졌는가(문자열 tech.<id>.need) — 화면이 번역기로 알려 준다.
- * inPlan은 전략을 고르는 단계(step 'policy')의 후보에서 읽는다.
  */
 export function techView(def: ChapterDefinition, state: GameState, hasNeedText: (id: Id) => boolean = () => false): TechView {
   const kind = state.work.turn.kind;
-  const rate = state.work.turn.months / def.balance.tech.monthsPerSeason;
-  const cont = continuingCell(def, state);
-  const offered = new Set(state.step === 'policy' ? state.work.candidates.map((c) => c.policyId) : []);
+  const rate = def.balance.research.crew[kind] * researchRate(def, state);
+  const r = state.research ?? { carry: 0 };
+  const path = r.target && r.target !== 'rest' ? researchPath(def, state, r.target) : [];
+  const now = researchCell(def, state);
   const cells: CellView[] = [];
 
   for (const cell of def.tech.cells) {
     const c: TechCellState = peekCell(state, cell.id);
-    const policy = findPolicy(def, cellPolicyId(cell.id));
-    const spec = crewSpecFor(def, state, policy);
-    const inPlan = offered.has(cellPolicyId(cell.id));
     const open = c.status === 'open' || c.status === 'active';
     const lastGift = [...c.log].reverse().find((l) => l.kind === 'gift');
     const person = personFor(def, state, cell.crew.person);
@@ -177,12 +147,14 @@ export function techView(def: ChapterDefinition, state: GameState, hasNeedText: 
       isEnd: isBranchEnd(cell),
       status: c.status,
       seasons: cell.seasons,
+      work: cellWork(cell),
       progress: c.progress,
       worked: Math.max(0, c.progress - c.gifted),
       gifted: c.gifted,
-      continuing: cont === cell.id,
-      inPlan,
-      crew: { n: spec?.min ?? cell.crew.adults, ...(person ? { person } : {}), ...(fallback ? { fallback } : {}) },
+      target: r.target === cell.id,
+      onPath: path.includes(cell.id),
+      inPlan: now === cell.id,
+      crew: { n: cell.crew.adults, ...(person ? { person } : {}), ...(fallback ? { fallback } : {}) },
       ...(cell.cost ? { cost: cell.cost } : {}),
       costPaid: !!c.costPaid,
       opens: opensOf(def, cell.unlocks),
@@ -193,9 +165,6 @@ export function techView(def: ChapterDefinition, state: GameState, hasNeedText: 
     if (c.status === 'locked') {
       const lock = lockOf(def, state, cell.id, hasNeedText);
       if (lock) v.lock = lock;
-    } else if (open && !inPlan && state.step === 'policy') {
-      const otherInPlan = def.tech.cells.some((x) => x.id !== cell.id && offered.has(cellPolicyId(x.id)));
-      v.hidden = hiddenOf(def, state, cell.id, cell.branch, otherInPlan);
     }
     // 처음 시작하는 칸의 비용이 모자란 양
     if (open && cell.cost && !c.costPaid) {
@@ -221,10 +190,12 @@ export function techView(def: ChapterDefinition, state: GameState, hasNeedText: 
       isEnd: !!p.end,
       status: 'locked',
       seasons: p.seasons,
+      work: p.seasons,
       progress: 0,
       worked: 0,
       gifted: 0,
-      continuing: false,
+      target: false,
+      onPath: false,
       inPlan: false,
       lock: { kind: 'planned' },
       costPaid: false,
@@ -242,9 +213,8 @@ export function techView(def: ChapterDefinition, state: GameState, hasNeedText: 
     total: cells.length,
     endsDone,
     endsNeed: def.balance.tech.neolithicBranches,
-    ...(cont ? { continuing: cont } : {}),
     turnKind: kind,
     rate,
-    driftAmount: cont ? Math.min(rate * def.balance.tech.driftRate, def.tech.cells.find((c) => c.id === cont)!.seasons - peekCell(state, cont).progress) : 0,
+    research: { ...(r.target ? { target: r.target } : {}), path, ...(now ? { cell: now } : {}), carry: r.carry },
   };
 }

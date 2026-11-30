@@ -35,7 +35,7 @@ import type { Translator } from '../../i18n';
 import { dateText, lineText, stepLabel, weatherSummary } from '../format';
 import { useT } from '../i18n';
 import { eventLead } from '../story';
-import { cellName, costText, crewLine, crewWho, shortageText } from '../techText';
+import { crewLine, crewWho } from '../techText';
 
 import { DecisionSheet, EventBody, PlanBody, PlanSteps, type Chip, type PlanStep, type Quote } from './DecisionSheet';
 import c from './chrome.module.css';
@@ -60,8 +60,10 @@ export interface Choice {
   group?: PolicySlot;
   /** 발전 나무 칸 전략이면 그 칸 (R2-b-2: 카드에 갈래·진척·여는 것) */
   cell?: CellView;
-  /** 1년차 작은 발전의 "겨울 준비" 이름표 (§B3.6) */
+  /** 1년차 마을 일의 "겨울 준비" 이름표 (§C4.2) */
   prep?: boolean;
+  /** 마을 일 "아무것도 하지 않음" */
+  idle?: boolean;
   /** 이끄는 사람 이름 (식량 한 줄 "노을이 이끈다") */
   leader?: string;
   /** 칸 카드의 무리 줄: "1철 · 3명 · 바위 또는 이끼" / 비용을 이미 냈으면 짧게 "2명 · 노을 또는 버들" */
@@ -69,10 +71,6 @@ export interface Choice {
   cellCrewShort?: string;
 }
 
-/** "발전하지 않는다" 카드의 id (엔진 후보가 아니다) */
-export const NO_GROWTH = '__no_growth__';
-/** 시작 비용이 모자라 흐리게 보이는 칸 카드의 id 앞머리 (엔진 후보가 아니다, 고를 수 없다) */
-export const COST_PREFIX = '__cost_';
 
 export interface PlanModel {
   /** 턴 종류: 계절 턴이면 팝업 머리·①단계·시작 단추가 "이번 철 / 한 철" (R2-c-1. ②단계 카드 안은 그대로) */
@@ -157,7 +155,7 @@ function crewMeta(tr: Translator, def: ChapterDefinition, s: GameState, cand: Bo
   const p = findPolicy(def, cand.policyId);
   const leader = cand.leaderId ? s.people[cand.leaderId] : undefined;
   const split = crewSplit(def, s, cand);
-  if (p.slot === 'growth') {
+  if (p.slot === 'village') {
     const who = cand.crew.length > 0 ? tr.t('ui.plan.crewN', { n: cand.crew.length }) : leader ? tr.t('ui.plan.leaderOnly', { name: tr.label(leader.name) }) : '';
     const proj = p.builds ? tr.t('ui.plan.project', { done: (s.projects[p.builds.facility] ?? 0) + 1, months: p.builds.months }) : '';
     return [proj, who].filter(Boolean).join(' · ');
@@ -183,10 +181,11 @@ function policyModel(tr: Translator, def: ChapterDefinition, s: GameState): Deci
   const cands = s.work.candidates;
   const slotOf = (uid: string) => {
     const c = cands.find((x) => x.uid === uid);
-    return c ? findPolicy(def, c.policyId).slot : uid === NO_GROWTH ? 'growth' : undefined;
+    return c ? findPolicy(def, c.policyId).slot : undefined;
   };
-  const real = (ids: string[]) => ids.filter((x) => x !== NO_GROWTH && !x.startsWith(COST_PREFIX));
+  const real = (ids: string[]) => ids;
   const firstFood = cands.find((c) => findPolicy(def, c.policyId).slot === 'food')?.uid;
+  const idle = cands.find((c) => findPolicy(def, c.policyId).idle)?.uid;
 
   const tech = techView(def, s, (id) => tr.has(`tech.${id}.need`));
   const choices: Choice[] = cands.map((cand) => {
@@ -202,6 +201,7 @@ function policyModel(tr: Translator, def: ChapterDefinition, s: GameState): Deci
           }
         : {}),
       ...(p.prep ? { prep: true } : {}),
+      ...(p.idle ? { idle: true } : {}),
       ...(leader ? { leader: tr.label(leader.name) } : {}),
       id: cand.uid,
       title: tr.t(`policy.${p.id}.name`),
@@ -218,32 +218,12 @@ function policyModel(tr: Translator, def: ChapterDefinition, s: GameState): Deci
       group: p.slot,
     };
   });
-  // 시작 비용이 모자란 칸: 숨기지 않고 흐린 카드로 (고를 수 없다, R2-b-2 검토). 엔진 후보가 아니다.
-  // 1년차는 칸 자리가 한 장이라 그 칸이 자리에 올 칸일 때만 (techView가 그때만 cost 까닭을 준다), 카드가 넷을 넘지 않게
-  const growthCount = () => choices.filter((x) => x.group === 'growth').length;
-  for (const v of tech.cells) {
-    if (v.hidden?.kind !== 'cost') continue;
-    if (s.work.turn.kind === 'month' && growthCount() >= 3) continue;
-    const cell = def.tech.cells.find((x) => x.id === v.id)!;
-    choices.push({
-      id: `${COST_PREFIX}${v.id}`,
-      title: cellName(tr, v.id),
-      group: 'growth',
-      cell: v,
-      cellCrew: crewLine(tr, s, v, s.work.turn.kind),
-      cellCrewShort: [v.crew ? tr.t('ui.plan.crewN', { n: v.crew.n }) : '', crewWho(tr, s, v)].filter(Boolean).join(' · '),
-      scene: resolveSceneSpec(def, s, cell.scene, s.campPlace, s.work.weather[0] ?? ''),
-      disabled: true,
-      lockText: shortageText(tr, v),
-    });
-  }
-  choices.push({ id: NO_GROWTH, title: tr.t('ui.plan.noGrowth'), brief: tr.t('ui.plan.noGrowth.brief'), desc: tr.t('ui.plan.noGrowth.desc'), meta: tr.t('ui.plan.noGrowth.meta'), group: 'growth' });
-
-  // 이어지는 공사는 처음부터 골라 둔다 (여러 달짜리 공사를 매달 다시 찾지 않게, §6.4.1.4)
+  // 이어지는 공사는 처음부터 골라 둔다 (여러 달짜리 공사를 매달 다시 찾지 않게, §6.4.1.4). 없으면 "아무것도 하지 않음"
   const going = cands.find((c) => {
     const p = findPolicy(def, c.policyId);
-    return p.slot === 'growth' && p.builds && (s.projects[p.builds.facility] ?? 0) > 0;
+    return p.slot === 'village' && p.builds && (s.projects[p.builds.facility] ?? 0) > 0;
   });
+  const initialVillage = going?.uid ?? idle;
 
   return {
     kind: 'policy',
@@ -260,36 +240,18 @@ function policyModel(tr: Translator, def: ChapterDefinition, s: GameState): Deci
       labor: (ids) => previewPlan(def, s, real(ids)).labor,
       growthMeta: (foodId, growthId) => {
         const base = choices.find((x) => x.id === growthId)?.meta ?? '';
-        if (growthId === NO_GROWTH) return { meta: base };
-        // 비용이 모자란 칸: 막힘 이유 = 모자란 양
-        if (growthId.startsWith(COST_PREFIX)) return { meta: base, blocked: choices.find((x) => x.id === growthId)?.lockText ?? '' };
         const food = foodId && slotOf(foodId) === 'food' ? foodId : firstFood;
         if (!food) return { meta: base };
         const pv = previewPlan(def, s, [food, growthId]);
         if (pv.error) return { meta: base, blocked: planError(tr, s, pv) };
-        const kg = Math.round(pv.growthFoodCostKg / 10) * 10;
+        const kg = Math.round(pv.villageFoodCostKg / 10) * 10;
         return { meta: [base, kg > 0 ? tr.t('ui.plan.cost', { kg }) : tr.t('ui.plan.noCost')].filter(Boolean).join(' · '), kg };
       },
-      growthFoot: (foodId, growthId) => {
-        const ch = choices.find((x) => x.id === growthId);
-        const v = ch?.cell;
-        if (!v) return undefined;
-        const food = foodId && slotOf(foodId) === 'food' ? foodId : firstFood;
-        const pv = food ? previewPlan(def, s, [food, growthId]) : undefined;
-        const kg = pv && !pv.error ? Math.round(pv.growthFoodCostKg / 10) * 10 : 0;
-        const n = pv?.labor.growth ?? v.crew?.n ?? 0;
-        return [
-          v.costPaid ? '' : costText(tr, v),
-          tr.t(`ui.plan.cellAway.${s.work.turn.kind}`, { n }),
-          kg > 0 ? tr.t('ui.plan.cost', { kg }) : tr.t('ui.plan.noCost'),
-          tech.continuing && tech.continuing !== v.id ? tr.t('ui.plan.driftFoot', { cell: cellName(tr, tech.continuing) }) : '',
-        ]
-          .filter(Boolean)
-          .join(' · ');
-      },
+      // 마을 일 카드에는 칸 대가 글이 없다 (연구 줄은 S1-c)
+      growthFoot: () => undefined,
       tech,
       turnKind: s.work.turn.kind,
-      initial: going ? [going.uid] : [],
+      initial: initialVillage ? [initialVillage] : [],
     },
   };
 }
@@ -395,15 +357,16 @@ export function DecisionPopup({ model, open, setOpen, send, bar = true }: PopupP
   const growthInfo = useMemo(() => {
     const m = new Map<string, { meta: string; blocked?: string }>();
     if (!model.plan) return m;
-    for (const ch of model.choices) if (ch.group === 'growth') m.set(ch.id, model.plan.growthMeta(pickedFood, ch.id));
+    for (const ch of model.choices) if (ch.group === 'village') m.set(ch.id, model.plan.growthMeta(pickedFood, ch.id));
     return m;
   }, [model, pickedFood]);
 
-  // 고른 발전이 새로 고른 식량과 함께 못 가면 "발전하지 않는다"로 돌린다 (시안)
+  // 고른 마을 일이 새로 고른 식량과 함께 못 가면 "아무것도 하지 않음"으로 돌린다 (시안)
+  const idleId = model.choices.find((c) => c.idle)?.id;
   useEffect(() => {
-    const g = picked.find((id) => byId.get(id)?.group === 'growth');
-    if (g && growthInfo.get(g)?.blocked) setPicked((prev) => [...prev.filter((x) => x !== g), NO_GROWTH]);
-  }, [growthInfo, picked, byId]);
+    const g = picked.find((id) => byId.get(id)?.group === 'village');
+    if (g && g !== idleId && growthInfo.get(g)?.blocked) setPicked((prev) => [...prev.filter((x) => x !== g), ...(idleId ? [idleId] : [])]);
+  }, [growthInfo, picked, byId, idleId]);
 
   const toggle = useCallback((ch: Choice) => setPicked((prev) => togglePick(model, prev, ch)), [model]);
   const pickedChoices = picked.map((id) => byId.get(id)).filter((c): c is Choice => !!c && !c.disabled);
@@ -438,12 +401,12 @@ export function DecisionPopup({ model, open, setOpen, send, bar = true }: PopupP
         let ch: Choice | undefined;
         if (model.plan) {
           const food = model.choices.filter((c) => c.group === 'food');
-          const growth = model.choices.filter((c) => c.group === 'growth');
+          const growth = model.choices.filter((c) => c.group === 'village');
           const major = model.choices.filter((c) => c.group === 'major');
           if (step === 1) ch = n === 0 ? major[0] : food[n - 1];
           else ch = n >= 1 ? growth[n - 1] : undefined;
         } else ch = n >= 1 ? model.choices[n - 1] : undefined;
-        if (ch && !ch.disabled && !(ch.group === 'growth' && growthInfo.get(ch.id)?.blocked)) toggle(ch);
+        if (ch && !ch.disabled && !(ch.group === 'village' && growthInfo.get(ch.id)?.blocked)) toggle(ch);
       } else if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) {
         e.preventDefault();
         if (nextStep) goNext();
@@ -465,7 +428,7 @@ export function DecisionPopup({ model, open, setOpen, send, bar = true }: PopupP
   const costOf = (() => {
     if (!model.plan) return pickedChoices[pickedChoices.length - 1];
     if (step === 1) return pickedChoices.find((c) => c.group === 'food' || c.group === 'major');
-    return pickedChoices.find((c) => c.group === 'growth');
+    return pickedChoices.find((c) => c.group === 'village');
   })();
   const shownError = model.plan && step === 1 && !majorPicked ? undefined : error;
   // 발전 칸을 골랐으면 그 칸의 대가 글(비용 · 빠지는 사람 · 식량 kg · 이어 가던 칸), 그 밖은 전략의 대가 글
@@ -477,8 +440,8 @@ export function DecisionPopup({ model, open, setOpen, send, bar = true }: PopupP
     if (majorPicked) return tr.t('ui.sheet.pickedMajor', { major: pickedChoices[0]!.title });
     const food = pickedChoices.find((c) => c.group === 'food');
     if (step === 1) return tr.t('ui.sheet.pickedFood', { food: food?.title ?? '' });
-    const growth = pickedChoices.find((c) => c.group === 'growth');
-    return tr.t('ui.sheet.pickedPlan', { food: food?.title ?? '', growth: growth?.title ?? tr.t('ui.plan.noGrowth') });
+    const growth = pickedChoices.find((c) => c.group === 'village');
+    return tr.t('ui.sheet.pickedPlan', { food: food?.title ?? '', growth: growth?.title ?? '' });
   })();
 
   const footButton = nextStep ? (

@@ -183,7 +183,12 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
         return need('knowledge', e.id, where);
       case 'tech':
         if (!e.progress && !e.gift) err(where, `칸 효과에 progress나 gift가 없다: ${e.id}`);
+        // 칸 일의 비율 (§C3.4)
+        if ((e.gift ?? 0) > 1 || (e.progress ?? 0) > 1) err(where, `칸 효과는 칸 일의 비율(0~1)이다: ${e.id}`);
         return need('tech', e.id, where);
+      case 'research':
+        if (e.target !== 'rest') need('tech', e.target, where);
+        return;
       case 'facility':
         need('facility', e.id, where);
         if (!e.level && !e.progress) err(where, `시설 효과에 level이나 progress가 없다: ${e.id}`);
@@ -271,10 +276,12 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
       need('facility', p.builds.facility, w);
       if (!(p.builds.months >= 1)) err(w, `공사 달 수는 1 이상: ${p.builds.months}`);
     }
-    // 전략 칸 (DESIGN.md §6.4): 버티기는 식량 칸, 발전은 지속 효과를 하나 이상 남긴다
-    if (!['food', 'growth', 'major'].includes(p.slot)) err(w, `없는 전략 칸: ${p.slot}`);
+    // 전략 칸 (DESIGN.md §C2): 버티기는 식량 칸, 마을 일은 공짜가 아니다(§C4.1: 인원·물자·결속·수확 중 하나 이상을 쓴다)
+    if (!['food', 'village', 'major', 'research'].includes(p.slot)) err(w, `없는 전략 칸: ${p.slot}`);
     if (p.fallback && p.slot !== 'food') err(w, '버티기 방침은 식량 칸이어야 한다');
-    if (p.slot === 'growth' && !p.tech && !growthLasts(p)) err(w, '발전 전략이 남기는 것이 없다 (시설·지식·단서·깃발·장소·거처·약속·물자·치료 중 하나)');
+    if (p.idle && p.slot !== 'village') err(w, '"아무것도 하지 않음"은 마을 일 칸이어야 한다');
+    if (p.slot === 'village' && !p.idle && !villageCosts(p)) err(w, '마을 일이 공짜다 (인원·물자·결속·수확 감소 중 하나 이상을 써야 한다)');
+    if (p.slot === 'research' && !p.tech) err(w, '연구 항목에 칸이 없다');
     scene(p.scene, w);
     let hasCarry = false;
     for (const ph of PHASES) {
@@ -393,6 +400,10 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
     str(`tech.${cell.id}.work`, w);
     if (!branches.has(cell.branch)) err(w, `없는 갈래: ${cell.branch}`);
     if (!(cell.seasons > 0)) err(w, `철 수는 0보다 커야 한다: ${cell.seasons}`);
+    // 일의 양 (§C3.1)
+    const work = cell.work ?? cell.crew.adults * cell.seasons;
+    if (!(work > 0)) err(w, `일의 양은 0보다 커야 한다: ${work}`);
+    if (!def.content.policies.some((p) => p.slot === 'research' && p.tech === cell.id)) err(w, '연구 항목(research_<칸>)이 없다');
     const r = cell.requires;
     if ('all' in r) for (const id of r.all) need('tech', id, w);
     else if ('any' in r) {
@@ -432,6 +443,17 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
     }
   }
   for (const b of def.tech.branches) if (!def.tech.cells.some((c) => c.branch === b)) warn(`tech.${b}`, '칸이 없는 갈래');
+  // 첫 갈래 사건 (§C2.2): 1년차 첫 연구 목표를 정하는 사건이 있고, 갈래마다 그 갈래의 첫 칸(앞 칸 없음)을 목표로 하는 선택지가 있다
+  const setsTarget = (o: { effects: Effect[] }, id: string) => o.effects.some((e) => e.type === 'research' && e.target === id);
+  const branchEvents = def.content.events.filter((ev) => ev.options.some((o) => o.effects.some((e) => e.type === 'research')));
+  if (branchEvents.length === 0) err('tech', '첫 연구 목표를 정하는 사건이 없다 (4월 첫 갈래, §C2.2)');
+  for (const ev of branchEvents) {
+    if (!JSON.stringify(ev.when).includes('"type":"research"')) warn(`event.${ev.id}`, '연구 목표를 정하는 사건이 목표가 없을 때만 나오게 하지 않았다');
+    for (const b of def.tech.branches) {
+      const first = def.tech.cells.find((c) => c.branch === b && 'all' in c.requires && c.requires.all.length === 0);
+      if (first && !ev.options.some((o) => setsTarget(o, first.id))) warn(`event.${ev.id}`, `갈래 ${b}의 첫 칸(${first.id})을 고르는 선택지가 없다`);
+    }
+  }
   // 나무 화면 (R2-b-2): 갈래 이름, 준비 중 칸(엔진 효과 없음 — 이름과 여는 것 글만), 칸 자리(갈래 × order)가 겹치지 않는다
   for (const b of def.tech.branches) str(`branch.${b}`, `tech.${b}`);
   const slots = new Map<string, string>();
@@ -639,7 +661,8 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
   // 진행 화면의 장부 행과 알림, 방침 카드의 대가
   for (const a of def.animals) if (a.meatKg > 0) str(`row.catch.${a.id}`, `animal.${a.id}`);
   for (const a of def.ailments) str(`ailment.${a.id}.effect`, `ailment.${a.id}`);
-  for (const p of def.content.policies) str(`policy.${p.id}.cost`, `policy.${p.id}`);
+  // 연구 항목은 고르는 카드가 아니라 대가 문구가 없다 (연구 줄과 나무 판이 보여 준다)
+  for (const p of def.content.policies) if (p.slot !== 'research') str(`policy.${p.id}.cost`, `policy.${p.id}`);
 
   // ── 표기 규칙 (CLAUDE.md "화면 표기 원칙") ──
   const tribeNames = new Set(def.presets.flatMap((pr) => pr.presentation.nameSuggestions.map((k) => strings[k] ?? '')).filter(Boolean));
@@ -694,6 +717,25 @@ export function uncoveredSeasons(n: Narrative, seasons: readonly Id[]): Id[] {
 }
 
 /** 발전 전략이 지속되는 무언가를 남기는가: 지식 진행, 공사, 또는 단계의 효과 중 남는 것 */
+/** 마을 일의 대가 (§C4.1 공짜 금지): 무리(인원), 물자·장작·식량을 덜어 냄, 결속 감소, 수확·배급을 줄이는 모디파이어, 쿨다운 */
+export function villageCosts(p: PolicyTemplate): boolean {
+  if (p.crew && p.crew.min > 0) return true;
+  if (p.leader) return true;
+  // 마을 일손 일부를 장작으로 돌린다 (그만큼 거두는 양이 준다)
+  if ((p.firewoodShare ?? 0) > 0) return true;
+  if ((p.monthMods ?? []).some((m) => m.op === 'mul' && m.value < 1)) return true;
+  const outs: Effect[] = [];
+  for (const ph of PHASES) for (const st of (p.steps[ph] ?? []) as PolicyStep[]) if (st.kind === 'narrate') outs.push(...(st.effects ?? []));
+  const flat = (es: Effect[]): Effect[] => es.flatMap((e) => (e.type === 'if' ? [e, ...flat(e.then), ...flat(e.else ?? [])] : [e]));
+  return flat(outs).some(
+    (e) =>
+      (e.type === 'goods' && typeof e.delta === 'number' && e.delta < 0) ||
+      (e.type === 'food' && typeof e.kg === 'number' && e.kg < 0) ||
+      (e.type === 'firewood' && typeof e.kg === 'number' && e.kg < 0) ||
+      (e.type === 'cohesion' && e.delta < 0),
+  );
+}
+
 export function growthLasts(p: PolicyTemplate): boolean {
   if (p.builds || Object.keys(p.knowledgeProgress ?? {}).length > 0) return true;
   const outs: Effect[] = [];
@@ -730,6 +772,9 @@ export function hasCost(es: readonly Effect[]): boolean {
         return typeof e.delta === 'number' ? e.delta < 0 : e.delta[0] < 0;
       case 'cohesion':
         return e.delta < 0;
+      // 연구 목표를 정하는 것은 다른 갈래를 미루는 기회비용이다 (4월 첫 갈래)
+      case 'research':
+        return true;
       case 'injure':
       case 'death':
       case 'random':

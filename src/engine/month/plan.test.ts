@@ -14,7 +14,7 @@ const FOOD: PolicyTemplate = { ...STAY, id: 't_food', slot: 'food' };
 
 const GROW: PolicyTemplate = {
   id: 't_grow',
-  slot: 'growth',
+  slot: 'village',
   category: 'craft',
   appearsWhen: [],
   priority: 900,
@@ -26,7 +26,7 @@ const GROW: PolicyTemplate = {
 };
 
 /** 원정 (식량 칸 / 발전 칸): 하순에 고기를 짐으로 얻고 나른다 */
-const trip = (id: string, slot: 'food' | 'growth', place: string, kg: number, keepHome = 0, size = 3): PolicyTemplate => ({
+const trip = (id: string, slot: 'food' | 'village', place: string, kg: number, keepHome = 0, size = 3): PolicyTemplate => ({
   id,
   slot,
   category: id,
@@ -72,7 +72,11 @@ const uid = (s: GameState, id: string) => {
   if (!c) throw new Error(`not a candidate: ${id} (${s.work.candidates.map((x) => x.policyId).join(', ')})`);
   return c.uid;
 };
+/** 마을 일이나 큰 일이 없으면 "아무것도 하지 않음"을 붙인다 */
+const withIdle = (def: ChapterDefinition, s: GameState, uids: string[]) =>
+  uids.some((u) => ['village', 'major'].includes(findPolicy(def, s.work.candidates.find((c) => c.uid === u)!.policyId).slot)) ? uids : [...uids, s.work.candidates.find((c) => findPolicy(def, c.policyId).idle)!.uid];
 const plan = (s: GameState, ...ids: string[]): Command => ({ type: 'choosePlan', uids: ids.map((id) => uid(s, id)) });
+const planIn = (def: ChapterDefinition, s: GameState, ...ids: string[]): Command => ({ type: 'choosePlan', uids: withIdle(def, s, ids.map((id) => uid(s, id))) });
 
 describe('후보와 칸 규칙', () => {
   it('식량·발전·큰 일 칸이 따로 나오고, 식량이 모자라면 버티기가 식량 칸에 있다', () => {
@@ -82,8 +86,8 @@ describe('후보와 칸 규칙', () => {
     s.stores.food = [{ kind: 'dried_meat', kg: 100 }];
     s.work.candidates = generateCandidates(def, s);
     const slots = s.work.candidates.map((c) => def.content.policies.find((p) => p.id === c.policyId)!.slot);
-    expect(slots).toEqual([...slots].sort((a, b) => ['major', 'food', 'growth'].indexOf(a) - ['major', 'food', 'growth'].indexOf(b)));
-    expect(slots).toContain('growth');
+    expect(slots).toEqual([...slots].sort((a, b) => ['major', 'food', 'village'].indexOf(a) - ['major', 'food', 'village'].indexOf(b)));
+    expect(slots).toContain('village');
     expect(slots).toContain('major');
     expect(s.work.candidates.some((c) => c.policyId === 'hold_and_ration')).toBe(true);
   });
@@ -100,6 +104,7 @@ describe('후보와 칸 규칙', () => {
     expect(previewPlan(def, s, [uid(s, 't_food'), uid(s, 't_food')]).error).toBe('error.planDuplicate');
     expect(previewPlan(def, s, [uid(s, 't_food'), uid(s, 't_grow')]).error).toBeUndefined();
     expect(previewPlan(def, s, [uid(s, 't_big')]).error).toBeUndefined();
+    expect(previewPlan(def, s, [uid(s, 't_food')]).error).toBe('error.planNeedsVillage');
   });
 });
 
@@ -108,22 +113,22 @@ describe('일손 나누기', () => {
     const def = calm([FOOD, GROW]);
     const s = plenty(newGame('labor', def));
     const pv = previewPlan(def, s, [uid(s, 't_food'), uid(s, 't_grow')]);
-    expect(pv.labor.growth).toBe(4);
+    expect(pv.labor.job).toBe(4);
     expect(pv.labor.village).toBe(0); // 무리 없는 식량 전략: 발전 무리를 뺀 일할 사람 모두가 식량 (R2-b)
     expect(pv.labor.food).toBe(pv.labor.total - 4);
-    expect(pv.growthFoodCostKg).toBeGreaterThan(0);
-    expect(previewPlan(def, s, [uid(s, 't_food')]).growthFoodCostKg).toBe(0);
+    expect(pv.villageFoodCostKg).toBeGreaterThan(0);
+    expect(previewPlan(def, s, withIdle(def, s, [uid(s, 't_food')])).villageFoodCostKg).toBe(0);
 
-    const alone = run(def, s, plan(s, 't_food'));
+    const alone = run(def, s, planIn(def, s, 't_food'));
     const both = run(def, s, plan(s, 't_food', 't_grow'));
     const gathered = (x: GameState) => sumLedger(x, 'food', 'village.gather');
     expect(gathered(both)).toBeLessThan(gathered(alone));
-    expect(gathered(alone) - gathered(both)).toBeCloseTo(pv.growthFoodCostKg, 0);
+    expect(gathered(alone) - gathered(both)).toBeCloseTo(pv.villageFoodCostKg, 0);
   });
 
   it('두 칸의 무리는 겹치지 않고, 마을에 남길 인원은 합쳐서 지킨다', () => {
     const hunt = trip('t_hunt', 'food', 'east_steppe', 50, 0, 8);
-    const scout = trip('t_scout', 'growth', 'south_marsh', 0, 0, 4);
+    const scout = trip('t_scout', 'village', 'south_marsh', 0, 0, 4);
     const def = calm([hunt, scout]);
     const s = plenty(newGame('crew', def));
     const pv = previewPlan(def, s, [uid(s, 't_hunt'), uid(s, 't_scout')]);
@@ -132,26 +137,24 @@ describe('일손 나누기', () => {
     expect(a!.some((x) => b!.includes(x))).toBe(false);
 
     // 두 무리의 인원 합이 일할 수 있는 성인보다 많으면 함께 할 수 없다 (R1-c: planCrew)
-    const greedy = calm([trip('t_hunt', 'food', 'east_steppe', 50, 0, 14), trip('t_scout', 'growth', 'south_marsh', 0, 8, 4)]);
+    const greedy = calm([trip('t_hunt', 'food', 'east_steppe', 50, 0, 14), trip('t_scout', 'village', 'south_marsh', 0, 8, 4)]);
     const g = plenty(newGame('crew2', greedy));
     expect(previewPlan(greedy, g, [uid(g, 't_hunt'), uid(g, 't_scout')]).error).toBe('error.planCrew');
     // 인원은 되지만 마을에 남을 사람이 모자라면 planLabor
     // keepHome은 일할 사람 수 기준 (R2-b-2: 노동 값 기준 8 → 5, 콘텐츠와 같은 단위 전환)
-    const home = calm([trip('t_hunt', 'food', 'east_steppe', 50, 5, 10), trip('t_scout', 'growth', 'south_marsh', 0, 0, 4)]);
+    const home = calm([trip('t_hunt', 'food', 'east_steppe', 50, 5, 10), trip('t_scout', 'village', 'south_marsh', 0, 0, 4)]);
     const h = plenty(newGame('crew3', home));
     expect(previewPlan(home, h, [uid(h, 't_hunt'), uid(h, 't_scout')]).error).toBe('error.planLabor');
   });
 
   it('원정 둘은 짐과 곳을 따로 들고 다닌다', () => {
-    const def = calm([trip('t_hunt', 'food', 'east_steppe', 60), trip('t_scout', 'growth', 'south_marsh', 20)]);
+    const def = calm([trip('t_hunt', 'food', 'east_steppe', 60), trip('t_scout', 'village', 'south_marsh', 20)]);
     const s0 = plenty(newGame('haul', def));
     const s = run(def, s0, plan(s0, 't_hunt', 't_scout'));
     expect(s.step).toBe('settlement');
     expect(s.work.plan.map((e) => e.place)).toEqual(['east_steppe', 'south_marsh']);
     expect(sumLedger(s, 'food', 'policy.t_hunt')).toBeCloseTo(60, 4);
     expect(sumLedger(s, 'food', 'policy.t_scout')).toBeCloseTo(20, 4);
-    // 발전 칸의 줄은 '발전' 무리로
-    expect(s.work.reports.some((r) => r.lines.some((l) => l.group === 'growth'))).toBe(true);
   });
 });
 
@@ -190,13 +193,13 @@ describe('시설과 덕분에 줄', () => {
     const def = calm([FOOD]);
     const s0 = plenty(newGame('bonus', def));
     s0.facilities['t_rack'] = 1;
-    const s = run(def, s0, plan(s0, 't_food'));
+    const s = run(def, s0, planIn(def, s0, 't_food'));
     const bonus = sumLedger(s, 'food', 'bonus.facility.t_rack');
     const gather = sumLedger(s, 'food', 'village.gather');
     expect(bonus).toBeGreaterThan(0);
     // ×1.5 중 0.5가 시설 몫 (뿌리 채집만 늘어난다)
     const without = plenty(newGame('bonus', def));
-    const base = sumLedger(run(def, without, plan(without, 't_food')), 'food', 'village.gather');
+    const base = sumLedger(run(def, without, planIn(def, without, 't_food')), 'food', 'village.gather');
     expect(gather + bonus).toBeGreaterThan(base);
     for (const r of s.work.reports.slice(1, 4)) {
       const sum = r.rows.filter((x) => x.res === 'food').reduce((a, x) => a + x.delta, 0);
@@ -208,7 +211,7 @@ describe('시설과 덕분에 줄', () => {
     const def = calm([FOOD]);
     const s0 = plenty(newGame('save', def));
     s0.shelter.kind = 'rock_cave';
-    const s = run(def, s0, plan(s0, 't_food'));
+    const s = run(def, s0, planIn(def, s0, 't_food'));
     const saved = s.work.savings.find((x) => x.res === 'firewood' && x.source === 'shelter.rock_cave');
     // 맑은 낙엽달: 천막 하루 4kg → 바위굴 2kg, 30일
     expect(saved?.kg).toBeCloseTo(2 * 30, 4);
@@ -221,10 +224,10 @@ describe('시설과 덕분에 줄', () => {
       const s = springGame(seed);
       for (let m = 0; m < 12 && s.step !== 'ended'; m++) {
         if (s.step === 'settlement') applyCommand(ch1, s, { type: 'nextMonth' });
-        const n = { food: 0, growth: 0, major: 0 };
+        const n = { food: 0, village: 0, major: 0, research: 0 };
         for (const c of s.work.candidates) n[findPolicy(ch1, c.policyId).slot]++;
         expect(n.food, `${seed} ${s.month}`).toBeLessThanOrEqual(4);
-        expect(n.growth, `${seed} ${s.month}`).toBeLessThanOrEqual(3);
+        expect(n.village, `${seed} ${s.month}`).toBeLessThanOrEqual(5);
         expect(n.major, `${seed} ${s.month}`).toBeLessThanOrEqual(1);
         playMonth(ch1, s, firstChoice);
       }

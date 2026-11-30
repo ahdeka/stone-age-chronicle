@@ -150,6 +150,7 @@ describe('계절 턴의 결정론과 저장', () => {
     delete v5['turn'];
     delete v5['tech'];
     delete v5['arcs'];
+    delete v5['research'];
     delete (v5['work'] as Record<string, unknown>)['turn'];
     for (const h of v5['history'] as Record<string, unknown>[]) {
       delete h['turn'];
@@ -157,7 +158,7 @@ describe('계절 턴의 결정론과 저장', () => {
       delete h['firstMonth'];
     }
     const file = JSON.stringify({ format: SAVE_FORMAT, generation: 'monthly', saveVersion: 5, chapterId: 'ch1', savedAt: null, state: v5 });
-    const r = deserialize(file);
+    const r = deserialize(file, ch1);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     const m = r.state;
@@ -168,7 +169,9 @@ describe('계절 턴의 결정론과 저장', () => {
     expect(m.arcs).toEqual({});
     expect(m.history.map((h) => h.turn)).toEqual(m.history.map((h) => h.month));
     // 칸 상태는 비어 있다가 다음 턴 첫머리에 장 정의에서 만든다
-    expect({ ...m, tech: s.tech }).toEqual(s);
+    // 연구 목표는 진행 중 계획의 연구 항목에서 되살린다
+    expect(m.research.carry).toBe(0);
+    expect({ ...m, tech: s.tech, research: s.research }).toEqual(s);
     const y2 = toFirstSeason(ch1, m);
     expect(y2.work.turn.kind).toBe('season');
   });
@@ -182,13 +185,13 @@ describe('세이브 v6 → v7 (R1-b)', () => {
     // R1-a에서는 쿨다운이 달이었다: 지금 달 + 4 → 남은 4달 = 2철
     v6['cooldowns'] = { season_forest_hunt: y2.month + 4, gone: y2.month - 1 };
     const file = JSON.stringify({ format: SAVE_FORMAT, generation: 'monthly', saveVersion: 6, chapterId: 'ch1', savedAt: null, state: v6 });
-    const r = deserialize(file);
+    const r = deserialize(file, ch1);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.state.cooldowns).toEqual({ season_forest_hunt: y2.turn + 2 });
     const y1 = springGame('mig7');
     const v6a = { ...(structuredClone(y1) as unknown as Record<string, unknown>), saveVersion: 6, cooldowns: { x: 5 } };
-    const r1 = deserialize(JSON.stringify({ format: SAVE_FORMAT, generation: 'monthly', saveVersion: 6, chapterId: 'ch1', savedAt: null, state: v6a }));
+    const r1 = deserialize(JSON.stringify({ format: SAVE_FORMAT, generation: 'monthly', saveVersion: 6, chapterId: 'ch1', savedAt: null, state: v6a }), ch1);
     expect(r1.ok && r1.state.cooldowns).toEqual({ x: 5 });
   });
 });
@@ -199,9 +202,10 @@ describe('개발용 2년차 봄 프리셋 (R2-c)', () => {
     expect(calendarDate(ch1, s)).toMatchObject({ year: 2, season: 'spring', number: 3 });
     expect(s.work.turn).toMatchObject({ kind: 'season', months: 3, firstMonth: 13 });
     expect(s.turn).toBe(1);
-    expect(s.tech['grinding_stone']).toMatchObject({ status: 'done', progress: 1, gifted: 0 });
+    expect(s.tech['grinding_stone']).toMatchObject({ status: 'done', progress: 2, gifted: 0 });
+    expect(s.research).toEqual({ carry: 0 });
     expect(s.tech['grinding_stone']!.log.map((l) => l.kind)).toEqual(['work', 'work', 'work']);
-    expect(s.tech['sled']).toMatchObject({ status: 'locked', progress: 0.5, gifted: 0.5 });
+    expect(s.tech['sled']).toMatchObject({ status: 'locked', progress: 1.5, gifted: 1.5 });
     expect(s.facilities['wood_shed']).toBe(1);
     // 한 해가 지났다: 족장 마루는 봄 시작(38세)보다 한 살 많다
     expect(Math.floor((s.month - s.people['maru']!.birthMonth) / 12)).toBe(39);

@@ -4,6 +4,7 @@
 import type { ChapterDefinition, Command, DebugOp, GameState, ReduceResult } from '../types';
 import { addCohesion, killPerson, setFlag } from '../effects/apply';
 import { choosePlan, chooseOption, forceEvent, nextMonth, runCtx } from '../month/month';
+import { setResearchTarget } from '../tech/tech';
 
 function applyDebug(def: ChapterDefinition, s: GameState, d: DebugOp): string | undefined {
   switch (d.op) {
@@ -45,6 +46,8 @@ export function applyCommand(def: ChapterDefinition, s: GameState, cmd: Command)
       return chooseOption(def, s, cmd.uid, cmd.optionId);
     case 'nextMonth':
       return nextMonth(def, s);
+    case 'setResearch':
+      return setResearchTarget(def, s, cmd.target);
     case 'debug':
       return applyDebug(def, s, cmd.debug);
     default: {

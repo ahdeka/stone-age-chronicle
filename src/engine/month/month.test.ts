@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { STAY, ch1, choose, defWith, newGame, pick, run, sumLedger, tweakDef } from '../../test/fixtures';
 import { applyCommand, reduce } from '../core/reduce';
-import { candidatesBySlot, firstChoice, playMonths } from '../headless';
+import { candidatesBySlot, firstChoice, idleCandidate, playMonths } from '../headless';
 import { ageYears, band, dailyFoodTotal, living, population } from '../people/people';
 import { totalKg } from '../stores/food';
 import { workers } from '../conditions/evaluate';
@@ -72,9 +72,9 @@ describe('게임 생성과 월초 보고', () => {
     const by = candidatesBySlot(ch1, s);
     expect(by.food.length).toBeGreaterThanOrEqual(3);
     expect(by.food.length).toBeLessThanOrEqual(4);
-    expect(by.growth.length).toBeLessThanOrEqual(3);
+    expect(by.village.length).toBeLessThanOrEqual(5);
     expect(by.major.length).toBeLessThanOrEqual(1);
-    expect(s.work.candidates.map((c) => findPolicy(ch1, c.policyId).slot)).toEqual([...by.major, ...by.food, ...by.growth].map((c) => findPolicy(ch1, c.policyId).slot));
+    expect(s.work.candidates.map((c) => findPolicy(ch1, c.policyId).slot)).toEqual([...by.major, ...by.food, ...by.village].map((c) => findPolicy(ch1, c.policyId).slot));
     expect(by.food.some((c) => c.policyId === 'hold_and_ration')).toBe(true);
     expect(s.work.candidates.some((c) => c.policyId === 'hold_and_ration')).toBe(true);
   });
@@ -307,7 +307,7 @@ describe('세계의 기억', () => {
     const def = calm(undefined, [practice]);
     const s = plenty(newGame('kn', def));
     const need = def.knowledge.find((k) => k.id === 'ice_fishing')!.need;
-    playMonths(def, s, { pickPlan: (_d, st) => [st.work.candidates.find((c) => c.policyId === 'test_practice')!.uid], pickOption: (_d, _s, _x, o) => o[0]! }, need);
+    playMonths(def, s, { pickPlan: (d, st) => [st.work.candidates.find((c) => c.policyId === 'test_practice')!.uid, idleCandidate(d, st)!.uid], pickOption: (_d, _s, _x, o) => o[0]! }, need);
     expect(s.knowledge.has).toContain('ice_fishing');
   });
 });

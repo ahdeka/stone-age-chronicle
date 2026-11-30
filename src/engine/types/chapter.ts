@@ -147,9 +147,11 @@ export interface TechCellDef {
   /** 나무 화면의 자리 (1부터). 갈래 끝은 그 갈래의 가장 큰 order */
   order: number;
   requires: TechRequire;
-  /** 걸리는 철 수 = 진척 목표 (1년차 한 달 = 1/3철) */
+  /** 걸리는 철 수 (나무 화면의 눈금. 기본 일의 양 = adults × seasons) */
   seasons: number;
-  /** 필요한 인원과 맡을 인물. 인물이 없으면 fallback, 그것도 없으면 시작 못 한다 */
+  /** 일의 양 (§C3.1, 단위 "일" = 한 사람이 한 철 일한 양). 없으면 crew.adults × seasons */
+  work?: number;
+  /** 칸 인원(일의 양 계산)과 연구를 이끄는 열쇠 사람. 열쇠 사람이 없으면 fallback, 그것도 없으면 진척하지 않는다 */
   crew: { adults: number; person?: PersonQuery; fallback?: PersonQuery };
   /** 처음 시작하는 턴에 한 번 */
   cost?: { goods?: Record<Id, number>; firewoodKg?: number; foodKg?: number };
@@ -300,29 +302,32 @@ export interface ChapterBalance {
     /** 계절 턴 하나에 열리는 결정 사건 수 (한가운데 인물 사건이 중심, §B5.1) */
     eventsPerSeason: number;
   };
-  /** 발전 나무 (DESIGN.md §B3, §B4.4) */
+  /** 발전 나무 (DESIGN.md §B3, §C3) */
   tech: {
-    /** 한 철의 달 수: 칸 진척 = 이번 턴의 달 수 / monthsPerSeason (1년차 한 달 = 1/3철) */
+    /** 한 철의 달 수: 연구 일 = 무리 × 이번 턴의 달 수 / monthsPerSeason (1년차 한 달 = 무리 × 1/3) */
     monthsPerSeason: number;
-    /** 사람·이웃의 선물 상한 (칸의 비율) */
+    /** 사람·이웃의 선물 상한 (칸 일의 비율) */
     giftMaxShare: number;
-    /** 이어 가던 칸이 저절로 나아가는 속도 (일손 진척의 비율) */
-    driftRate: number;
-    /** 칸 전략의 기본 점수 (턴 종류별). 1년차는 작은 발전과 같은 높이라 칸이 늘 이기지 않는다 — 진행 중인 칸만
-     *  policy.projectBonus(이어 가기)를 받는다. 계절 턴에는 발전 자리가 칸뿐이다 */
-    cellPriority: Record<TurnKind, number>;
-    /** 1년차(달 턴) 칸 무리: 칸 인원 × share, 내림, 최소 min (진척 속도는 그대로) */
-    monthCrew: { share: number; min: number };
-    /** 1년차(달 턴) "겨울 준비" 작은 발전(prep: 'winter')의 점수 가산: 이 철(9~2월 = 가을·겨울)에 add */
-    prepBonus: { seasons: Id[]; add: number };
-    /** 발전 자리 중 칸이 차지할 수 있는 수 (턴 종류별). 1년차는 칸 1개 + 작은 발전(겨울 준비), 2년차부터 갈래마다 하나 (2026-11-26 결정) */
-    cellSlots: { month: number; season: number };
-    /** 신석기: 끝 칸이 켜진 갈래 수 */
+    /** 신석기: 끝 칸이 켜진 갈래 수 (S2에서 세 과제로 바뀐다) */
     neolithicBranches: number;
     /** 칸이 켜진 턴의 결속 (작은 잔치, §B6.4) */
     doneCohesion: number;
-    /** 계절 턴에 "발전하지 않는다"를 고르면 (식량만, 큰 일 아님) 걸리는 모디파이어: 발전 인원이 식량에 붙는다 (§B4.1) */
-    noGrowthMods: ModifierDef[];
+  };
+  /** 연구 (DESIGN.md §C3) */
+  research: {
+    /** 연구 무리 기본 인원 (턴 종류별: 1년차 2명, 계절 턴 3명) */
+    crew: Record<TurnKind, number>;
+    /** 칸이 켜지고 남은 일 중 다음 턴으로 넘기는 비율 */
+    carryShare: number;
+    /** 가속 "저장분으로 버틴다"가 더하는 사람 수 (§B4.5의 +1철을 일로 바꾼 값) */
+    winterStoresBoost: number;
+  };
+  /** 마을 일 (DESIGN.md §C4) */
+  village: {
+    /** 1년차(달 턴) "겨울 준비" 마을 일(prep: 'winter')의 점수 가산: 이 철(9~2월 = 가을·겨울)에 add */
+    prepBonus: { seasons: Id[]; add: number };
+    /** "아무것도 하지 않음": 마을 살림 수확 +10% */
+    idleMods: ModifierDef[];
   };
   daysPerPhase: number;
   /** 기본 스탯. 모디파이어가 여기에 얹힌다 */
@@ -409,9 +414,9 @@ export interface ChapterBalance {
     /** 식량 칸 후보 수 (버티기 포함). 식량이 urgentFoodDays일치 아래면 urgentFoodSlots */
     foodSlots: number;
     urgentFoodSlots: number;
-    /** 발전 칸 후보 수 ("발전하지 않는다"는 따로). 급할 때도 urgentGrowthSlots개는 보인다 */
-    growthSlots: number;
-    urgentGrowthSlots: number;
+    /** 마을 일 후보 수 ("아무것도 하지 않음"은 따로 늘 든다, §C4.1 카드 최대 5장). 급할 때 urgentVillageSlots */
+    villageSlots: number;
+    urgentVillageSlots: number;
     urgentFoodDays: number;
     /** 한 칸 안에서 같은 분야 최대 개수 */
     maxPerCategory: number;

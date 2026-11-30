@@ -8,8 +8,10 @@ import { optionStatuses } from './events/events';
 import { LEFTOVER_OPTIONS, leftoverAvailable } from './month/month';
 
 export interface Strategy {
-  /** 이번 달 전략: 식량 uid + 발전 uid(없어도 됨), 또는 큰 일 uid 하나 */
+  /** 이번 턴 전략: 식량 uid + 마을 일 uid, 또는 큰 일 uid 하나 */
   pickPlan(def: ChapterDefinition, s: GameState): Id[];
+  /** 전략을 고르기 전에 연구 목표를 정한다 (없으면 그대로 둔다). 칸 id, 'rest', 또는 undefined(바꾸지 않음) */
+  pickResearch?(def: ChapterDefinition, s: GameState): Id | 'rest' | undefined;
   /** 고를 수 있는 선택지 id 목록 중 하나 */
   pickOption(def: ChapterDefinition, s: GameState, d: Decision, options: Id[]): Id;
 }
@@ -35,6 +37,8 @@ export function playMonth(def: ChapterDefinition, s: GameState, strat: Strategy)
       const opts = availableOptions(def, s, d);
       must(applyCommand(def, s, { type: 'chooseOption', uid: d.uid, optionId: strat.pickOption(def, s, d, opts) }));
     } else {
+      const target = strat.pickResearch?.(def, s);
+      if (target !== undefined && target !== s.research.target) must(applyCommand(def, s, { type: 'setResearch', target }));
       must(applyCommand(def, s, { type: 'choosePlan', uids: strat.pickPlan(def, s) }));
     }
   }
@@ -49,24 +53,30 @@ export function playMonths(def: ChapterDefinition, s: GameState, strat: Strategy
   }
 }
 
-/** 칸별 후보 (칸 안에서는 점수 순) */
+/** 칸별 후보 (칸 안에서는 점수 순, 마을 일의 "아무것도 하지 않음"은 맨 끝) */
 export function candidatesBySlot(def: ChapterDefinition, s: GameState): Record<PolicySlot, BoundPolicy[]> {
-  const out: Record<PolicySlot, BoundPolicy[]> = { food: [], growth: [], major: [] };
+  const out: Record<PolicySlot, BoundPolicy[]> = { food: [], village: [], major: [], research: [] };
   for (const c of s.work.candidates) out[findPolicy(def, c.policyId).slot].push(c);
   return out;
 }
 
-/** 식량 하나에 발전을 붙여 본다: 같이 고를 수 없으면 식량만 */
-export function planWith(def: ChapterDefinition, s: GameState, food: Id, growth?: Id): Id[] {
-  if (growth && !previewPlan(def, s, [food, growth]).error) return [food, growth];
-  return [food];
+/** 마을 일 "아무것도 하지 않음" 후보 */
+export function idleCandidate(def: ChapterDefinition, s: GameState): BoundPolicy | undefined {
+  return s.work.candidates.find((c) => findPolicy(def, c.policyId).idle);
 }
 
-/** 첫 번째 식량 후보 + 첫 번째 발전 후보(같이 고를 수 있으면), 첫 번째 선택지만 고르는 전략 */
+/** 식량 하나에 마을 일을 붙여 본다: 같이 고를 수 없거나 없으면 "아무것도 하지 않음" */
+export function planWith(def: ChapterDefinition, s: GameState, food: Id, village?: Id): Id[] {
+  if (village && !previewPlan(def, s, [food, village]).error) return [food, village];
+  const idle = idleCandidate(def, s);
+  return idle ? [food, idle.uid] : [food];
+}
+
+/** 첫 번째 식량 후보 + 첫 번째 마을 일 후보(같이 고를 수 있으면), 첫 번째 선택지만 고르는 전략 */
 export const firstChoice: Strategy = {
   pickPlan: (def, s) => {
     const by = candidatesBySlot(def, s);
-    return planWith(def, s, by.food[0]!.uid, by.growth[0]?.uid);
+    return planWith(def, s, by.food[0]!.uid, by.village[0]?.uid);
   },
   pickOption: (_def, _s, _d, opts) => opts[0]!,
 };

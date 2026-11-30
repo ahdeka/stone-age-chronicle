@@ -35,6 +35,8 @@ console.log(['해', '도달', '턴', '사망p50', '사망p90', '감축순', '굶
 for (const [yr, v] of Object.entries(report.years)) {
   console.log([`${yr}년차`.padEnd(4), f(v.reached), String(v.turnsP50), String(v.deaths.p50), String(v.deaths.p90), f(v.reducedRate), f(v.starveRate), String(v.cellsDone.p10), String(v.cellsDone.p50), String(v.cellsDone.p90), String(Math.round(v.cohesionEndP50))].map((x, i) => (i === 0 ? x : cell(x, 8))).join(''));
 }
+console.log('해 끝 켜진 칸 수 분포 (판 수) · 연구 쉰 턴 · 멈춘 턴 비율');
+for (const [yr, v] of Object.entries(report.years)) console.log(`  ${yr}년차: ${JSON.stringify(v.cellsHist)} · 쉼 ${f(v.restRate)} · 멈춤 ${f(v.stallRate)}`);
 console.log(`첫 겨울 전 사망 p50 ${report.preWinterDeaths.p50} · p90 ${report.preWinterDeaths.p90} · 사망 있는 판 ${f(report.preWinterDeaths.anyDeath)}`);
 for (const [w, v] of Object.entries(report.winters)) {
   if (v.reached === 0) continue;

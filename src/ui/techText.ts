@@ -1,13 +1,19 @@
 // 발전 칸 보기(engine techView)를 화면 글로 (발전 나무 화면과 전략 팝업 ②단계가 같이 쓴다, R2-b-2)
 
-import { calendarDate, type CellView, type ChapterDefinition, type GameState, type HiddenReason, type LockReason, type OpenView, type TechLogEntry } from '../engine';
+import { calendarDate, type CellView, type ChapterDefinition, type GameState, type LockReason, type OpenView, type TechLogEntry } from '../engine';
 import type { Translator } from '../i18n';
 
 export const cellName = (tr: Translator, id: string) => tr.t(`tech.${id}`);
 export const branchName = (tr: Translator, id: string) => tr.t(`branch.${id}`);
 
 /** 진척 % (내림) */
-export const cellPct = (v: Pick<CellView, 'progress' | 'seasons'>) => Math.floor((v.progress / v.seasons) * 100 + 1e-6);
+export const cellPct = (v: Pick<CellView, 'progress' | 'work'>) => Math.floor((v.progress / v.work) * 100 + 1e-6);
+
+/** 일의 양을 기본 연구 무리로 걸리는 턴 글로 (rate = 한 턴에 쌓이는 일): 1년차 "3달", 계절 턴 "1철" */
+export function workDur(tr: Translator, work: number, rate: number, kind: 'month' | 'season'): string {
+  const turns = rate > 1e-9 ? work / rate : 0;
+  return durText(tr, kind === 'month' ? turns / 3 : turns, kind);
+}
 
 /** 철 수를 턴 단위 글로: 1년차 "3달", 계절 턴 "1철". 소수는 한 자리 */
 export function durText(tr: Translator, seasons: number, kind: 'month' | 'season'): string {
@@ -29,9 +35,10 @@ export function crewWho(tr: Translator, s: GameState, v: CellView): string | und
   return a ?? b;
 }
 
-/** 무리 한 줄: "1철 · 3명 · 바위 또는 이끼" (1년차 "3달 · 2명 · …") */
-export function crewLine(tr: Translator, s: GameState, v: CellView, kind: 'month' | 'season'): string {
-  return [durText(tr, v.seasons, kind), v.crew ? tr.t('ui.plan.crewN', { n: v.crew.n }) : '', crewWho(tr, s, v)].filter(Boolean).join(' · ');
+/** 무리 한 줄: "1철 · 일 3 · 바위 또는 이끼" (걸리는 때는 기본 연구 무리 기준, rate = 한 턴에 쌓이는 일) */
+export function crewLine(tr: Translator, s: GameState, v: CellView, kind: 'month' | 'season', rate?: number): string {
+  const dur = rate !== undefined ? workDur(tr, v.work, rate, kind) : durText(tr, v.seasons, kind);
+  return [dur, tr.t('ui.tree.work', { n: Math.round(v.work * 10) / 10 }), crewWho(tr, s, v)].filter(Boolean).join(' · ');
 }
 
 /** 시작 비용: "가죽 6장 · 장작 100kg" / "비용 없음" / 이미 냈으면 "비용은 냈다" */
@@ -78,17 +85,11 @@ export function shortageText(tr: Translator, v: Pick<CellView, 'shortage'>): str
   return parts.join(' · ');
 }
 
-export function hiddenText(tr: Translator, h: HiddenReason | undefined, v?: Pick<CellView, 'shortage'>): string {
-  if (!h) return '';
-  if (h.kind === 'behind') return tr.t('ui.tree.hidden.behind', { cell: cellName(tr, h.cell) });
-  if (h.kind === 'cost') return tr.t('ui.tree.hidden.cost', { short: v ? shortageText(tr, v) : '' });
-  return tr.t(`ui.tree.hidden.${h.kind}`);
-}
 
 /** 선물 줄: "왜가리가 준 몫 50%" / "선물로 받은 몫 33%" */
 export function giftText(tr: Translator, s: GameState, v: CellView): string | undefined {
   if (v.gifted <= 1e-9) return undefined;
-  const pct = Math.round((v.gifted / v.seasons) * 100);
+  const pct = Math.round((v.gifted / v.work) * 100);
   const name = personName(tr, s, v.giftBy);
   return name ? tr.t('ui.tree.gift.by', { name, pct }) : tr.t('ui.tree.gift', { pct });
 }
@@ -99,11 +100,11 @@ export function doneAtText(tr: Translator, def: ChapterDefinition, s: GameState,
   return tr.t('ui.tree.doneAt', { year: d.year, season: tr.t(`season.${d.season}`) });
 }
 
-/** 칸 기록 한 줄 (칸 자세히) */
-export function logText(tr: Translator, def: ChapterDefinition, s: GameState, l: TechLogEntry, kind: 'month' | 'season'): string {
+/** 칸 기록 한 줄 (칸 자세히). 양은 일 단위 → 기본 연구 무리로 걸리는 턴 */
+export function logText(tr: Translator, def: ChapterDefinition, s: GameState, l: TechLogEntry, kind: 'month' | 'season', rate: number): string {
   const d = calendarDate(def, s, l.month);
   const date = tr.t('ui.date.short', { year: d.year, num: d.number });
-  const amt = durText(tr, l.amount, kind);
+  const amt = workDur(tr, l.amount, rate, kind);
   if (l.kind === 'gift') {
     const who = personName(tr, s, l.by);
     return who ? tr.t('ui.tree.log.gift', { date, who, amt }) : tr.t('ui.tree.log.giftAnon', { date, amt });

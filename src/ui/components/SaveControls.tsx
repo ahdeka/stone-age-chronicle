@@ -20,7 +20,7 @@ export function LoadButton({ onLoad }: { onLoad: (state: GameState) => void }) {
   const [error, setError] = useState<string | null>(null);
 
   const read = async (file: File) => {
-    const r = deserialize(await file.text());
+    const r = deserialize(await file.text(), (id) => getChapter(id)?.definition);
     if (!r.ok) return setError(r.error);
     if (!getChapter(r.state.chapterId)) return setError('error.save.unknownChapter');
     setError(null);

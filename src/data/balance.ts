@@ -15,8 +15,8 @@ export const commonBalance = {
   policy: {
     foodSlots: 4,
     urgentFoodSlots: 3,
-    growthSlots: 3,
-    urgentGrowthSlots: 2,
+    villageSlots: 4,
+    urgentVillageSlots: 3,
     urgentFoodDays: 3,
     maxPerCategory: 2,
     jitter: 5,

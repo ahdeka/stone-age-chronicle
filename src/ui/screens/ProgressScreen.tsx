@@ -216,7 +216,7 @@ export function ProgressScreen({ def, state, index, onNext, send, paused = false
     .map((e) => {
       const pol = plan.find((x) => x.id === e.bound.policyId);
       if (!pol || e.bound.crew.length === 0) return '';
-      const label = e.slot === 'growth' ? tr.t('group.growth') : tr.has(`policy.${pol.id}.crewLabel`) ? tr.t(`policy.${pol.id}.crewLabel`) : tr.t('group.crew');
+      const label = e.slot === 'research' ? tr.t('group.growth') : tr.has(`policy.${pol.id}.crewLabel`) ? tr.t(`policy.${pol.id}.crewLabel`) : tr.t('group.crew');
       return tr.t('ui.progress.crew', { label, n: e.bound.crew.length });
     })
     .filter(Boolean);

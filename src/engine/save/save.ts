@@ -1,6 +1,6 @@
 // 저장/불러오기. 엔진은 문자열만 다룬다 — localStorage와 파일은 UI 계층의 일이다.
 
-import type { GameState } from '../types';
+import type { ChapterDefinition, GameState } from '../types';
 import { SAVE_VERSION } from './version';
 
 export const SAVE_FORMAT = 'stone-age-chronicle-save';
@@ -17,8 +17,13 @@ export interface SaveFile {
   state: GameState;
 }
 
-/** n → n+1 변환. 예: migrations[1] = v1 상태를 v2로 바꾸는 함수 */
-type Migration = (state: Record<string, unknown>) => Record<string, unknown>;
+/** n → n+1 변환. 예: migrations[1] = v1 상태를 v2로 바꾸는 함수. def는 장 정의(있으면): 칸의 일의 양처럼 데이터가 필요한 변환이 쓴다.
+ *  변환할 수 없으면 오류 키(문자열)를 돌려준다 */
+type Migration = (state: Record<string, unknown>, def?: ChapterDefinition) => Record<string, unknown> | string;
+
+type Rec = Record<string, unknown>;
+const OLD_CELL = 'cell_';
+const NEW_CELL = 'research_';
 export const migrations: Record<number, Migration> = {
   /** v1 → v2: 새 필드를 기본값으로 채운다. 월초 보고와 조언은 다음 달부터 생긴다 */
   1: (st) => {
@@ -115,6 +120,73 @@ export const migrations: Record<number, Migration> = {
     }
     return { ...st, cooldowns };
   },
+  /** v7 → v8 (S1, DESIGN.md §C13): 연구. 칸 진척 철 → 일(× 칸의 일의 양 ÷ 철 = 칸 인원), lastProgress 없앰.
+   *  연구 목표 = 진행 중이던 턴의 칸 전략, 없으면 마지막으로 부족이 일한 켜지지 않은 칸(예전 "이어 가던 칸").
+   *  계획의 칸 전략(cell_<칸>, 발전 칸) → 연구 항목(research_<칸>), 그 밖의 발전 칸 → 마을 일 칸. 진행 중 턴의 칸 일은 연구 일로 셈.
+   *  전략을 고르던 중이면 칸 전략 후보를 빼고 "아무것도 하지 않음" 후보를 더한다. 기록의 전략 id도 바꾼다 */
+  7: (st, def) => {
+    const tech = { ...((st['tech'] ?? {}) as Record<string, Rec>) };
+    const hasProgress = Object.values(tech).some((c) => typeof c['progress'] === 'number' && (c['progress'] as number) > 0);
+    if (hasProgress && !def) return 'error.save.needsChapter';
+    for (const [id, c] of Object.entries(tech)) {
+      const cell = def?.tech.cells.find((x) => x.id === id);
+      const f = cell ? (cell.work ?? cell.crew.adults * cell.seasons) / cell.seasons : 1;
+      const { lastProgress: _lp, ...rest } = c;
+      tech[id] = {
+        ...rest,
+        progress: ((c['progress'] as number) ?? 0) * f,
+        gifted: ((c['gifted'] as number) ?? 0) * f,
+        log: ((c['log'] ?? []) as Rec[]).map((l) => ({ ...l, amount: ((l['amount'] as number) ?? 0) * f })),
+      };
+    }
+    const work = (st['work'] ?? {}) as Rec;
+    const plan = ((work['plan'] ?? []) as Rec[]).map((e) => {
+      const bound = (e['bound'] ?? {}) as Rec;
+      const pid = String(bound['policyId'] ?? '');
+      if (pid.startsWith(OLD_CELL)) {
+        const cell = pid.slice(OLD_CELL.length);
+        return { ...e, slot: 'research', bound: { ...bound, policyId: `${NEW_CELL}${cell}`, uid: `research:${cell}` } };
+      }
+      return e['slot'] === 'growth' ? { ...e, slot: 'village' } : e;
+    });
+    // 연구 목표: 진행 중 턴의 칸 → 마지막으로 일한 켜지지 않은 칸
+    let target: string | undefined;
+    const planCell = plan.find((e) => e['slot'] === 'research');
+    if (planCell) target = String(((planCell['bound'] as Rec)['policyId'] as string).slice(NEW_CELL.length));
+    if (!target) {
+      let at = -Infinity;
+      for (const [id, c] of Object.entries(tech)) {
+        if (c['status'] !== 'open' && c['status'] !== 'active') continue;
+        for (const l of (c['log'] ?? []) as Rec[]) {
+          if ((l['kind'] === 'work' || l['kind'] === 'winter') && (l['month'] as number) > at) {
+            at = l['month'] as number;
+            target = id;
+          }
+        }
+      }
+    }
+    if (target && tech[target]?.['status'] === 'done') target = undefined;
+    let candidates = ((work['candidates'] ?? []) as Rec[]).filter((c) => !String(c['policyId'] ?? '').startsWith(OLD_CELL));
+    const idle = def?.content.policies.find((p) => p.idle);
+    if (st['step'] === 'policy' && idle && !candidates.some((c) => c['policyId'] === idle.id)) {
+      candidates = [...candidates, { uid: 'p-v8-idle', policyId: idle.id, crew: [], hint: 'sure', score: 0 }];
+    }
+    const history = Array.isArray(st['history'])
+      ? (st['history'] as Rec[]).map((h) => ({
+          ...h,
+          policyIds: ((h['policyIds'] ?? []) as string[]).map((id) => (id.startsWith(OLD_CELL) ? `${NEW_CELL}${id.slice(OLD_CELL.length)}` : id)),
+        }))
+      : [];
+    const cooldowns = Object.fromEntries(Object.entries((st['cooldowns'] ?? {}) as Record<string, number>).filter(([id]) => !id.startsWith(OLD_CELL)));
+    return {
+      ...st,
+      tech,
+      research: { ...(target ? { target } : {}), carry: 0 },
+      history,
+      cooldowns,
+      work: { ...work, plan, candidates },
+    };
+  },
 };
 
 export function serialize(state: GameState, savedAt: string | null = null): string {
@@ -135,7 +207,8 @@ function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
-export function deserialize(json: string): LoadResult {
+/** 세이브 문자열을 읽는다. 장 정의(또는 장 id로 장 정의를 찾는 함수)를 주면 데이터가 필요한 변환(v7 → v8 칸 진척 단위)을 할 수 있다 */
+export function deserialize(json: string, chapter?: ChapterDefinition | ((chapterId: string) => ChapterDefinition | undefined)): LoadResult {
   let raw: unknown;
   try {
     raw = JSON.parse(json);
@@ -148,10 +221,13 @@ export function deserialize(json: string): LoadResult {
   if (raw.saveVersion > SAVE_VERSION) return { ok: false, error: 'error.save.newer' };
 
   let state = raw.state;
+  const def = typeof chapter === 'function' ? chapter(String(raw.chapterId ?? state['chapterId'] ?? '')) : chapter;
   for (let v = raw.saveVersion; v < SAVE_VERSION; v++) {
     const m = migrations[v];
     if (!m) return { ok: false, error: 'error.save.noMigration' };
-    state = m(state);
+    const next = m(state, def);
+    if (typeof next === 'string') return { ok: false, error: next };
+    state = next;
     state.saveVersion = v + 1;
   }
 

@@ -86,6 +86,7 @@ export function createGame(def: ChapterDefinition, opts: NewGameOptions): GameSt
     facilities: { ...(preset.facilities ?? {}) },
     projects: {},
     tech: {},
+    research: { carry: 0 },
     arcs: {},
     clues: [],
     caches: [],

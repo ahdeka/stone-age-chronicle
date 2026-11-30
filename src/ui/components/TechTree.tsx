@@ -16,10 +16,9 @@ import {
   crewLine,
   crewWho,
   doneAtText,
-  durText,
+  workDur,
   extraText,
   giftText,
-  hiddenText,
   lockText,
   logText,
   openKind,
@@ -55,7 +54,7 @@ export function Prog({ total, parts, step, height }: { total: number; parts: { k
 }
 
 export function cellParts(v: CellView): { k: 'w' | 'g' | 'd'; v: number }[] {
-  return v.status === 'done' ? [{ k: 'd', v: v.seasons }] : [{ k: 'w', v: v.worked }, { k: 'g', v: v.gifted }];
+  return v.status === 'done' ? [{ k: 'd', v: v.work }] : [{ k: 'w', v: v.worked }, { k: 'g', v: v.gifted }];
 }
 
 function StatusTag({ v }: { v: CellView }) {
@@ -85,10 +84,12 @@ export function TechTree({ def, state, focus, fromPlan, barMode, onClose }: Prop
   const tr = useT();
   const view = useMemo(() => techView(def, state, (id) => tr.has(`tech.${id}.need`)), [def, state, tr]);
   const kind = view.turnKind;
-  const step = kind === 'month' ? 1 / 3 : 1;
+  // 눈금 = 기본 연구 무리로 한 턴에 쌓이는 일
+  const step = view.rate;
   const lanes = view.branches.map((b) => view.cells.filter((c) => c.branch === b));
   const initial = useMemo(() => {
-    const pick = focus ?? view.continuing ?? view.cells.find((c) => c.inPlan)?.id ?? view.cells.find((c) => c.status === 'active' || c.status === 'open')?.id ?? view.cells[0]?.id;
+    const target = view.research.target !== 'rest' ? view.research.target : undefined;
+    const pick = focus ?? target ?? view.cells.find((c) => c.inPlan)?.id ?? view.cells.find((c) => c.status === 'active' || c.status === 'open')?.id ?? view.cells[0]?.id;
     return pick ?? '';
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [sel, setSel] = useState(initial);
@@ -196,7 +197,7 @@ export function TechTree({ def, state, focus, fromPlan, barMode, onClose }: Prop
         </div>
 
         <div className={t.side}>
-          <Detail def={def} state={state} v={selected} step={step} kind={kind} />
+          <Detail def={def} state={state} v={selected} step={step} kind={kind} rate={view.rate} />
           <section className={`${t.panel} ${t.neo}`} data-fit="neo">
             <div className={t.neoTop}>
               <b className={u.serif}>{tr.t('ui.tree.neo')}</b>
@@ -255,7 +256,7 @@ interface CellProps {
 
 function CellBox({ def, state, v, step, kind, selected, onSelect, refFn }: CellProps) {
   const tr = useT();
-  const cls = [t.cell, t[`s_${v.status}`], v.isEnd ? t.end : '', v.continuing ? t.cont : '', selected ? t.focus : ''].filter(Boolean).join(' ');
+  const cls = [t.cell, t[`s_${v.status}`], v.isEnd ? t.end : '', v.onPath ? t.cont : '', selected ? t.focus : ''].filter(Boolean).join(' ');
   const opens = v.opens.map((o, i) => (
     <span key={i} className={`${t.line} ${i > 0 ? t.extra : ''}`}>
       <span className={t.k}>{openKind(tr, o)}</span>
@@ -274,16 +275,14 @@ function CellBox({ def, state, v, step, kind, selected, onSelect, refFn }: CellP
       </>
     );
   } else if (v.status !== 'done') {
-    tail = v.continuing ? (
+    tail = v.target ? (
       <span className={t.line}>
         <span className={`${t.tag} ${t.tagCont}`}>{tr.t('ui.tree.cont')}</span>
       </span>
+    ) : v.onPath ? (
+      <span className={`${t.line} ${t.inPlan}`}>{tr.t('ui.tree.onPath')}</span>
     ) : gift ? (
       <span className={`${t.line} ${t.gift}`}>{gift}</span>
-    ) : v.inPlan ? (
-      <span className={`${t.line} ${t.inPlan}`}>{tr.t(`ui.tree.inPlan.${kind}`)}</span>
-    ) : v.hidden ? (
-      <span className={`${t.line} ${t.hiddenLine}`}>{hiddenText(tr, v.hidden, v)}</span>
     ) : null;
   }
   return (
@@ -299,7 +298,7 @@ function CellBox({ def, state, v, step, kind, selected, onSelect, refFn }: CellP
           <StatusTag v={v} />
         </span>
         <span className={t.progRow}>
-          <Prog total={v.seasons} parts={cellParts(v)} step={step} />
+          <Prog total={v.work} parts={cellParts(v)} step={step} />
           <span className={t.pct}>{v.status === 'done' && v.doneMonth !== undefined ? doneAtText(tr, def, state, v.doneMonth) : `${cellPct(v)}%`}</span>
         </span>
         {v.status === 'done' ? (
@@ -311,7 +310,7 @@ function CellBox({ def, state, v, step, kind, selected, onSelect, refFn }: CellP
           </>
         ) : (
           <>
-            <span className={`${t.line} ${t.m}`}>{crewLine(tr, state, v, kind)}</span>
+            <span className={`${t.line} ${t.m}`}>{crewLine(tr, state, v, kind, step)}</span>
             <span className={`${t.line} ${t.m} ${t.extra}`}>{costText(tr, v)}</span>
             {opens}
             {tail}
@@ -322,11 +321,11 @@ function CellBox({ def, state, v, step, kind, selected, onSelect, refFn }: CellP
   );
 }
 
-function Detail({ def, state, v, step, kind }: { def: ChapterDefinition; state: GameState; v: CellView; step: number; kind: 'month' | 'season' }) {
+function Detail({ def, state, v, step, kind, rate }: { def: ChapterDefinition; state: GameState; v: CellView; step: number; kind: 'month' | 'season'; rate: number }) {
   const tr = useT();
   const extra = extraText(tr, v.id);
   const who = crewWho(tr, state, v);
-  const left = v.status === 'done' ? tr.t('ui.tree.d.leftDone') : v.planned ? tr.t('ui.tree.lock.planned') : durText(tr, Math.max(0, v.seasons - v.progress), kind);
+  const left = v.status === 'done' ? tr.t('ui.tree.d.leftDone') : v.planned ? tr.t('ui.tree.lock.planned') : workDur(tr, Math.max(0, v.work - v.progress), rate, kind);
   const log = v.log.slice(-3);
   return (
     <section className={`${t.panel} ${t.detail}`} data-fit="detail" aria-live="polite">
@@ -334,10 +333,10 @@ function Detail({ def, state, v, step, kind }: { def: ChapterDefinition; state: 
       <div className={`${t.dn} ${u.serif}`}>{cellName(tr, v.id)}</div>
       <div className={t.row2}>
         <StatusTag v={v} />
-        {v.continuing && <span className={`${t.tag} ${t.tagCont}`}>{tr.t('ui.tree.cont')}</span>}
+        {v.target && <span className={`${t.tag} ${t.tagCont}`}>{tr.t('ui.tree.cont')}</span>}
         {v.inPlan && <span className={`${t.tag} ${t.tagOpen}`}>{tr.t(`ui.tree.d.inPlan.${kind}`)}</span>}
       </div>
-      <Prog total={v.seasons} parts={cellParts(v)} step={step} height={10} />
+      <Prog total={v.work} parts={cellParts(v)} step={step} height={10} />
       <dl className={t.dl}>
         <dt>{tr.t('ui.tree.d.left')}</dt>
         <dd>{left}</dd>
@@ -368,13 +367,12 @@ function Detail({ def, state, v, step, kind }: { def: ChapterDefinition; state: 
         </dd>
       </dl>
       {v.status === 'locked' && v.lock && <div className={t.note}>{lockText(tr, v.lock)}</div>}
-      {v.hidden && <div className={t.note}>{hiddenText(tr, v.hidden, v)}</div>}
       {log.map((l, i) => (
         <div key={i} className={t.logline}>
-          {logText(tr, def, state, l, kind)}
+          {logText(tr, def, state, l, kind, rate)}
         </div>
       ))}
-      {v.gifted > 1e-9 && !v.continuing && <div className={`${t.note} ${t.bigOnly}`}>{tr.t('ui.tree.d.note')}</div>}
+      {v.gifted > 1e-9 && !v.target && <div className={`${t.note} ${t.bigOnly}`}>{tr.t('ui.tree.d.note')}</div>}
     </section>
   );
 }
