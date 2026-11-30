@@ -1,4 +1,4 @@
-// npm run sim -- --games 100 --strategy random|first|sure --turns 20 [--preset id]
+// npm run sim -- --games 100 --strategy random|first|sure --turns 20 [--preset id] [--seed sim]
 // 턴: 1년차는 한 달 = 1턴(12턴), 2년차부터 한 철 = 1턴. 기본 20턴 = 1년차 + 2년. (--months는 예전 이름, --turns와 같다)
 // 결과를 콘솔에 요약하고 sim-report.json에 쓴다.
 
@@ -17,9 +17,11 @@ const chapterId = arg('chapter', DEFAULT_CHAPTER);
 const presetId = arg('preset', '') || undefined;
 const def = chapters[chapterId]!.definition;
 const turns = Number(arg('turns', arg('months', '20')));
+/** 시드 앞말: 판 i의 시드는 `${seedPrefix}-${i}` (기본 sim, 시드 묶음을 바꿔 잴 때 --seed b) */
+const seedPrefix = arg('seed', 'sim');
 
 const t0 = Date.now();
-const recs = Array.from({ length: games }, (_, i) => playGame(def, `sim-${i}`, strategy, turns, presetId));
+const recs = Array.from({ length: games }, (_, i) => playGame(def, `${seedPrefix}-${i}`, strategy, turns, presetId));
 const report = summarize(def, recs);
 writeFileSync('sim-report.json', JSON.stringify({ chapterId, strategy, presetId, ...report }, null, 2));
 

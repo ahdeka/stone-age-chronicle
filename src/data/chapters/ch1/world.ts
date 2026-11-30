@@ -80,7 +80,7 @@ export const ch1Places: PlaceDef[] = [
       spring: { gather: 5, fish: 2, fish_run: 10, eggs: 6, greens: 6 },
       summer: { gather: 4, fish: 3, greens: 12 },
       autumn: { gather: 4, fish: 1.5, nuts: 12, snare: 6 },
-      winter: { gather: 1, winter_fish: 5, snare: 6 },
+      winter: { gather: 1, winter_fish: 6.5, snare: 6 },
     },
     stockMax: { gather: 400, fish: 300, fish_run: 1600, eggs: 500, greens: 2500, nuts: 2000, snare: 900, winter_fish: 900 },
     recoverPerMonth: 0.3,
