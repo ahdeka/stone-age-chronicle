@@ -113,7 +113,7 @@ export const ch1Balance: ChapterBalance = {
     sickDeathMul: 2,
   },
   cold: { sickChance: 0.15, sickness: 'cough', deathChance: 0.02, cohesion: -4 },
-  chores: { firewoodTargetPhases: 2, firewoodShareLow: 0.3, firewoodShareNormal: 0.15 },
+  chores: { firewoodTargetPhases: 2, firewoodShareLow: 0.3, firewoodShareNormal: 0.15, firewoodStockSeasons: ['autumn', 'winter'] },
   carry: {
     multiTripMaxDays: 2,
     maxTrips: 3,

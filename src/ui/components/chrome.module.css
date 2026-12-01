@@ -200,3 +200,20 @@
 .footError {
   color: var(--warn-text);
 }
+
+/* 설정 맨 아래 저장 파일 내보내기 (S1-e) */
+.exportBtn {
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.exportBtn:hover,
+.exportBtn:focus-visible {
+  border-color: var(--accent);
+}

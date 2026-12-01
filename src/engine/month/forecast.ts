@@ -9,6 +9,7 @@ import { applyCommand } from '../core/reduce';
 import { dailyFoodTotal, living } from '../people/people';
 import { seedToState } from '../rng/rng';
 import { totalKg } from '../stores/food';
+import { firewoodPerDay } from '../stats/stats';
 import { villageHarvest } from './upkeep';
 import { playMonth } from '../headless';
 import { fitsTurn, isAvailable } from '../policy/candidates';
@@ -144,6 +145,16 @@ export function probeTurn(def: ChapterDefinition, state: GameState, uids: Id[], 
 /** 한 달(계절 턴이면 한 철) 먹는 양: 지금 인원 기준 */
 export function turnEat(def: ChapterDefinition, state: GameState): number {
   return dailyFoodTotal(def, state) * def.balance.daysPerPhase * PHASES.length * state.work.turn.months;
+}
+
+/** 한 달(계절 턴이면 한 철) 태우는 장작: 턴의 달마다 달력의 하루 소모 × 30일 × 지금 거처 · 옷 배율 (S1-e 상황 화면 "이번 턴 쓰는 양") */
+export function turnFirewood(def: ChapterDefinition, state: GameState): number {
+  const here = monthDef(def, state).firewoodPerDay;
+  const mul = here > 0 ? firewoodPerDay(def, state) / here : 1;
+  const { firstMonth, months } = state.work.turn;
+  let perDay = 0;
+  for (let k = 0; k < months; k++) perDay += monthDef(def, state, firstMonth + k).firewoodPerDay;
+  return perDay * def.balance.daysPerPhase * PHASES.length * mul;
 }
 
 /** 오래 가는 식량: 미지근한 날(mild)에도 하루 1% 넘게 상하지 않는 종류 (견과 · 말린 고기 · 말린 물고기) */

@@ -121,6 +121,8 @@ export interface PolicyTemplate {
   monthMods?: ModifierDef[];
   scene: SceneSpec;
   steps: Partial<Record<Phase, PolicyStep[]>>;
+  /** 대가 문구 바꾸기: 조건이 맞는 첫 변형의 키를 policy.<id>.cost 대신 쓴다 (예: 결속이 이미 평소만큼, S1-e) */
+  costVariants?: { when: Condition[]; key: string }[];
   /** 이 방침을 하면 자라는 지식 */
   knowledgeProgress?: Record<Id, number>;
   /** 짓는 일: 고른 달마다 공사가 1달씩 나아가고, months달이 차면 시설이 한 단계 오른다. 다 지으면 후보에서 빠진다 */
@@ -135,6 +137,8 @@ export interface EventOption {
   activity?: ActivityDef;
   effects: Effect[];
   narrative?: Id;
+  /** 대가 문구 바꾸기: 조건이 맞는 첫 변형의 키를 event.<id>.opt.<선택지>.cost 대신 쓴다 (예: 결속이 이미 평소만큼이면 오르지 않는다, S1-e) */
+  costVariants?: { when: Condition[]; key: string }[];
 }
 
 export type EventSlot = Phase | 'briefing';

@@ -8,6 +8,8 @@ import {
   currentEntry,
   currentPlace,
   eventText,
+  optionCostKey,
+  policyCostKey,
   findEvent,
   findPolicy,
   firewoodDays,
@@ -26,6 +28,7 @@ import {
   living,
   policyDurable,
   probeTurn,
+  turnFirewood,
   turnEat,
   winterPrep,
   winterPrepShown,
@@ -173,15 +176,38 @@ function probe(def: ChapterDefinition, s: GameState, uids: string[], k = ESTIMAT
 
 const round = (x: number, step: number) => Math.max(0, Math.round(x / step) * step);
 
-/** 식량 카드 예상 수확 (B6): 사냥은 폭(가장 적은 · 가장 많은 값), 그 밖은 평균. 한 달(계절 턴은 한 철) 먹는 양과 함께 */
+/** 식량 카드 예상 수확 (B6): 사냥은 폭(가장 적은 · 가장 많은 값), 그 밖은 평균.
+ *  S1-e: 먹는 양 줄 대신 남음 · 모자람(예상 수확 − 한 달(한 철) 먹는 양, 먹는 양은 상황 화면 "이번 턴 쓰는 양"에 한 번만). 사냥은 차이도 폭 */
 function estimateText(tr: Translator, def: ChapterDefinition, s: GameState, uids: string[], hunt: boolean): string | undefined {
   const r = probe(def, s, uids);
   if (r.length === 0) return undefined;
   const xs = r.map((x) => x.income);
-  const est = hunt
-    ? tr.t('ui.plan.est.range', { lo: round(Math.min(...xs), 50), hi: round(Math.max(...xs), 50) })
-    : tr.t('ui.plan.est.one', { kg: round(xs.reduce((a, x) => a + x, 0) / xs.length, 10) });
-  return `${est} · ${tr.t(`ui.plan.est.eat.${s.work.turn.kind}`, { kg: round(turnEat(def, s), 10) })}`;
+  const eat = turnEat(def, s);
+  if (hunt) {
+    const lo = round(Math.min(...xs), 50);
+    const hi = round(Math.max(...xs), 50);
+    return `${tr.t('ui.plan.est.range', { lo, hi })} · ${gapRangeText(tr, Math.round((Math.min(...xs) - eat) / 50) * 50, Math.round((Math.max(...xs) - eat) / 50) * 50)}`;
+  }
+  const avg = xs.reduce((a, x) => a + x, 0) / xs.length;
+  return `${tr.t('ui.plan.est.one', { kg: round(avg, 10) })} · ${gapText(tr, Math.round((avg - eat) / 10) * 10)}`;
+}
+
+/** 남음 +n kg / 모자람 −n kg */
+function gapText(tr: Translator, d: number): string {
+  return d >= 0 ? tr.t('ui.plan.est.left', { kg: d }) : tr.t('ui.plan.est.short', { kg: -d });
+}
+
+/** 폭의 남음 · 모자람 (lo ≤ hi): 둘 다 남음 / 둘 다 모자람 / 모자람에서 남음까지 */
+function gapRangeText(tr: Translator, lo: number, hi: number): string {
+  if (lo === hi) return gapText(tr, lo);
+  if (lo >= 0) return tr.t('ui.plan.est.leftRange', { lo, hi });
+  if (hi <= 0) return tr.t('ui.plan.est.shortRange', { lo: -hi, hi: -lo });
+  return tr.t('ui.plan.est.mixedRange', { short: -lo, left: hi });
+}
+
+/** 이번 턴 쓰는 양 (S1-e): 사람 수 · 한 달(한 철) 먹는 식량 · 태우는 장작. 상황 화면 칸과 팝업 머리 칩 */
+export function turnUseText(tr: Translator, def: ChapterDefinition, s: GameState): string {
+  return tr.t(`ui.use.${s.work.turn.kind}`, { n: living(s).length, food: round(turnEat(def, s), 10), wood: round(turnFirewood(def, s), 10) });
 }
 
 /** 겨울 준비 칩 (B1): 모자랄 양 또는 넉넉, 팝오버에 계산 세 줄 */
@@ -216,6 +242,8 @@ function keyChips(tr: Translator, def: ChapterDefinition, s: GameState, slot?: s
     { text: tr.t('ui.chip.firewood', { kg: Math.round(wood) }), tone: woodDays < def.balance.ui.firewoodWarnDays ? 'warn' : 'normal', base: true },
     { text: weatherSummary(tr, s), tone: 'normal', base: true },
   ];
+  // 이번 턴 쓰는 양 (S1-e): 전략을 고를 때만 (사건 · 남은 고기 팝업에는 넣지 않는다). 경고 칩 다음 자리
+  if (slot === 'plan') chips.push({ text: turnUseText(tr, def, s), tone: 'normal', lead: true });
   // 겨울 준비 칩 (S1-d B1): 위험이면 경고 칩 묶음 맨 앞에
   const winter = slot === 'mid' ? undefined : winterChip(tr, def, s);
   if (winter) chips.push(winter);
@@ -421,7 +449,7 @@ function policyModel(tr: Translator, def: ChapterDefinition, s: GameState): Deci
         ...(leader ? { leader: tr.label(leader.name) } : {}),
         ...((cand.place ?? p.place) ? { place: tr.t(`place.${cand.place ?? p.place}`) } : {}),
       }),
-      cost: opt(tr, `policy.${p.id}.cost`),
+      cost: opt(tr, policyCostKey(def, s, p)),
       // 마을 일은 실제 효과 한 줄 (S1-c), 그 밖은 사람 수
       meta: p.slot === 'village' ? [sick, villageEffectText(tr, effects, s.work.turn.kind)].filter(Boolean).join(' · ') : crewMeta(tr, def, s, cand),
       ...(est ? { est } : {}),
@@ -444,7 +472,7 @@ function policyModel(tr: Translator, def: ChapterDefinition, s: GameState): Deci
     key: `policy-${s.turn}-${s.month}`,
     kicker: kicker(tr, def, s),
     title: tr.t(s.work.turn.kind === 'season' ? 'ui.sheet.policies.season' : 'ui.sheet.policies'),
-    chips: keyChips(tr, def, s),
+    chips: keyChips(tr, def, s, 'plan'),
     quotes,
     choices,
     command: (uid) => ({ type: 'choosePlan', uids: [uid] }),
@@ -542,7 +570,7 @@ export function decisionModel(tr: Translator, def: ChapterDefinition, s: GameSta
     choices: optionStatuses(def, s, ev, d.actors).map(({ option, available, hint }) => ({
       id: option.id,
       title: tr.t(`event.${ev.id}.opt.${option.id}`),
-      cost: opt(tr, `event.${ev.id}.opt.${option.id}.cost`),
+      cost: opt(tr, optionCostKey(def, s, ev, option, d.actors)),
       hint,
       disabled: !available,
       lockText: available ? undefined : (opt(tr, `event.${ev.id}.opt.${option.id}.lock`) ?? tr.t('ui.sheet.locked')),

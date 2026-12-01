@@ -6,10 +6,10 @@
 // 아래 "전략 정하기" 버튼이 맥박 움직임으로 눈에 띈다.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { band, countBand, goalProgress, laborUnits, living, totalKg, workingAdults, type ChapterDefinition, type Command, type GameState, type LandIcon } from '../../engine';
+import { band, countBand, foodDays, goalProgress, laborUnits, living, totalKg, workingAdults, type ChapterDefinition, type Command, type GameState, type LandIcon } from '../../engine';
 import type { Translator } from '../../i18n';
 import { Caret } from '../components/bits';
-import { decisionModel, DecisionPopup, hungerNow, winterChip } from '../components/Decision';
+import { decisionModel, DecisionPopup, hungerNow, turnUseText, winterChip } from '../components/Decision';
 import { ChipView, type Chip } from '../components/DecisionSheet';
 import { Portrait, SceneView } from '../components/SceneView';
 import { StatusBar } from '../components/StatusBar';
@@ -89,10 +89,13 @@ export function SituationScreen({ def, state, send }: Props) {
   );
 }
 
-/** 소식 아래 알림 칩 (S1-d): 겨울 준비(B1), 굶은 날(B7). 누르면 계산 줄 · 규칙 줄 */
+/** 소식 아래 칩: 이번 턴 쓰는 양 · 지금 저장분(S1-e), 겨울 준비(S1-d B1), 굶은 날(B7). 누르면 계산 줄 · 규칙 줄 */
 function SituationNotes({ def, state }: { def: ChapterDefinition; state: GameState }) {
   const tr = useT();
-  const chips: Chip[] = [];
+  const chips: Chip[] = [
+    { text: turnUseText(tr, def, state), tone: 'normal' },
+    { text: tr.t('ui.use.stores', { kg: Math.round(totalKg(state.stores.food)), days: Math.floor(foodDays(def, state)), wood: Math.round(state.stores.firewood) }), tone: 'normal' },
+  ];
   const winter = winterChip(tr, def, state);
   if (winter) chips.push(winter);
   const h = hungerNow(state);
@@ -101,7 +104,6 @@ function SituationNotes({ def, state }: { def: ChapterDefinition; state: GameSta
     const rule = state.work.turn.kind === 'season' ? tr.t('ui.village.hunger.rule', { full: r.recoverPerPhase, chosen: r.chosenRecoverPerPhase }) : tr.t('ui.sit.hunger.rule.month', { full: r.recoverPerPhase });
     chips.push({ text: tr.t('ui.sit.hunger.now', { n: Math.round(h) }), tone: 'warn', detail: [rule] });
   }
-  if (chips.length === 0) return null;
   return (
     <div className={v.notes} data-situation-notes="">
       {chips.map((c) => (

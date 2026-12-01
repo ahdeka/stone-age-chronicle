@@ -33,7 +33,8 @@ export type Effect =
   | { type: 'catch'; animal: Id; count: Amount }
   | { type: 'firewood'; kg: Amount }
   | { type: 'goods'; id: Id; delta: Amount }
-  | { type: 'cohesion'; delta: number }
+  /** upTo 'normal': 오르는 몫은 평소값(balance.ration.recoverCohesion.upTo)까지만 — 다른 회복과 같은 상한 (S1-e) */
+  | { type: 'cohesion'; delta: number; upTo?: 'normal' }
   | { type: 'injure'; who: WhoRef; ailment: Id; severity?: 1 | 2 | 3 }
   | { type: 'death'; who: WhoRef; cause: Id }
   | { type: 'heal'; who: WhoRef }

@@ -254,8 +254,16 @@ export const commonKo: Record<string, string> = {
   // 식량 카드 예상 수확 (S1-d B6)
   'ui.plan.est.one': '예상 수확 약 {kg}kg',
   'ui.plan.est.range': '예상 수확 약 {lo}~{hi}kg',
-  'ui.plan.est.eat.month': '한 달 먹는 양 약 {kg}kg',
-  'ui.plan.est.eat.season': '한 철 먹는 양 약 {kg}kg',
+  // S1-e: 먹는 양 대신 남음 · 모자람 (예상 수확 − 이번 턴 먹는 양), 사냥은 폭
+  'ui.plan.est.left': '남음 +{kg}kg',
+  'ui.plan.est.short': '모자람 −{kg}kg',
+  'ui.plan.est.leftRange': '남음 +{lo}~+{hi}kg',
+  'ui.plan.est.shortRange': '모자람 −{lo}~−{hi}kg',
+  'ui.plan.est.mixedRange': '모자람 −{short} ~ 남음 +{left}kg',
+  // 이번 턴 쓰는 양 (S1-e): 상황 화면 칸 · 전략 팝업 머리 칩
+  'ui.use.month': '한 달 쓰는 양 {n}명 · 식량 약 {food}kg · 장작 약 {wood}kg',
+  'ui.use.season': '한 철 쓰는 양 {n}명 · 식량 약 {food}kg · 장작 약 {wood}kg',
+  'ui.use.stores': '지금 저장분 식량 {kg}kg · {days:days} · 장작 {wood}kg',
   'ui.plan.durable': '잘 안 상함',
   // 돌보기 (B5) · 배급 줄이기 (B7)
   'ui.village.sick': '아픈 사람 {n}명 · 일 못 함',
@@ -529,6 +537,7 @@ export const commonKo: Record<string, string> = {
   'ui.village.food': '식량 {v}kg',
   'ui.village.goods': '{name} {v}',
   'ui.village.cohesion': '결속 {v}',
+  'ui.village.cohesion.full': '결속이 이미 평소만큼이라 더 오르지 않음',
   'ui.village.heal.month': '{n}명까지 낫게',
   'ui.village.heal.season': '{n}명까지 낫게',
   'ui.village.facility': '{name} 짓기',

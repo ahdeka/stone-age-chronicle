@@ -260,9 +260,12 @@ export function applyEffect(ctx: RunCtx, e: Effect): void {
       ledger(state, e.id, d, ctx.source);
       return;
     }
-    case 'cohesion':
-      addCohesion(state, def, e.delta, ctx.source);
+    case 'cohesion': {
+      const normal = def.balance.ration.recoverCohesion.upTo;
+      const delta = e.upTo === 'normal' && e.delta > 0 ? Math.min(e.delta, Math.max(0, normal - state.cohesion)) : e.delta;
+      if (delta !== 0) addCohesion(state, def, delta, ctx.source);
       return;
+    }
     case 'injure': {
       const p = resolveWho(ctx, e.who);
       if (p) injurePerson(ctx, p, e.ailment, e.severity ?? 2);

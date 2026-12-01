@@ -1282,8 +1282,9 @@ export const ch1Events: EventDef[] = [
         effects: [
           { type: 'firewood', kg: -20 },
           { type: 'modifier', mod: { stat: 'village.labor', op: 'mul', value: 0.9 }, months: 1 },
-          { type: 'cohesion', delta: 3 },
-          { type: 'if', when: [{ type: 'deaths', min: 2 }], then: [{ type: 'cohesion', delta: 3 }] },
+          // 평소값까지만 (S1-e 검증기: 결속을 올리는 선택지는 상한이나 쿨다운이 있어야 한다)
+          { type: 'cohesion', delta: 3, upTo: 'normal' },
+          { type: 'if', when: [{ type: 'deaths', min: 2 }], then: [{ type: 'cohesion', delta: 3, upTo: 'normal' }] },
           { type: 'chronicle', key: 'chron.mourning', importance: 45, params: { name: '$actor_dead' } },
         ],
       },

@@ -4,6 +4,7 @@
 
 import type { EventDef, Narrative, PolicyTemplate } from '../../../engine';
 import { huntCosts, huntPower } from './policies';
+import { ch1Balance } from './balance';
 
 /** 사슴 사냥 한 단계 (그 달 첫 순): 한 철 내내 숲에 머물며 달마다 한 번씩 몰이를 한다 */
 const deerStage = [
@@ -67,7 +68,8 @@ export const ch1SeasonEvents: EventDef[] = [
     slots: ['mid'],
     when: [],
     weight: 1,
-    cooldown: 0,
+    // 같은 밤은 한 해에 한 번 (계절 턴 4턴). 2차 플레이에서 매 철 떠 장작 40kg으로 결속을 계속 올렸다 (S1-e)
+    cooldown: 4,
     scene: { bg: '{camp}', subjects: ['sub.fire_circle'], overlay: '{weather}' },
     speakers: [
       { who: { seat: 'elder' }, line: 'event.season_fireside.say.seori' },
@@ -81,8 +83,10 @@ export const ch1SeasonEvents: EventDef[] = [
         narrative: 'season_fireside_fire',
         effects: [
           { type: 'firewood', kg: -40 },
-          { type: 'cohesion', delta: 2 },
+          // 다른 회복처럼 평소값까지만 (S1-e)
+          { type: 'cohesion', delta: 2, upTo: 'normal' },
         ],
+        costVariants: [{ when: [{ type: 'cohesion', min: ch1Balance.ration.recoverCohesion.upTo }], key: 'event.season_fireside.opt.big_fire.cost.full' }],
       },
       {
         // 불을 아낀다: 대가는 없지만 결속도 오르지 않는다 (기회비용)
@@ -118,7 +122,8 @@ export const ch1SeasonKo: Record<string, string> = {
   'event.season_fireside.say.seori': '불이 크면 이야기도 길어집니다. 한 밤쯤은 괜찮습니다.',
   'event.season_fireside.say.bawi': '장작은 겨울에 쓸 몫입니다. 지금 태울 것이 아닙니다.',
   'event.season_fireside.opt.big_fire': '불을 크게 피운다',
-  'event.season_fireside.opt.big_fire.cost': '장작 40kg · 결속이 조금 오름',
+  'event.season_fireside.opt.big_fire.cost': '장작 40kg · 결속이 조금 오름 (평소만큼까지)',
+  'event.season_fireside.opt.big_fire.cost.full': '장작 40kg · 결속이 이미 평소만큼이라 더 오르지 않음',
   'event.season_fireside.opt.save_wood': '장작을 아낀다',
   'event.season_fireside.opt.save_wood.cost': '대가 없음 · 결속이 오르지 않음',
   'nar.season_fireside_fire.1': '불길이 높이 올랐다. 노인들이 늦도록 옛이야기를 했고 아이들은 불가에서 잠들었다.',

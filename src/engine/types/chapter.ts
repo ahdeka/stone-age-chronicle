@@ -381,6 +381,8 @@ export interface ChapterBalance {
     firewoodTargetPhases: number;
     firewoodShareLow: number;
     firewoodShareNormal: number;
+    /** 겨울나기 장작 몫(winterFirewoodLeft)에 세는 계절: 이 계절 달의 소모를 다음 겨울 끝까지 센다 (S1-e: 가을 + 겨울) */
+    firewoodStockSeasons: Id[];
   };
   carry: {
     /** 한 사람이 나르는 양은 스탯 'carry.perPerson' (끌개 지식 등이 올린다) */

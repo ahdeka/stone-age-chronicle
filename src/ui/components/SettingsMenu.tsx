@@ -1,12 +1,15 @@
-// 설정: 속도, 움직임 줄이기, 결정 팝업 자동 열기, 글자 크기
+// 설정: 속도, 움직임 줄이기, 결정 팝업 자동 열기, 글자 크기, 저장 파일 내보내기(S1-e: 언제든)
 
 import { useEffect, useRef, useState } from 'react';
+import type { GameState } from '../../engine';
+import { downloadSave } from '../storage';
 import { useT } from '../i18n';
 import { useMotion, type AutoDelay, type Speed } from '../motion';
 import { Icon } from './bits';
 import c from './chrome.module.css';
 
-export function SettingsMenu() {
+/** state가 있으면 맨 아래에 "저장 파일 내보내기" (플레이 기록 분석용, `npm run replay`) */
+export function SettingsMenu({ state }: { state?: GameState } = {}) {
   const tr = useT();
   const { settings, set } = useMotion();
   const [open, setOpen] = useState(false);
@@ -76,6 +79,11 @@ export function SettingsMenu() {
                 ))}
               </div>
             </div>
+          )}
+          {state && (
+            <button type="button" className={c.exportBtn} onClick={() => downloadSave(state)}>
+              {tr.t('ui.export')}
+            </button>
           )}
         </div>
       )}

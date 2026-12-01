@@ -1,6 +1,6 @@
 // 사건 고르기와 선택 처리 (DESIGN.md §4.2, §8)
 
-import type { ChapterDefinition, EventDef, EventOption, EventSlot, GameState, Hint, Id, LineParamValue, Person } from '../types';
+import type { ChapterDefinition, EventDef, EventOption, EventSlot, GameState, Hint, Id, LineParamValue, Person, PolicyTemplate } from '../types';
 import { hintFor } from '../outcome/tier';
 import { allTrue, matchPerson } from '../conditions/evaluate';
 import { findEvent } from '../core/lookup';
@@ -78,6 +78,16 @@ export function optionStatuses(def: ChapterDefinition, state: GameState, ev: Eve
 }
 
 /** 사건 본문의 키와 변수: 묶인 인물 이름(actor_<슬롯>), 지난달 죽은 사람 수(deaths_last, 슬롯 인물을 뺀 수 deaths_others) */
+/** 선택지 대가 문구의 키: 조건이 맞는 첫 costVariants, 없으면 event.<id>.opt.<선택지>.cost */
+export function optionCostKey(def: ChapterDefinition, state: GameState, ev: EventDef, option: EventOption, actors: Record<string, Id>): string {
+  return (option.costVariants ?? []).find((v) => allTrue(def, state, v.when, actors))?.key ?? `event.${ev.id}.opt.${option.id}.cost`;
+}
+
+/** 방침 대가 문구의 키: 조건이 맞는 첫 costVariants, 없으면 policy.<id>.cost */
+export function policyCostKey(def: ChapterDefinition, state: GameState, p: PolicyTemplate): string {
+  return (p.costVariants ?? []).find((v) => allTrue(def, state, v.when))?.key ?? `policy.${p.id}.cost`;
+}
+
 export function eventText(def: ChapterDefinition, state: GameState, ev: EventDef, actors: Record<string, Id>): { key: string; params: Record<string, LineParamValue> } {
   const variant = (ev.textVariants ?? []).find((v) => allTrue(def, state, v.when, actors));
   const params: Record<string, LineParamValue> = {};

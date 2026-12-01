@@ -12,7 +12,8 @@
     "test:sweep": "vitest run --mode sweep src/ui/popupSweep.test.tsx",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "sim": "tsx tools/sim.ts",
-    "validate:content": "tsx tools/validateContent.ts"
+    "validate:content": "tsx tools/validateContent.ts",
+    "replay": "tsx tools/replay.ts"
   },
   "dependencies": {
     "react": "^19.3.1",

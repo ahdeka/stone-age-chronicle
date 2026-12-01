@@ -104,7 +104,7 @@ export function StatusBar({ def, state, mode, children, compact = false, treeOn 
               {tr.t('ui.tree.button')} <span className={s.muted}>{tr.t('ui.tree.count', cells)}</span>
             </button>
           )}
-          <SettingsMenu />
+          <SettingsMenu state={state} />
         </div>
       </div>
     </header>

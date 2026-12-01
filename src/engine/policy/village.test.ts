@@ -111,11 +111,17 @@ describe('마을 일 카드의 실제 효과 (S1-c, §C4.1)', () => {
       { k: 'crew', n: 3 },
       { k: 'firewood', kg: 300 },
     ]);
+    // 의례의 결속은 평소값(55)까지 (S1-e): 낮으면 +6, 평소값이면 "더 오르지 않음"
+    const coh = s.cohesion;
+    s.cohesion = 40;
     expect(villageEffects(def, s, bound(def, s, 'village_rite'))).toEqual([
       { k: 'food', kg: -50 },
       { k: 'goods', id: 'hide', n: -1 },
       { k: 'cohesion', delta: 6 },
     ]);
+    s.cohesion = 55;
+    expect(villageEffects(def, s, bound(def, s, 'village_rite'))).toContainEqual({ k: 'cohesion', delta: 0, full: true });
+    s.cohesion = coh;
     expect(villageEffects(def, s, bound(def, s, 'village_watch'))).toEqual([
       { k: 'crew', n: 2 },
       { k: 'stat', stat: 'cache.raid', pct: -50 },

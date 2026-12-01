@@ -20,7 +20,8 @@ export type VillageEffect =
   | { k: 'firewood'; kg: number }
   | { k: 'food'; kg: number }
   | { k: 'goods'; id: Id; n: number }
-  | { k: 'cohesion'; delta: number }
+  /** full: 평소값 상한(upTo normal)에 걸려 이번에는 오르지 않는다 (S1-e) */
+  | { k: 'cohesion'; delta: number; full?: boolean }
   /** 이 턴에 낫게 하는 사람 수 (단계마다 한 사람) */
   | { k: 'heal'; n: number }
   /** 시설을 바로 올린다 */
@@ -72,6 +73,7 @@ export function villageEffects(def: ChapterDefinition, state: GameState, cand: B
   let wood = 0;
   let food = 0;
   let cohesion = 0;
+  let capped = false;
   let heal = 0;
   const goods = new Map<Id, number>();
   const facilities: Id[] = [];
@@ -80,7 +82,13 @@ export function villageEffects(def: ChapterDefinition, state: GameState, cand: B
       if (e.type === 'firewood') wood += mid(e.kg);
       else if (e.type === 'food') food += mid(e.kg);
       else if (e.type === 'goods') goods.set(e.id, (goods.get(e.id) ?? 0) + mid(e.delta));
-      else if (e.type === 'cohesion') cohesion += e.delta;
+      else if (e.type === 'cohesion') {
+        // 평소값까지만 오르는 회복은 지금 결속 기준으로 실제 오를 몫 (S1-e)
+        const room = Math.max(0, def.balance.ration.recoverCohesion.upTo - state.cohesion);
+        const d = e.upTo === 'normal' && e.delta > 0 ? Math.min(e.delta, room) : e.delta;
+        if (e.upTo === 'normal' && e.delta > 0) capped = true;
+        cohesion += d;
+      }
       else if (e.type === 'heal') heal += 1;
       else if (e.type === 'facility' && e.level !== undefined && !facilities.includes(e.id)) facilities.push(e.id);
     }
@@ -90,6 +98,7 @@ export function villageEffects(def: ChapterDefinition, state: GameState, cand: B
   if (food) out.push({ k: 'food', kg: Math.round(food) });
   for (const [id, n] of goods) if (n) out.push({ k: 'goods', id, n: Math.round(n) });
   if (cohesion) out.push({ k: 'cohesion', delta: cohesion });
+  else if (capped) out.push({ k: 'cohesion', delta: 0, full: true });
   if (heal) out.push({ k: 'heal', n: heal });
   for (const id of facilities) out.push({ k: 'facility', id });
 

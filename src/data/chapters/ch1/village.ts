@@ -96,7 +96,7 @@ export const ch1VillagePolicies: PolicyTemplate[] = [
     },
   },
   {
-    // 의례 (계절 턴): 식량 50kg · 가죽 1장을 바치고 결속 +6 (초안). 애도 의례와 관계 회복은 S2
+    // 의례 (계절 턴): 식량 50kg · 가죽 1장을 바치고 결속 +6 (초안), 평소값(55)까지만 — 쿨다운 없음, 마을 일 자리가 대가 (S1-e). 애도 의례와 관계 회복은 S2
     id: 'village_rite',
     slot: 'village',
     turn: 'season',
@@ -117,11 +117,12 @@ export const ch1VillagePolicies: PolicyTemplate[] = [
           effects: [
             { type: 'food', kind: 'dried_meat', kg: -50 },
             { type: 'goods', id: 'hide', delta: -1 },
-            { type: 'cohesion', delta: 6 },
+            { type: 'cohesion', delta: 6, upTo: 'normal' },
           ],
         },
       ],
     },
+    costVariants: [{ when: [{ type: 'cohesion', min: ch1Balance.ration.recoverCohesion.upTo }], key: 'policy.village_rite.cost.full' }],
   },
   {
     // 망보기 (계절 턴): 늑대가 마을 가까이 있을 때 2명이 밤에 불을 지킨다. 묻은 것과 마을을 노리는 피해 절반 (초안).
@@ -232,7 +233,8 @@ export const ch1VillageKo: Record<string, string> = {
   'policy.village_rite.name': '의례',
   'policy.village_rite.summary': '불가에 모여 고기와 가죽을 바치고 노래한다.',
   'policy.village_rite.brief': '불가에서 의례를 연다.',
-  'policy.village_rite.cost': '식량 50kg · 가죽 1장. 결속이 오른다.',
+  'policy.village_rite.cost': '식량 50kg · 가죽 1장. 결속이 평소만큼까지 오른다.',
+  'policy.village_rite.cost.full': '식량 50kg · 가죽 1장. 결속이 이미 평소만큼이라 더 오르지 않음.',
   'policy.village_watch.name': '망보기',
   'policy.village_watch.summary': '2명이 밤마다 불을 지키며 늑대를 살핀다.',
   'policy.village_watch.brief': '밤마다 불을 지킨다.',

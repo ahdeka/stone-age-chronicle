@@ -331,7 +331,16 @@ export interface SeasonRow {
 }
 
 /** 턴 maxTurns개를 진행한다 (1년차 한 달 = 1턴, 2년차부터 한 철 = 1턴). 결말이 나면 멈춘다 */
-export function playGame(def: ChapterDefinition, seed: string, strategy: StrategyName, maxTurns: number, presetId?: string, atMonth?: number): GameRecord {
+export function playGame(
+  def: ChapterDefinition,
+  seed: string,
+  strategy: StrategyName,
+  maxTurns: number,
+  presetId?: string,
+  atMonth?: number,
+  /** 턴이 끝날 때마다(정산 단계) 부른다 — 플레이 세이브와 턴별로 견줄 때 (S1-e, tools/replay.ts) */
+  onTurnEnd?: (s: GameState) => void,
+): GameRecord {
   const s = createGame(def, { seed, ...(presetId ? { presetId } : {}) });
   const strat = makeStrategy(strategy, seedToState(`strategy:${seed}`), seed);
   const rec: GameRecord = {
@@ -443,6 +452,7 @@ export function playGame(def: ChapterDefinition, seed: string, strategy: Strateg
     if (rec.neolithicTurn === undefined && s.flags['neolithic'] !== undefined) rec.neolithicTurn = s.turn;
     rec.months = s.month;
     rec.turns = s.turn;
+    onTurnEnd?.(s);
   }
   rec.ending = s.ending?.id ?? (population(s) === 0 ? 'extinct?' : 'running');
   return rec;

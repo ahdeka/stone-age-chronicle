@@ -38,7 +38,9 @@ function push(state: GameState, line: Line): void {
 }
 
 /** 마을 일손 중 장작에 쓰는 비율: 전략이 정한 값 중 가장 큰 것, 없으면 장작 사정에 따라 자동 */
-/** 남은 겨울에 태울 장작 kg: 지금이 겨울이면 이 달부터 겨울 끝까지, 아니면 다음 겨울 전부. 달력의 하루 소모 × 30일 × 지금 거처 · 옷 배율 */
+/** 겨울 끝까지 태울 장작 kg (겨울나기 몫): 이 달부터 다음 겨울 끝까지 중 가을(장작 몫 계절)과 겨울 달.
+ *  지금이 겨울이면 이 달부터 겨울 끝까지, 봄 · 여름이면 가을 전부 + 겨울 전부. 달력의 하루 소모 × 30일 × 지금 거처 · 옷 배율.
+ *  S1-e: 가을(계절 턴 가을 = 9~11월)에 태우는 양도 센다 — 겨울 몫만 세면 가을 끝에 모자란 채 겨울에 들어갔다(2차 플레이 겨울 끝 155kg) */
 export function winterFirewoodLeft(def: ChapterDefinition, state: GameState): number {
   const m = monthDef(def, state);
   const months = def.calendar.months;
@@ -46,8 +48,11 @@ export function winterFirewoodLeft(def: ChapterDefinition, state: GameState): nu
   const order = [...months.slice(i), ...months.slice(0, i)];
   const first = order.findIndex((x) => x.season === 'winter');
   if (first < 0) return 0;
+  const counted = new Set(def.balance.chores.firewoodStockSeasons);
   let need = 0;
-  for (let k = first; k < order.length && order[k]!.season === 'winter'; k++) need += order[k]!.firewoodPerDay * days(def) * PHASES.length;
+  for (let k = 0; k < order.length && (k < first || order[k]!.season === 'winter'); k++) {
+    if (counted.has(order[k]!.season)) need += order[k]!.firewoodPerDay * days(def) * PHASES.length;
+  }
   const mul = m.firewoodPerDay > 0 ? firewoodPerDay(def, state) / m.firewoodPerDay : 1;
   return need * mul;
 }

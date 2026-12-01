@@ -405,3 +405,56 @@
 - **11월**: 강가 채집이 순마다 95 → 71 → 58kg. 재고 고갈이 아니라 견과(9~10월)와 겨울 여울목 물고기(12월부터) 사이의 빈 달이다. 식량 500 → 0kg.
 - **12~2월**: 들소 몰이(사슴)와 얼음 구멍 낚시(효과 0)로 버티지 못했다. 곰 사냥에서 나리가 죽고, 1월 바위 골절 · 창 부러짐, 굶주림으로 1월 3명 · 2월 3명. 2월 끝 굶은 날 약 59일(sure p50 20일).
 - **2년차 봄 · 여름**: 다 먹은 순에도 굶은 날이 문턱(성인 25일, 아이 · 노인 12일) 위에 남아 순마다 쓰러짐 판정이 돌았다(다 먹은 순 회복 5일). 봄 14명, 여름 2명이 죽고 결속 33 → 2 → 6, 분열. 같은 상태에서 다시 돌리면 "아무것도 하지 않음"은 봄 사망 p50 13, 분열 77/100, "배급 줄이기"는 회복이 순마다 2일뿐이라 분열 100/100이었다(S1-d B2 · B7).
+
+---
+
+# S1 짧은 플레이 확인 2차 (2026-12-01)
+
+- 방식: 사용자가 봄 시작(시드 `seed-mx4bwqrw`)을 S1-d 코드(`77add2e`)로 플레이했다. 1년차 3월부터 4년차 겨울 끝까지 24턴, 5년차 봄 월초에서 멈췄다(분열 없음). 세이브는 `docs/playtest/s1-play2-y5spring.json`(v9, 명령 기록 complete, localStorage `sac.save` 원본 — 내보내기 파일과 같은 `serialize` 모양이다).
+- 분석은 `npm run replay -- docs/playtest/s1-play2-y5spring.json`(S1-e에서 만듦)으로 했다. 명령 기록을 다시 넣은 판이 세이브와 **필드까지 같다**.
+- `?preset=year1_feb`는 이번에 따로 기록하지 않았다.
+
+## 사용자 의견
+1. 1~2년차가 확실히 고비였고, 넘기면 그 뒤로는 계속 유지할 수 있었다.
+2. 계절 턴 "불을 크게 피운다"(`season_fireside` → `big_fire`)가 거의 매 철 나왔고, 장작 40kg으로 결속을 계속 올릴 수 있어 안 고를 이유가 없었다. → S1-e 엔진 1
+3. 바위굴로 옮긴 뒤 늪지로 가는 선택지가 사라져 늪지 이야기를 못 봤다. → S1-e 엔진 3
+4. 전략 팝업에서 카드만 눈에 들어와 조언자 글은 거의 읽지 않았다. → DESIGN §C10 S3 완료 조건
+5. 예상 수확 덕에 고르기가 나아졌고, 사냥은 가죽을 줘서 저울질이 됐다. 다만 예상 수확이 큰 것만 고르게 되기도 한다.
+6. 한 철 먹는 양이 카드마다 반복되는 것이 불편하다. 상황 화면에 인구 대비 한 턴에 쓰는 식량 · 장작 같은 정보가 있으면 거기서 보고 판단할 것 같다. → S1-e 화면 1 · 2
+7. S2 전이라 단조로운 것은 이해한다.
+
+## 흐름 (세이브 다시 만들기, sure 100판 p50과 나란히)
+턴 끝(정산 단계) 값. "때"는 그 턴의 첫 달 · 철. 웹 화면의 "다음 턴 월초"는 한 줄 아래 턴의 시작이다(예: 4년 여름 끝 2,762kg = 화면의 4년차 가을 초). sure 열은 같은 프리셋 sure 100판(시드 sim-0~99)의 같은 턴 p50. 칸 = 켜진 엔진 칸 수, 연구 = 턴 끝 연구 목표.
+
+| 턴 | 때 | 식량 kg (일치) | sure | 장작 kg | sure | 결속 | sure | 인구 | sure | 사망 | 칸 | 연구 | 고른 것 | 사건 선택 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 1년 3월 | 544 (19.1) | 360 (12.6) | 27 | 24 | 55 | 55 | 34 | 34 |  | 0 | - | fish_run_weirs + village_idle | fish_glut → more_weirs |
+| 2 | 1년 4월 | 386 (13.5) | 312 (10.9) | 107 | 126 | 55 | 55 | 34 | 34 |  | 0 | grinding_stone | fish_run_weirs + village_idle + research_grinding_stone | first_branch fish_glut → seed,smoke_racks |
+| 3 | 1년 5월 | 490 (17.2) | 368 (12.9) | 257 | 1134 | 57 | 55 | 34 | 34 |  | 1 | - | river_gather + village_boost + research_grinding_stone |  |
+| 4 | 1년 6월 | 444 (15.6) | 579 (20.3) | 507 | 1290 | 57 | 55 | 34 | 34 |  | 1 | stone_spear | river_gather + find_rock_cave + research_stone_spear | empty_cave_claws → claim_now |
+| 5 | 1년 7월 | 642 (22.5) | 678 (23.8) | 822 | 1290 | 57 | 57 | 34 | 34 |  | 1 | stone_spear | river_gather + village_idle + research_stone_spear |  |
+| 6 | 1년 8월 | 854 (29.9) | 834 (29.2) | 807 | 1290 | 57 | 57 | 34 | 34 |  | 1 | stone_spear | river_gather + village_idle + research_stone_spear |  |
+| 7 | 1년 9월 | 1284 (45.0) | 1201 (42.1) | 905 | 1280 | 57 | 57 | 34 | 34 |  | 1 | stone_spear | acorn_grind + village_idle + research_stone_spear | ikki_proposal → harpoon |
+| 8 | 1년 10월 | 1122 (39.3) | 1304 (46.0) | 858 | 1270 | 57 | 57 | 34 | 34 |  | 1 | stone_spear | reindeer_big_hunt + research_stone_spear | porters |
+| 9 | 1년 11월 | 658 (23.1) | 888 (31.1) | 873 | 1256 | 57 | 57 | 34 | 34 |  | 1 | stone_spear | snare_hunt + tan_hides + research_stone_spear | wolves_circle_camp → fires |
+| 10 | 1년 12월 | 146 (5.1) | 492 (17.4) | 745 | 1157 | 57 | 57 | 34 | 34 |  | 1 | stone_spear | snare_hunt + village_idle + research_stone_spear | bear_returns → fire_drive |
+| 11 | 1년 1월 | 0 (0.0) | 83 (2.9) | 557 | 970 | 55 | 57 | 34 | 34 |  | 1 | stone_spear | snare_hunt + village_idle + research_stone_spear |  |
+| 12 | 1년 2월 | 37 (1.5) | 0 (0.0) | 257 | 532 | 32 | 53 | 29 | 34 | 5 | 2 | - | deer_hunt_snow + village_idle + research_stone_spear | blizzard_deer → hunt_storm |
+| 13 | 2년 봄 | 343 (15.1) | 568 (20.2) | 752 | 975 | 22 | 51 | 26 | 34 | 3 | 3 | - | season_camp_work + village_ration + research_tent_repair | mourning → rite |
+| 14 | 2년 여름 | 1177 (51.0) | 515 (18.3) | 880 | 1284 | 32 | 57 | 26 | 34 |  | 4 | - | waterside_camp + village_idle + research_sled | season_fireside → big_fire |
+| 15 | 2년 가을 | 878 (38.0) | 334 (12.2) | 861 | 1268 | 40 | 58 | 26 | 34 |  | 4 | cave_fortify | acorn_grind + village_idle + research_cave_fortify | season_fireside → big_fire |
+| 16 | 2년 겨울 | 0 (0.0) | 0 (0.0) | 259 | 189 | 43 | 46 | 26 | 32 |  | 5 | - | season_camp_work + village_idle + research_cave_fortify | season_fireside → big_fire |
+| 17 | 3년 봄 | 880 (38.4) | 714 (27.9) | 611 | 680 | 35 | 38 | 25 | 30 | 1 | 5 | rest | season_camp_work + village_ration | season_fireside → big_fire |
+| 18 | 3년 여름 | 1929 (84.2) | 1080 (41.4) | 540 | 1284 | 43 | 48 | 25 | 30 |  | 5 | rest | waterside_camp + village_idle | season_fireside → big_fire |
+| 19 | 3년 가을 | 2061 (90.0) | 913 (33.7) | 596 | 1268 | 39 | 55 | 25 | 30 |  | 5 | rest | acorn_grind + village_ration | season_fireside → big_fire |
+| 20 | 3년 겨울 | 1372 (62.7) | 79 (2.7) | 155 | 234 | 43 | 51 | 24 | 29 | 1 | 5 | rest | bison_drive + village_idle | season_fireside → big_fire |
+| 21 | 4년 봄 | 1821 (83.2) | 969 (40.5) | 667 | 809 | 51 | 50 | 24 | 28 |  | 5 | rest | season_camp_work + village_firewood | season_fireside → big_fire |
+| 22 | 4년 여름 | 2762 (126.1) | 1554 (61.5) | 597 | 1284 | 59 | 55 | 24 | 28 |  | 5 | rest | waterside_camp + village_rite | season_fireside → big_fire |
+| 23 | 4년 가을 | 2608 (119.1) | 1355 (53.2) | 609 | 1268 | 67 | 57 | 24 | 28 |  | 5 | rest | acorn_grind + village_rite | season_fireside → big_fire |
+| 24 | 4년 겨울 | 1564 (71.4) | 667 (24.8) | 164 | 262 | 69 | 59 | 24 | 28 |  | 5 | rest | season_camp_work + village_idle | season_fireside → big_fire |
+
+- **1년차 겨울**: 11월 끝(12월 초) 658kg, 12월 끝(1월 초) **146kg · 5.1일치**(sure 492kg), 1월 끝 0. 웹에서 본 "11월 초 146kg"은 1월 초 값이다. 9~10월 식량은 sure와 비슷했으나 11~1월 올가미 사냥만 이어 가며 빠르게 줄었다. 2월 눈보라 사슴 사냥(`hunt_storm`)과 굶주림으로 **2월 5명, 2년차 봄 3명 = 8명**(sure p50 0 · 0). 결속 57 → 32 → 22.
+- **2년차**: 여름 물가 야영으로 1,177kg까지 올랐다가 겨울 끝 **0**(sure도 0). 엔진 칸 5개를 **2년차 겨울에 다 켰고**, 3~4년차 8철 내내 연구 "쉰다".
+- **3년차부터**: 인구 24~25명(sure 28~30)으로 줄어 먹는 입이 적고, 물가 야영 · 도토리 · 들소로 식량이 쌓였다. 3년차 여름 끝 1,929kg, **4년차 여름 끝 2,762kg · 126일치**(sure 1,554kg · 61.5일치). 겨울 끝에도 62~71일치가 남는다.
+- **장작**: 3년차 · 4년차 겨울 끝 **155 · 164kg**(sure 234 · 262kg), 바닥난 적은 없다. 3 · 4년차 가을 시작 장작(약 600kg)이 이미 바위굴 · 가죽옷 기준 겨울 필요량(약 533kg) 이상이라 S1-d B3 규칙대로 가을 장작 일이 멈췄고, 겨울에는 남은 필요량 아래로 내려가면 다시 장작 일(0.3)이 돌아 "딱 맞게" 겨울을 났다. sure는 가을마다 장작 쌓기로 창고(약 1,268kg)를 채워 이 규칙에 닿지 않는다. S1-e에서 가을 소모를 필요량에 넣었지만, 같은 가을 시작 상태 · 같은 고른 것으로 짝 비교하면 가을 끝 +20~50kg, 겨울 끝 −28~+49kg으로 차이가 작다(DESIGN §C9 "S1-e").
+- **결속**: 2년차 여름부터 매 철 `season_fireside`가 떴고 11번 모두 "불을 크게 피운다"를 골랐다. 22 → 69로 오른 몫의 대부분이 이것이다(다른 회복과 달리 평소값 55를 넘어 올라간다).

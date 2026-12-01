@@ -318,6 +318,12 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
       }
     }
     if (p.crew && !hasCarry && JSON.stringify(p.steps).includes('"haul":true')) warn(w, '짐을 만들지만 운반 단계가 없다');
+    const narrateFx = PHASES.flatMap((ph) => ((p.steps[ph] ?? []) as PolicyStep[]).flatMap((st) => (st.kind === 'narrate' ? (st.effects ?? []) : [])));
+    if (!p.once && !(p.cooldown > 0) && raisesCohesionUncapped(narrateFx)) warn(w, COHESION_UNCAPPED);
+    for (const v of p.costVariants ?? []) {
+      conds(v.when, w);
+      str(v.key, w);
+    }
     if (p.crew && JSON.stringify(p.steps).includes('"type":"catch"') && !hasCarry) warn(w, '사냥감을 잡지만 운반 단계가 없다');
   }
   // 턴 종류(달 / 철)마다 식량 버티기가 있어야 그 턴의 식량 칸이 비지 않는다 (DESIGN.md §B2)
@@ -362,6 +368,11 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
           }
         }
       if (!o.activity && !hasCost(o.effects)) warn(ow, '비용·위험·기회비용이 보이지 않는 선택지');
+      if (!ev.once && !(ev.cooldown > 0) && raisesCohesionUncapped(o.effects)) warn(ow, COHESION_UNCAPPED);
+      for (const v of o.costVariants ?? []) {
+        conds(v.when, ow);
+        str(v.key, ow);
+      }
       const sig = JSON.stringify({ e: o.effects, a: o.activity });
       if (sigs.has(sig)) err(ow, '결과가 같은 선택지 (가짜 선택지)');
       sigs.add(sig);
@@ -798,6 +809,17 @@ function lastingEffects(es: readonly Effect[]): boolean {
     if (e.type === 'goods') return typeof e.delta === 'number' ? e.delta > 0 : e.delta[1] > 0;
     if (e.type === 'if') return lastingEffects(e.then) || lastingEffects(e.else ?? []);
     if (e.type === 'random') return e.outcomes.some((o) => lastingEffects(o.effects));
+    return false;
+  });
+}
+
+const COHESION_UNCAPPED = '결속을 올리는 선택지에 상한(upTo)도 쿨다운도 없다 — 매번 골라 결속을 끝없이 올릴 수 있다 (S1-e)';
+/** 상한(upTo) 없이 결속을 올리는 효과가 있는가 (활동 판정의 등급 결과는 위험을 거친 보상이라 세지 않는다) */
+export function raisesCohesionUncapped(es: readonly Effect[]): boolean {
+  return es.some((e) => {
+    if (e.type === 'cohesion') return e.delta > 0 && e.upTo === undefined;
+    if (e.type === 'if') return raisesCohesionUncapped(e.then) || raisesCohesionUncapped(e.else ?? []);
+    if (e.type === 'random') return e.outcomes.some((o) => raisesCohesionUncapped(o.effects));
     return false;
   });
 }

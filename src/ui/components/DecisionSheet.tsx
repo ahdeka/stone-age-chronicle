@@ -19,6 +19,8 @@ export interface Chip {
   tone: 'warn' | 'normal' | 'good';
   /** 기본 칩(식량·장작·날씨): 늘 맨 앞에 보인다. 그 밖(위험·기회)은 뒤에, 넘치면 "외 n개"로 */
   base?: boolean;
+  /** 경고 칩 다음, 기회 칩 앞 (이번 턴 쓰는 양, S1-e). 기본 칩이 아니라 경고 칩을 밀어내지 않는다 */
+  lead?: boolean;
   /** 누르거나 마우스를 올리면 보이는 계산 줄 (겨울 준비 칩, S1-d B1) */
   detail?: string[];
 }
@@ -56,12 +58,12 @@ export function ChipView({ c }: { c: Chip }) {
 export const CHIP_LINES = 2;
 
 /**
- * 기본 칩(식량·장작·날씨) → 경고 칩(위험) → 나머지(기회 등). 같은 묶음 안에서는 들어온 순서 그대로.
+ * 기본 칩(식량·장작·날씨) → 경고 칩(위험) → 앞세울 칩(이번 턴 쓰는 양) → 나머지(기회 등). 같은 묶음 안에서는 들어온 순서 그대로.
  * 그래서 경고 칩이 "외 n개"로 들어가는 것은 경고 칩만으로 두 줄이 넘칠 때뿐이다.
  */
 export function orderChips(chips: readonly Chip[]): Chip[] {
-  const rank = (c: Chip) => (c.base ? 0 : c.tone === 'warn' ? 1 : 2);
-  return [0, 1, 2].flatMap((k) => chips.filter((c) => rank(c) === k));
+  const rank = (c: Chip) => (c.base ? 0 : c.tone === 'warn' ? 1 : c.lead ? 2 : 3);
+  return [0, 1, 2, 3].flatMap((k) => chips.filter((c) => rank(c) === k));
 }
 
 /**
@@ -71,7 +73,7 @@ export function orderChips(chips: readonly Chip[]): Chip[] {
  */
 function ChipRow({ chips }: { chips: readonly Chip[] }) {
   const tr = useT();
-  const sig = chips.map((c) => `${c.tone}:${c.base ? 1 : 0}:${c.text}`).join('|');
+  const sig = chips.map((c) => `${c.tone}:${c.base ? 1 : 0}:${c.lead ? 1 : 0}:${c.text}`).join('|');
   const ordered = orderChips(chips);
   const baseCount = ordered.filter((c) => c.base).length;
   const ref = useRef<HTMLDivElement>(null);

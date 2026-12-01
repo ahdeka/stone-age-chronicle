@@ -23,6 +23,22 @@ describe('콘텐츠 검증기', () => {
     expect(m).toHaveLength(3);
   });
 
+  it('결속을 올리는 선택지에 상한도 쿨다운도 없으면 경고 (S1-e, 불가의 긴 밤)', () => {
+    const now = msgs(ch1).filter((x) => x.includes('상한(upTo)'));
+    expect(now.some((x) => x.includes('season_fireside'))).toBe(false);
+    const def = tweakDef((d) => {
+      const ev = d.content.events.find((e) => e.id === 'season_fireside')!;
+      ev.cooldown = 0;
+      ev.options.find((o) => o.id === 'big_fire')!.effects = [{ type: 'firewood', kg: -40 }, { type: 'cohesion', delta: 2 }];
+    });
+    expect(msgs(def).some((x) => x.startsWith('warn:event.season_fireside.big_fire:') && x.includes('상한(upTo)'))).toBe(true);
+    // 상한만 있어도, 쿨다운만 있어도 경고 없음
+    const capped = tweakDef((d) => {
+      d.content.events.find((e) => e.id === 'season_fireside')!.cooldown = 0;
+    });
+    expect(msgs(capped).some((x) => x.includes('season_fireside') && x.includes('상한(upTo)'))).toBe(false);
+  });
+
   it('실제 1장 콘텐츠는 오류가 없다', () => {
     expect(validate(chapters['ch1']!.definition, strings).filter((i) => i.level === 'error')).toEqual([]);
   });

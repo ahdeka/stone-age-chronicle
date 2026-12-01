@@ -1,6 +1,6 @@
 // localStorage 자동 저장 (DESIGN.md §11). 접근이 막힌 환경에서도 게임은 돌아가야 한다.
 
-import { deserialize, serialize, type GameState } from '../engine';
+import { calendarDate, deserialize, serialize, type GameState } from '../engine';
 import { getChapter } from '../data/registry';
 
 const KEY = 'sac.save';
@@ -36,12 +36,21 @@ export function clearAutosave(): void {
   }
 }
 
+/** 저장 파일 이름: 시드 · 년차 · 철 (1년차 달 턴은 달 숫자도), 예: stone-age-chronicle-seed-mx4bwqrw-y2-autumn.json (S1-e) */
+export function saveFileName(state: GameState): string {
+  const def = getChapter(state.chapterId)?.definition;
+  if (!def) return `stone-age-chronicle-${state.seed}-m${state.month}.json`;
+  const d = calendarDate(def, state);
+  const month = state.work.turn.kind === 'month' ? `-m${d.number}` : '';
+  return `stone-age-chronicle-${state.seed}-y${d.year}-${d.season}${month}.json`;
+}
+
 export function downloadSave(state: GameState): void {
   const blob = new Blob([serialize(state, new Date().toISOString())], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `stone-age-chronicle-${state.seed}-m${state.month}.json`;
+  a.download = saveFileName(state);
   a.click();
   URL.revokeObjectURL(url);
 }
