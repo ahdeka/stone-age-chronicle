@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:sweep": "vitest run --mode sweep src/ui/popupSweep.test.tsx",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "sim": "tsx tools/sim.ts",
     "validate:content": "tsx tools/validateContent.ts"

@@ -356,7 +356,7 @@ M0에서 기존 코드를 검토하고 **재사용 / 수정 후 재사용 / 폐�
 - **M6. 콘텐츠 확충과 마무리**: 방침·사건·서술 변형 확충, 시뮬레이터 기반 밸런스 조정, 튜토리얼(첫 달 안내), README
 
 # 작업 규칙
-- 각 마일스톤 완료 기준: `npm run typecheck`, `npm test`, `npm run validate:content`, `npm run build` 통과, `npm run dev` 실행 가능
+- 각 마일스톤 완료 기준: `npm run typecheck`, `npm test`, `npm run validate:content`, `npm run build` 통과, `npm run dev` 실행 가능, 단계 끝에 `npm run test:sweep`(전략 팝업 훑기 시드 셋, 약 2분) 한 번
 - 엔진 로직에는 단위 테스트를 작성한다(한 달 처리, 단계 진행과 중간 사건 대기, 정산, 부패와 고갈, 지연 결과, 저장 왕복, 시드 재현성).
 - 파일을 크게 갈아엎기 전에 계획을 먼저 말한다.
 - 수정 범위를 작게 유지하고, 마일스톤마다 커밋 메시지를 제안한다. 커밋은 내 승인 후에 한다.

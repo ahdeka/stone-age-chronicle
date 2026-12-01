@@ -104,13 +104,17 @@ function sweep(s: GameState, where: string): { combos: number; majors: number } 
   return { combos, majors };
 }
 
+// 기본 npm test는 시드 하나(약 30초), 시드 셋 전체는 `npm run test:sweep` (--mode sweep, 단계 끝에 한 번)
+const FULL = import.meta.env.MODE === 'sweep';
+const SEEDS = FULL ? ['sweep-a', 'sweep-b', 'sweep-c'] : ['sweep-a'];
+
 describe('전략 팝업 훑기 (S1 ⚑ 1차 재발 막기)', () => {
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-  it('봄 시작 1년차 12달 × 시드 3개: 모든 후보 조합으로 ⓪①②를 그려도 오류가 없다 (큰 일 포함)', () => {
+  it(`봄 시작 1년차 12달 × 시드 ${SEEDS.length}개: 모든 후보 조합으로 ⓪①②를 그려도 오류가 없다 (큰 일 포함)`, () => {
     let majors = 0;
     let combos = 0;
-    for (const seed of ['sweep-a', 'sweep-b', 'sweep-c']) {
+    for (const seed of SEEDS) {
       const s = createGame(ch1, { seed });
       for (let m = 0; m < 12; m++) {
         keepAlive(ch1, s);
@@ -125,7 +129,7 @@ describe('전략 팝업 훑기 (S1 ⚑ 1차 재발 막기)', () => {
       }
     }
     expect(majors, '큰 일 후보가 한 번은 나와야 시험이 뜻이 있다').toBeGreaterThan(0);
-    expect(combos).toBeGreaterThan(100);
+    expect(combos).toBeGreaterThan(30 * SEEDS.length);
     expect(warn).not.toHaveBeenCalled();
   }, 300_000);
 
