@@ -50,6 +50,8 @@ export const ch1Ko: Record<string, string> = {
   'animal.bear.denning': '곰은 겨울잠에 들었다.',
   'animal.red_deer.scattered': '붉은사슴들은 숲 여기저기 흩어져 있다.',
   'animal.red_deer.river_crossing': '붉은사슴들이 얼어붙은 강가로 내려와 있다.',
+  'animal.bison.near': '들소 떼가 동쪽 초원에 내려와 겨울을 나고 있다.',
+  'animal.bison.far': '들소 떼는 먼 북쪽 풀밭에 있다.',
 
   // ── 물자, 병, 앎 ──
   'res.hide': '가죽', 'res.bear_hide': '곰 가죽', 'res.spear': '돌창', 'res.knife': '돌칼', 'res.net': '그물',
@@ -116,6 +118,7 @@ export const ch1Ko: Record<string, string> = {
   // ── 장부 행: 잡은 짐승 ──
   'row.catch.reindeer': '순록 {n}마리',
   'row.catch.red_deer': '붉은사슴 {n}마리',
+  'row.catch.bison': '들소 {n}마리',
   'row.catch.bear': '곰 {n}마리',
   'row.catch.wolves': '늑대 {n}마리',
 

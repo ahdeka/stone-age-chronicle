@@ -18,10 +18,8 @@ const base: MonthDef[] = [
   { id: 'ice', number: 2, season: 'winter', temp: 'frozen', firewoodPerDay: 20, woodPerWorkerDay: 3, weather: { cold_snap: 3, snow: 3, blizzard: 2, clear: 2 } },
 ];
 
-export const ch1Months: MonthDef[] = base.map((m) =>
-  // 겨울에는 얼음 낚시 지식 없이는 물고기를 못 잡는다
-  m.season === 'winter' ? { ...m, mods: [{ stat: 'yield.fish', op: 'add' as const, value: -1 }] } : m,
-);
+// 겨울 물고기는 수확표의 winter_fish(여울목)뿐이다. 예전 "겨울 fish −1"은 수확표에 fish가 없어 효과가 없어 지웠다 (S1 ⚑ 1차)
+export const ch1Months: MonthDef[] = base;
 
 /** 기본 시작: 녹는달 (봄, 3월) */
 export const CH1_START_MONTH_INDEX = 0;

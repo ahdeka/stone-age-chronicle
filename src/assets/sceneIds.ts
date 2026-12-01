@@ -32,6 +32,7 @@ export const SCENE_ID_LIST = [
   'sub.meat_rack',
   'sub.ice_hole',
   'sub.deer',
+  'sub.bison',
   'sub.elder_telling',
   'sub.hides',
   'ground.spring',

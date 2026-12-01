@@ -2,7 +2,7 @@
 
 import type { AgeBand, Hint, Id, Phase, Tier } from './common';
 import type { Condition, PersonQuery } from './condition';
-import type { Effect, StatKey, WhoRef } from './effect';
+import type { Effect, ModifierDef, StatKey, WhoRef } from './effect';
 
 /** 장면 레이어 조합. '{place}'는 방침 장소, '{camp}'는 거처, '{weather}'는 지금 날씨로 채운다 */
 export interface SceneSpec {
@@ -117,8 +117,8 @@ export interface PolicyTemplate {
   leaderFallback?: PersonQuery;
   /** 마을 일손 중 장작에 쓰는 비율을 고정한다 (없으면 장작 상황에 따라 자동) */
   firewoodShare?: number;
-  /** 이번 달 동안 걸리는 모디파이어 (예: 배급 줄이기) */
-  monthMods?: { stat: StatKey; op: 'add' | 'mul'; value: number }[];
+  /** 이번 달 동안 걸리는 모디파이어 (예: 배급 줄이기). when이 있으면 그 조건일 때만 (예: 달 턴 · 계절 턴 배율이 다른 전략) */
+  monthMods?: ModifierDef[];
   scene: SceneSpec;
   steps: Partial<Record<Phase, PolicyStep[]>>;
   /** 이 방침을 하면 자라는 지식 */

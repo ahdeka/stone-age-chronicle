@@ -4,7 +4,7 @@
 // 1년차 겨울 준비 둘(끌개 엮기 make_sled, 굴 다지기 cave_fortify → 저장 구덩이)은 1년차 작은 발전으로 남는다(2026-11-26 결정).
 // 다 지으면(그 지식을 얻으면) 끌개 칸 / 굴 다지기 칸에 절반을 선물한다(world.ts의 지식 grantEffects). 2년차부터는 칸으로만 진행한다.
 
-import type { Condition, EventOption, Narrative, PolicyStep, PolicyTemplate, TechTreeDef } from '../../../engine';
+import type { Condition, CostEntry, EventOption, Narrative, PolicyStep, PolicyTemplate, TechTreeDef } from '../../../engine';
 import { huntCosts, huntPower } from './policies';
 import { ch1Balance } from './balance';
 
@@ -112,27 +112,52 @@ function huntStage(difficulty: number): PolicyStep[] {
   ];
 }
 
+/** 들소 몰이 한 번 (S1 ⚑ 1차): 떼를 골짜기 끝으로 몬다. 한 마리 300kg이라 많이 잡을수록 다 지고 오지 못한다.
+ *  사슴 사냥보다 어렵고(난이도 5.6), 다치거나 죽을 몫이 크다 */
+const bisonCosts: CostEntry[] = [
+  { weight: 4, effects: [{ type: 'injure', who: { crew: 'front' }, ailment: 'fracture', severity: 2 }] },
+  { weight: 2, effects: [{ type: 'injure', who: { crew: 'random' }, ailment: 'claw', severity: 1 }] },
+  { weight: 2, effects: [{ type: 'death', who: { crew: 'front' }, cause: 'hunt' }] },
+  { weight: 2, effects: [{ type: 'goods', id: 'spear', delta: [-4, -2] }, { type: 'line', key: 'line.spears_broken' }] },
+];
+const bisonCatch = (lo: number, hi: number) => [{ type: 'catch' as const, animal: 'bison', count: [lo, hi] as const }];
+const bisonDrive: PolicyStep = {
+  kind: 'activity',
+  activity: {
+    power: huntPower(0.45),
+    difficulty: 5.6,
+    outcomes: {
+      triumph: { narrative: 'bison_good', effects: bisonCatch(3, 4) },
+      success: { narrative: 'bison_good', effects: bisonCatch(2, 3) },
+      costly: { narrative: 'bison_costly', effects: bisonCatch(1, 2) },
+      failure: { narrative: 'bison_bad', effects: bisonCatch(0, 1) },
+      disaster: { narrative: 'bison_bad', effects: [] },
+    },
+    costs: bisonCosts,
+  },
+};
+
 /** 칸이 여는 전략 (시험용, R4에서 본편으로) */
 export const ch1TechPolicies: PolicyTemplate[] = [
   {
-    // 돌창 손질 → 가까이서 큰 짐승 (겨울에도 나온다, 1년차 달 턴에도). 달 턴은 상순에 한 번 몰고 하순에 나르고,
-    // 계절 턴은 단계(달)마다 몬다
+    // 돌창 손질 → 들소 몰이 (S1 ⚑ 1차): 들소가 동쪽 초원에 내려와 있을 때(9월~2월)만. 달 턴은 상순에 한 번 몰고 하순에 나르고,
+    // 계절 턴은 초입에 한 번 몰고 나머지 단계는 나른다 (두 번 몰면 기본 수단보다 +27~41%로 넘친다)
     id: 'bison_drive',
     slot: 'food',
     turn: 'any',
     category: 'hunt',
-    appearsWhen: [cellDone('stone_spear')],
+    appearsWhen: [cellDone('stone_spear'), { type: 'animal', id: 'bison', state: ['near'] }],
     relevance: [{ when: [{ type: 'season', in: ['winter'] }], add: 10 }],
     priority: 45,
     cooldown: 0,
-    crew: { min: 4, max: 6, keepHome: 5, prefer: 'hunt' },
+    crew: { min: 5, max: 7, keepHome: 4, prefer: 'hunt' },
     place: 'east_steppe',
     leader: { seat: 'hunt_leader', ailing: false },
-    scene: { bg: '{place}', subjects: ['sub.deer', 'sub.hunters'], overlay: '{weather}' },
+    scene: { bg: '{place}', subjects: ['sub.bison', 'sub.hunters'], overlay: '{weather}' },
     steps: {
-      early: [huntStage(5.4)[0]!, { kind: 'carry', when: inSeasonTurn }],
-      mid: huntStage(5.4).map((s) => ({ ...s, when: inSeasonTurn })),
-      late: [{ ...huntStage(5.4)[0]!, when: inSeasonTurn }, { kind: 'carry' }],
+      early: [bisonDrive, { kind: 'carry', when: inSeasonTurn }],
+      mid: [{ kind: 'carry', when: inSeasonTurn }],
+      late: [{ kind: 'carry' }],
     },
   },
   {
@@ -151,15 +176,24 @@ export const ch1TechPolicies: PolicyTemplate[] = [
     steps: { early: huntStage(5.8), mid: huntStage(5.8), late: huntStage(5.8) },
   },
   {
-    // 갈돌 → 도토리 갈무리 (가을, 1년차에도)
+    // 갈돌 → 도토리 갈무리 (가을, 1년차에도): 떫은 도토리까지 우려 갈아 견과 줍기보다 많이 거둔다(S1 ⚑ 1차).
+    // 대가는 우려내고 볶는 장작(일손 몫 0.2). 달 턴은 견과가 있는 9~10월에만, 계절 턴은 가을 철
     id: 'acorn_grind',
     slot: 'food',
     turn: 'any',
     category: 'gather',
-    appearsWhen: [cellDone('grinding_stone'), { type: 'season', in: ['autumn'] }],
+    appearsWhen: [
+      cellDone('grinding_stone'),
+      { type: 'season', in: ['autumn'] },
+      { type: 'any', of: [{ type: 'turnKind', in: ['season'] }, { type: 'monthOfYear', in: ['fruit', 'reindeer'] }] },
+    ],
     priority: 52,
     cooldown: 0,
-    monthMods: [{ stat: 'yield.nuts', op: 'mul', value: 1.4 }],
+    firewoodShare: 0.2,
+    monthMods: [
+      { stat: 'yield.nuts', op: 'mul', value: 2.5, when: [{ type: 'turnKind', in: ['month'] }] },
+      { stat: 'yield.nuts', op: 'mul', value: 1.4, when: inSeasonTurn },
+    ],
     scene: { bg: '{camp}', subjects: ['sub.gatherers'], overlay: '{weather}' },
     steps: { early: [{ kind: 'narrate', narrative: 'acorn_grind' }] },
   },
@@ -172,9 +206,15 @@ export const ch1TechPolicies: PolicyTemplate[] = [
     appearsWhen: [cellDone('tent_repair'), { type: 'season', in: ['summer'] }],
     priority: 52,
     cooldown: 0,
+    // 강가 채집보다 물가에 붙어 물고기 · 풀을 더 거둔다 (S1 ⚑ 1차). 물고기 재고(300kg)가 빨리 준다
+    firewoodShare: 0.15,
     monthMods: [
-      { stat: 'yield.fish', op: 'mul', value: 1.4 },
-      { stat: 'yield.gather', op: 'mul', value: 1.1 },
+      { stat: 'yield.fish', op: 'mul', value: 3.4, when: [{ type: 'turnKind', in: ['month'] }] },
+      { stat: 'yield.gather', op: 'mul', value: 2.0, when: [{ type: 'turnKind', in: ['month'] }] },
+      { stat: 'yield.greens', op: 'mul', value: 1.8, when: [{ type: 'turnKind', in: ['month'] }] },
+      { stat: 'yield.fish', op: 'mul', value: 2.6, when: inSeasonTurn },
+      { stat: 'yield.gather', op: 'mul', value: 1.6, when: inSeasonTurn },
+      { stat: 'yield.greens', op: 'mul', value: 1.5, when: inSeasonTurn },
     ],
     scene: { bg: 'bg.river_ford', subjects: ['sub.gatherers'], overlay: '{weather}' },
     steps: { early: [{ kind: 'narrate', narrative: 'waterside_camp' }] },
@@ -193,7 +233,6 @@ export const ch1TechPolicies: PolicyTemplate[] = [
     monthMods: [
       { stat: 'ration.cap', op: 'mul', value: 0.9 },
       { stat: 'yield.gather', op: 'mul', value: 0.5 },
-      { stat: 'yield.fish', op: 'mul', value: 0.5 },
       { stat: 'yield.winter_fish', op: 'mul', value: 0.5 },
     ],
     // 위험 단서 = 저장분 ÷ 이 철 소비(90% 배급, 90일 × 0.9 = 81일치)
@@ -222,11 +261,23 @@ export const fenceOption: EventOption = {
 
 export const ch1TechNarratives: Narrative[] = [
   { id: 'acorn_grind', variants: [{ text: 'nar.acorn_grind.1' }] },
+  { id: 'bison_good', variants: [{ text: 'nar.bison_good.1' }, { text: 'nar.bison_good.2' }] },
+  { id: 'bison_costly', variants: [{ text: 'nar.bison_costly.1' }] },
+  { id: 'bison_bad', variants: [{ text: 'nar.bison_bad.1' }] },
   { id: 'waterside_camp', variants: [{ text: 'nar.waterside_camp.1' }] },
   { id: 'winter_stores', variants: [{ text: 'nar.winter_stores.1' }] },
 ];
 
 export const ch1TechKo: Record<string, string> = {
+  // 들소 몰이 (S1 ⚑ 1차). .season은 계절 턴 진행 서술(수치 없음)
+  'nar.bison_good.1': '{leader:은} {crew}명과 들소 떼를 마른 골짜기 끝으로 몰았다. 앞선 소 {caught:count}마리가 비탈에서 무릎을 꿇었다.',
+  'nar.bison_good.1.season': '{leader:은} 사냥꾼들과 들소 떼를 마른 골짜기 끝으로 몰았다. 앞선 소들이 비탈에서 무릎을 꿇었다.',
+  'nar.bison_good.2': '눈발 속에서 떼의 꼬리를 끊어 냈다. 들소 {caught:count}마리, 고기가 산처럼 쌓였다.',
+  'nar.bison_good.2.season': '눈발 속에서 떼의 꼬리를 끊어 냈다. 쓰러진 들소 곁에 고기가 산처럼 쌓였다.',
+  'nar.bison_costly.1': '들소 {caught:count}마리를 쓰러뜨렸지만, 성난 황소가 머리를 낮추고 사냥대 한가운데로 달려들었다.',
+  'nar.bison_costly.1.season': '들소를 쓰러뜨렸지만, 성난 황소가 머리를 낮추고 사냥대 한가운데로 달려들었다.',
+  'nar.bison_bad.1': '떼는 골짜기 앞에서 갑자기 방향을 틀었다. 밟힌 눈 위에 부러진 창 자루만 남았다.',
+  'nar.bison_bad.1.season': '떼는 골짜기 앞에서 갑자기 방향을 틀었다. 밟힌 눈 위에 부러진 창 자루만 남았다.',
   // 칸 이름 (장부·덕분에 줄의 출처 이름이기도 하다)
   'tech.stone_spear': '돌창 손질',
   'tech.sled': '끌개',

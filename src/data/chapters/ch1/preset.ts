@@ -110,6 +110,7 @@ export const ch1SpringPreset: StartPreset = {
     wolves: { state: 'roaming', known: true, vars: {} },
     bear: { state: 'active', at: 'north_forest', known: false, vars: {} },
     red_deer: { state: 'scattered', known: false, vars: {} },
+    bison: { state: 'far', known: true, vars: {} },
     fish: { state: 'running', known: true, vars: {} },
   },
   knowledge: [],
@@ -176,6 +177,7 @@ export const ch1Year1FebPreset: StartPreset = {
     wolves: { state: 'roaming', known: true, vars: {} },
     bear: { state: 'denning', at: 'north_cave', known: false, vars: {} },
     red_deer: { state: 'scattered', known: false, vars: {} },
+    bison: { state: 'near', at: 'east_steppe', known: true, vars: {} },
     fish: { state: 'scarce', known: true, vars: {} },
   },
   knowledge: ['fur_clothes', 'ice_fishing', 'meat_drying', 'sled'],
@@ -213,6 +215,7 @@ export const ch1AutumnPreset: StartPreset = {
     wolves: { state: 'near_camp', at: 'river_bend', known: true, vars: { hunger: 1 } },
     bear: { state: 'active', at: 'north_cave', known: false, vars: {} },
     red_deer: { state: 'scattered', known: false, vars: {} },
+    bison: { state: 'near', at: 'east_steppe', known: true, vars: {} },
     fish: { state: 'scarce', known: true, vars: {} },
   },
 };

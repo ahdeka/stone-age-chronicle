@@ -693,6 +693,29 @@ export function SubIceHole() {
   );
 }
 
+/** 들소 떼 (사슴보다 육중하다: 어깨 혹, 낮게 숙인 머리, 짧게 굽은 뿔) */
+export function SubBison() {
+  const herd = [
+    { x: 760, y: 404, k: 1.5 },
+    { x: 900, y: 396, k: 1.25 },
+    { x: 1020, y: 408, k: 1.4 },
+  ];
+  return (
+    <g className={s.herd}>
+      {herd.map(({ x, y, k }) => (
+        <g key={x} transform={`translate(${x} ${y}) scale(${k})`}>
+          {/* 몸: 머리(왼쪽, 낮게) → 어깨 혹 → 등 → 엉덩이 → 짧은 다리 */}
+          <path d="M-4 -10 L-9 -17 Q-8 -27 3 -30 Q13 -50 34 -48 Q52 -46 66 -37 Q80 -33 84 -22 L84 -13 L81 0 L75 0 L74 -11 L63 -12 L61 0 L55 0 L56 -13 L30 -14 L27 0 L21 0 L20 -14 L13 -14 L11 0 L5 0 L6 -12 Q1 -4 -4 -10 Z" fill="#100d0a" />
+          <path className={s.ln} d="M-9 -17 Q-8 -27 3 -30 Q13 -50 34 -48 Q52 -46 66 -37 Q80 -33 84 -22 M84 -21 q7 4 4 13" />
+          <circle cx="-2" cy="-22" r="1.6" fill="#e0a15a" />
+          {/* 짧게 굽은 뿔과 수염 */}
+          <path className={s.lnBone} d="M1 -29 q-5 -6 -1 -11 M8 -31 q1 -6 6 -8 M-3 -10 q1 7 6 9" />
+        </g>
+      ))}
+    </g>
+  );
+}
+
 /** 붉은사슴 */
 export function SubDeer() {
   return (

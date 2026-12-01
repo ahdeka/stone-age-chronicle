@@ -668,7 +668,48 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
   const tribeNames = new Set(def.presets.flatMap((pr) => pr.presentation.nameSuggestions.map((k) => strings[k] ?? '')).filter(Boolean));
   for (const [key, text] of Object.entries(strings)) issues.push(...notationIssues(key, text, tribeNames));
 
+  // ── 효과 0인 수확 스탯 (S1 ⚑ 1차: 얼음 낚시가 겨울 수확표에 없는 fish를 올리고 있었다) ──
+  for (const d of deadYieldMods(def)) warn(d.where, d.msg);
+
   return issues;
+}
+
+/** 조건 목록이 허락하는 철 (최상위 'season' · 'monthOfYear' 조건만 본다, 없으면 모든 철) */
+function seasonsAllowed(def: ChapterDefinition, cs: readonly Condition[] | undefined): Set<Id> {
+  let out = new Set<Id>(def.seasons);
+  for (const c of cs ?? []) {
+    let s: Set<Id> | undefined;
+    if (c.type === 'season') s = new Set(c.in);
+    if (c.type === 'monthOfYear') s = new Set(def.calendar.months.filter((m) => c.in.includes(m.id)).map((m) => m.season));
+    if (s) out = new Set([...out].filter((x) => s!.has(x)));
+  }
+  return out;
+}
+
+/**
+ * 전략 · 지식 · 시설 · 발전 칸이 올리는 수확 스탯(yield.<수확>) 중, 걸릴 수 있는 철 모두에서 어느 장소의 수확표에도
+ * 그 수확이 없는 것 (효과 0). 철은 모디파이어의 when과 전략의 등장 조건(최상위 season · monthOfYear)으로 좁힌다
+ */
+export function deadYieldMods(def: ChapterDefinition): { where: string; msg: string }[] {
+  const out: { where: string; msg: string }[] = [];
+  const yields = new Set(def.yields.map((y) => y.id));
+  const inTable = (y: Id, season: Id) => def.places.some((p) => (p.yields as Record<Id, Record<Id, number> | undefined>)[season]?.[y] !== undefined);
+  const check = (where: string, mods: readonly { stat: string; when?: Condition[] }[] | undefined, outer?: readonly Condition[]) => {
+    const base = seasonsAllowed(def, outer);
+    for (const m of mods ?? []) {
+      if (!m.stat.startsWith('yield.')) continue;
+      const y = m.stat.slice('yield.'.length);
+      if (!yields.has(y)) continue;
+      const own = seasonsAllowed(def, m.when);
+      const seasons = [...base].filter((s) => own.has(s));
+      if (seasons.length > 0 && !seasons.some((s) => inTable(y, s))) out.push({ where, msg: `${m.stat}를 올리지만 걸리는 철(${seasons.join(', ')})의 수확표에 ${y}가 없다 (효과 0)` });
+    }
+  };
+  for (const p of def.content.policies) check(`policy.${p.id}`, p.monthMods, p.appearsWhen);
+  for (const k of def.knowledge) check(`knowledge.${k.id}`, k.mods);
+  for (const f of def.facilities) check(`facility.${f.id}`, f.mods);
+  for (const c of def.tech.cells) check(`tech.${c.id}`, c.mods);
+  return out;
 }
 
 /** 화면 정보용 키: 아라비아 숫자만 쓴다 (우리말 수 서식 금지) */

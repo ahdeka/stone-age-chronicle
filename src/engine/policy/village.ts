@@ -5,6 +5,7 @@ import type { Amount, BoundPolicy, ChapterDefinition, Effect, GameState, Id, Sta
 import { PHASES } from '../types';
 import { findPolicy } from '../core/lookup';
 import { countWorking } from './plan';
+import { allTrue } from '../conditions/evaluate';
 
 export type VillageEffect =
   /** 일할 사람 n명이 이 일을 한다 (식량·마을 살림에서 빠진다) */
@@ -45,7 +46,8 @@ export function villageEffects(def: ChapterDefinition, state: GameState, cand: B
     out.push({ k: 'boost', from, to: from + add });
   }
 
-  for (const m of p.monthMods ?? []) {
+  const mods = (p.monthMods ?? []).filter((m) => !m.when || allTrue(def, state, m.when));
+  for (const m of mods) {
     if (m.op !== 'mul') continue;
     if (m.stat === 'ration.cap') {
       // 고른 배급은 "감축" 단계: 계절 턴은 단계 끝에 한 번(stageCohesion), 1년차는 순마다(cohesionPerPhase)
@@ -56,7 +58,7 @@ export function villageEffects(def: ChapterDefinition, state: GameState, cand: B
   }
   // 같은 배율이 여러 수확 스탯에 걸리면(아무것도 하지 않음: 채집·물고기·나물·견과 ×1.1) 하나로: 대표 스탯은 첫 스탯
   const seen = new Set<number>();
-  for (const m of p.monthMods ?? []) {
+  for (const m of mods) {
     if (m.op !== 'mul' || m.stat === 'ration.cap') continue;
     const pct = Math.round((m.value - 1) * 100);
     const isYield = m.stat.startsWith('yield.') && m.stat !== 'yield.wood';

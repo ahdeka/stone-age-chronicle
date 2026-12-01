@@ -621,8 +621,12 @@ export const ch1Policies: PolicyTemplate[] = [
     relevance: [{ when: [{ type: 'knowledge', id: 'ice_fishing' }], add: 20 }],
     priority: 30,
     cooldown: 0,
-    firewoodShare: 0.45,
-    monthMods: [{ stat: 'yield.fish', op: 'add', value: 0.5 }],
+    firewoodShare: 0.25,
+    // 구멍만 뚫으면 여울목 물고기 ×1.3, 얼음 낚시를 알면 ×1.8을 더 (S1 ⚑ 1차: 예전 yield.fish +0.5는 효과 0)
+    monthMods: [
+      { stat: 'yield.winter_fish', op: 'mul', value: 1.3 },
+      { stat: 'yield.winter_fish', op: 'mul', value: 1.8, when: [{ type: 'knowledge', id: 'ice_fishing' }] },
+    ],
     scene: { bg: 'bg.river_ford', subjects: ['sub.ice_hole', 'sub.gatherers'], overlay: '{weather}' },
     steps: { early: [{ kind: 'narrate', narrative: 'ice_hole_month' }] },
   },

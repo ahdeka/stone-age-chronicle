@@ -46,6 +46,7 @@ export const manifest: Record<SceneId, SceneAsset> & Record<string, SceneAsset |
   'sub.meat_rack': { kind: 'subject', svg: L.SubMeatRack },
   'sub.ice_hole': { kind: 'subject', svg: L.SubIceHole },
   'sub.deer': { kind: 'subject', svg: L.SubDeer },
+  'sub.bison': { kind: 'subject', svg: L.SubBison },
   'sub.elder_telling': { kind: 'subject', svg: L.SubElderTelling },
   'sub.hides': { kind: 'subject', svg: L.SubHides },
   // 계절 지면

@@ -80,7 +80,8 @@ export const ch1Places: PlaceDef[] = [
       spring: { gather: 5, fish: 2, fish_run: 10, eggs: 6, greens: 6 },
       summer: { gather: 4, fish: 3, greens: 12 },
       autumn: { gather: 4, fish: 1.5, nuts: 12, snare: 6 },
-      winter: { gather: 1, winter_fish: 6.5, snare: 6 },
+      // winter_fish 2.5 (S1 ⚑ 1차, 2026-12-01): 얼음 낚시 지식이 ×2.0 (예전 6.5는 지식 연결이 끊긴 채로 맞춘 값)
+      winter: { gather: 1, winter_fish: 2.5, snare: 6 },
     },
     stockMax: { gather: 400, fish: 300, fish_run: 1600, eggs: 500, greens: 2500, nuts: 2000, snare: 900, winter_fish: 900 },
     recoverPerMonth: 0.3,
@@ -144,6 +145,18 @@ export const ch1Animals: AnimalDef[] = [
     meatKg: 90,
     foodKind: 'raw_meat',
     goods: { hide: 1 },
+  },
+  {
+    // 들소: 가을(9월)에 동쪽 초원으로 내려와 겨울을 나고, 봄(3월)에 떠난다. 한 마리 고기 300kg — 무리가 다 지고 오지 못한다
+    id: 'bison',
+    states: ['far', 'near'],
+    schedule: [
+      { month: 'fruit', to: 'near', chance: 1, at: 'east_steppe' },
+      { month: 'thaw', to: 'far', chance: 1, at: null },
+    ],
+    meatKg: 300,
+    foodKind: 'raw_meat',
+    goods: { hide: 2 },
   },
   {
     // 봄 물고기 떼: 얼음이 풀리면 강을 거슬러 오른다
@@ -235,7 +248,8 @@ export const ch1Knowledge: KnowledgeDef[] = [
   },
   // 1년차 굴 다지기(저장 구덩이)를 마치면 굴 다지기 칸에 절반 (§B3.6)
   { id: 'storage_pit', need: 3, grantEffects: [{ type: 'tech', id: 'cave_fortify', gift: 0.5 }], mods: [{ stat: 'cache.raid', op: 'mul', value: 0.3 }, { stat: 'spoil.mul', op: 'mul', value: 0.85 }] },
-  { id: 'ice_fishing', need: 2, mods: [{ stat: 'yield.fish', op: 'add', value: 1, when: [{ type: 'season', in: ['winter'] }] }] },
+  // 얼음 낚시: 겨울 여울목 물고기 ×2.0 (S1 ⚑ 1차: 예전 yield.fish +1은 겨울 수확표에 fish가 없어 효과 0이었다)
+  { id: 'ice_fishing', need: 2, mods: [{ stat: 'yield.winter_fish', op: 'mul', value: 2, when: [{ type: 'season', in: ['winter'] }] }] },
   { id: 'fur_clothes', need: 3, mods: [{ stat: 'firewood.burnMul', op: 'mul', value: 0.8 }] },
 ];
 

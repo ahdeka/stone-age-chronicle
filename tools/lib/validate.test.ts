@@ -2,12 +2,27 @@ import { describe, expect, it } from 'vitest';
 import { chapters, commonStrings } from '../../src/data/registry';
 import { ch1, tweakDef } from '../../src/test/fixtures';
 import { SCENE_IDS } from '../../src/assets/sceneIds';
-import { notationIssues, uncoveredSeasons, validate } from './validate';
+import { deadYieldMods, notationIssues, uncoveredSeasons, validate } from './validate';
 
 const strings = { ...commonStrings.ko, ...chapters['ch1']!.strings.ko };
 const msgs = (def: Parameters<typeof validate>[0], s = strings) => validate(def, s).map((i) => `${i.level}:${i.where}:${i.msg}`);
 
 describe('콘텐츠 검증기', () => {
+  it('효과 0인 수확 스탯: 걸리는 철의 수확표에 없는 수확을 올리면 경고 (S1 ⚑ 1차, 예전 얼음 낚시)', () => {
+    expect(deadYieldMods(ch1)).toEqual([]);
+    const def = tweakDef((d) => {
+      d.knowledge.find((k) => k.id === 'ice_fishing')!.mods = [{ stat: 'yield.fish', op: 'add', value: 1, when: [{ type: 'season', in: ['winter'] }] }];
+      d.content.policies.find((p) => p.id === 'ice_hole_fishing')!.monthMods = [{ stat: 'yield.fish', op: 'add', value: 0.5 }];
+      // 여름에만 나오는 전략이 견과(가을)를 올린다
+      d.content.policies.find((p) => p.id === 'waterside_camp')!.monthMods = [{ stat: 'yield.nuts', op: 'mul', value: 2 }];
+    });
+    const m = msgs(def).filter((x) => x.includes('효과 0'));
+    expect(m.some((x) => x.startsWith('warn:knowledge.ice_fishing:') && x.includes('winter'))).toBe(true);
+    expect(m.some((x) => x.startsWith('warn:policy.ice_hole_fishing:'))).toBe(true);
+    expect(m.some((x) => x.startsWith('warn:policy.waterside_camp:') && x.includes('yield.nuts'))).toBe(true);
+    expect(m).toHaveLength(3);
+  });
+
   it('실제 1장 콘텐츠는 오류가 없다', () => {
     expect(validate(chapters['ch1']!.definition, strings).filter((i) => i.level === 'error')).toEqual([]);
   });
