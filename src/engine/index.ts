@@ -14,6 +14,7 @@ export { tierProbabilities, successChance, triCdf, tierOf } from './outcome/tier
 export { LEFTOVER_OPTIONS, leftoverAvailable } from './month/month';
 export { serialize, deserialize, SAVE_FORMAT } from './save/save';
 export { SAVE_VERSION } from './save/version';
+export { replayCommands, type ReplayResult } from './save/replay';
 export { seedToState, nextFloat, nextInt, chance, weightedIndex, shuffled, cloneRng } from './rng/rng';
 export { playMonth, playMonths, playTurn, playTurns, availableOptions, firstChoice, candidatesBySlot, idleCandidate, planWith, type Strategy } from './headless';
 export { coldestMonthFirewood, cohesionBand, crewSplit, ailingCount, monthStartOf } from './display';

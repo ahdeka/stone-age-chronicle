@@ -2,6 +2,7 @@
 
 import type { ChapterDefinition, GameState } from '../types';
 import { SAVE_VERSION } from './version';
+import { turnEndStats } from '../month/month';
 
 export const SAVE_FORMAT = 'stone-age-chronicle-save';
 /** 재설계 이후의 세이브 구분자. 이전 설계(카드 방식)의 세이브를 확실히 거부하기 위해 둔다 */
@@ -186,6 +187,16 @@ export const migrations: Record<number, Migration> = {
       cooldowns,
       work: { ...work, plan, candidates },
     };
+  },
+  /** v8 → v9: 명령 기록을 빈 채로 둔다(complete false: 이 판은 기록으로 다시 만들 수 없다).
+   *  턴 기록의 결속 · 굶은 날은 모른다 — 정산 화면에서 저장한 판이면 마지막 턴만 지금 값으로 채운다 */
+  8: (st) => {
+    const history = Array.isArray(st['history']) ? [...(st['history'] as Rec[])] : [];
+    const last = history[history.length - 1];
+    if (last && (st['step'] === 'settlement' || st['step'] === 'ended')) {
+      history[history.length - 1] = { ...turnEndStats(st as unknown as GameState), ...last };
+    }
+    return { ...st, history, commands: { complete: false, list: [] } };
   },
 };
 

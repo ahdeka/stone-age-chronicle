@@ -38,6 +38,13 @@ function applyDebug(def: ChapterDefinition, s: GameState, d: DebugOp): string | 
  * 오류를 돌려줄 때 상태는 바뀌지 않았다. 시뮬레이터처럼 복제 비용을 아끼려는 곳에서만 직접 쓴다.
  */
 export function applyCommand(def: ChapterDefinition, s: GameState, cmd: Command): string | undefined {
+  const err = dispatch(def, s, cmd);
+  // 받아들인 명령만 남긴다 (거부된 명령은 상태를 바꾸지 않았다). 다시 넣기: replayCommands
+  if (!err) s.commands.list.push(structuredClone(cmd));
+  return err;
+}
+
+function dispatch(def: ChapterDefinition, s: GameState, cmd: Command): string | undefined {
   if (s.chapterId !== def.id) return 'error.chapterMismatch';
   if (s.step === 'ended') return 'error.gameEnded';
   switch (cmd.type) {

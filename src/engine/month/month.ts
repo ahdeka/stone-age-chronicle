@@ -628,6 +628,7 @@ function settle(def: ChapterDefinition, state: GameState): void {
     turn: state.turn,
     kind: w.turn.kind,
     firstMonth: w.turn.firstMonth,
+    ...turnEndStats(state),
     policyIds: policies.map((p) => p.id),
     reports: w.reports,
     ledger: w.ledger,
@@ -641,6 +642,13 @@ function settle(def: ChapterDefinition, state: GameState): void {
     state.chronicle.push({ month: state.month, monthId: m.id, key: `ending.${ending.id}.chron` });
     state.step = 'ended';
   }
+}
+
+/** 턴 끝 결속과 굶은 날 (기록용, 소수 첫째 자리) */
+export function turnEndStats(state: GameState): { cohesion: number; hunger: { p50: number; max: number } } {
+  const xs = living(state).map((p) => p.hungerDays).sort((a, b) => a - b);
+  const r = (x: number) => Math.round(x * 10) / 10;
+  return { cohesion: r(state.cohesion), hunger: { p50: r(xs[Math.floor((xs.length - 1) / 2)] ?? 0), max: r(xs[xs.length - 1] ?? 0) } };
 }
 
 /** 같은 자원·출처의 행을 합친다 (숫자 변수도 더한다) */

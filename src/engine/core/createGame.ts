@@ -101,6 +101,7 @@ export function createGame(def: ChapterDefinition, opts: NewGameOptions): GameSt
     history: [],
     chronicle: [],
     seq: 0,
+    commands: { complete: true, list: [] },
   };
   if (preset.techDone?.length) presetCellsDone(def, state, preset.techDone);
   if (preset.research) presetResearch(def, state, preset.research);

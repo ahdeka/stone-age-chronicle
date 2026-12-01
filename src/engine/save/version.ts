@@ -7,5 +7,6 @@
  *  5: 3차 화면 — work.start에 며칠치·결속·일손·아픈 사람·다친 사람 (진행 화면의 "월초 기준", 이달의 결과의 증감)
  *  6: B 방향 R1 — 턴(state.turn, work.turn, 계절 턴), 발전 칸 상태(tech), 인물 줄기(arcs), 턴별 기록(history의 turn·kind·firstMonth)
  *  7: R1-b — 쿨다운을 턴 단위로 (달 단위였던 계절 턴 세이브의 값을 바꾼다), 발전 나무
- *  8: S1 — 연구(state.research), 칸 진척 단위 철 → 일, 칸 전략 → 연구 항목, 발전 칸 → 마을 일 칸 */
-export const SAVE_VERSION = 8;
+ *  8: S1 — 연구(state.research), 칸 진척 단위 철 → 일, 칸 전략 → 연구 항목, 발전 칸 → 마을 일 칸
+ *  9: S1 ⚑ 1차 — 명령 기록(state.commands), 턴 기록의 결속 · 굶은 날(history의 cohesion · hunger) */
+export const SAVE_VERSION = 9;

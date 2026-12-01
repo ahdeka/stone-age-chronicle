@@ -4,6 +4,7 @@ import type { Hint, Id, Label, RngState, Sex, Tier } from './common';
 import type { Condition } from './condition';
 import type { ModifierDef } from './effect';
 import type { EventSlot, PolicySlot, SceneSpec } from './content';
+import type { Command } from './command';
 
 export interface Ailment {
   kind: Id;
@@ -275,6 +276,9 @@ export interface MonthReport {
   kind: TurnKind;
   /** 턴의 첫 달 */
   firstMonth: number;
+  /** 턴 끝 결속과 산 사람의 굶은 날(가운데 값 · 가장 큰 값, 소수 첫째 자리) (세이브 v9. 그 전 기록에는 없다) */
+  cohesion?: number;
+  hunger?: { p50: number; max: number };
   /** 고른 전략 id (plan 순서) */
   policyIds: Id[];
   reports: PhaseReport[];
@@ -380,4 +384,12 @@ export interface GameState {
   chronicle: ChronicleEntry[];
   ending?: { id: Id; kind: string; month: number };
   seq: number;
+  /** 엔진에 들어간 명령 기록 (세이브 v9). 같은 시드 · 프리셋 · 부족 이름으로 새 판을 만들고 차례로 다시 넣으면 같은 상태가 된다 */
+  commands: CommandLog;
+}
+
+/** complete: 판을 만든 때부터 빠짐없이 남겼는가 (v9 전 세이브를 옮긴 판은 false) */
+export interface CommandLog {
+  complete: boolean;
+  list: Command[];
 }

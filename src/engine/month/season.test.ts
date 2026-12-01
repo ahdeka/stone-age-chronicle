@@ -171,7 +171,9 @@ describe('계절 턴의 결정론과 저장', () => {
     // 칸 상태는 비어 있다가 다음 턴 첫머리에 장 정의에서 만든다
     // 연구 목표는 진행 중 계획의 연구 항목에서 되살린다
     expect(m.research.carry).toBe(0);
-    expect({ ...m, tech: s.tech, research: s.research }).toEqual(s);
+    // 옮긴 판의 명령 기록은 빈 채로 시작한다 (v9, 다시 넣기 불가)
+    expect(m.commands.complete).toBe(false);
+    expect({ ...m, tech: s.tech, research: s.research, commands: s.commands }).toEqual(s);
     const y2 = toFirstSeason(ch1, m);
     expect(y2.work.turn.kind).toBe('season');
   });
