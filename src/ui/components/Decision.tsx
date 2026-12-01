@@ -270,10 +270,17 @@ function researchModel(tr: Translator, def: ChapterDefinition, s: GameState, tec
 }
 
 /** 고른 카드 기준 연구 한 줄 (미리보기): 목표 · 길 · 무리 · 쌓일 일, 이끄는 사람, 멈추는 까닭 */
-function researchStatus(tr: Translator, def: ChapterDefinition, s: GameState, ids: string[]): ResearchStatus {
+function researchStatus(tr: Translator, def: ChapterDefinition, s: GameState, ids: string[], major = false): ResearchStatus {
   const kind = s.work.turn.kind;
   if (researchClosed(def, s)) return { text: tr.t('ui.plan.research.closed') };
-  const r = previewPlan(def, s, ids).research;
+  const pv = previewPlan(def, s, ids);
+  const r = pv.research;
+  // 고른 조합으로 무리를 짤 수 없으면(전략 오류) 엔진은 연구 칸도 멈춤 까닭도 정하지 않는다
+  if (pv.error || (!r.stop && !r.cell)) {
+    if (!s.research?.target) return { text: tr.t(`ui.plan.research.none.${kind}`), warn: true };
+    if (s.research.target === 'rest') return { text: tr.t('ui.plan.research.restLine') };
+    return { text: tr.t('ui.plan.research.unsettled') };
+  }
   const stop = r.stop;
   if (stop?.reason === 'none' || stop?.reason === 'done') return { text: tr.t(`ui.plan.research.none.${kind}`), warn: true };
   if (stop?.reason === 'rest') return { text: tr.t('ui.plan.research.restLine') };
@@ -295,7 +302,9 @@ function researchStatus(tr: Translator, def: ChapterDefinition, s: GameState, id
   // 이번 턴이 끝나면 될 % (남은 일까지, 내부 단위 "일"은 보이지 않는다)
   const to = Math.min(100, Math.floor(((v.progress + Math.min(r.work, r.remaining)) / v.work) * 100 + 1e-6));
   const run = tr.t('ui.plan.research.run', { cell: cellName(tr, cellId), pct: cellPct(v), to, n: r.crew });
-  const text = r.target && r.target !== 'rest' && r.target !== cellId ? `${tr.t('ui.plan.research.path', { target: cellName(tr, r.target), cell: cellName(tr, cellId) })} · ${run}` : run;
+  const line = r.target && r.target !== 'rest' && r.target !== cellId ? `${tr.t('ui.plan.research.path', { target: cellName(tr, r.target), cell: cellName(tr, cellId) })} · ${run}` : run;
+  // 큰 일을 고른 턴에도 남는 사람으로 연구는 이어진다 (§C2.1)
+  const text = major ? `${tr.t('ui.plan.research.duringMajor')} · ${line}` : line;
   const leader = personName(tr, s, r.leader);
   return { text, ...(leader ? { leader: tr.t(`ui.plan.research.leader.${kind}`, { name: leader }) } : {}) };
 }
@@ -392,7 +401,9 @@ function policyModel(tr: Translator, def: ChapterDefinition, s: GameState): Deci
       research: researchModel(tr, def, s, tech),
       researchStatus: (ids) => {
         const food = ids.find((id) => slotOf(id) === 'food' || slotOf(id) === 'major') ?? firstFood;
-        const rest = ids.filter((id) => id !== food);
+        // 큰 일은 식량 + 마을 일 두 칸을 함께 쓴다: 마을 일을 붙이면 error.planMajorAlone (S1 ⚑ 1차 10월 큰 일 오류)
+        if (food && slotOf(food) === 'major') return researchStatus(tr, def, s, [food], true);
+        const rest = ids.filter((id) => id !== food && slotOf(id) !== 'major');
         return researchStatus(tr, def, s, food ? [food, ...(rest.length ? rest : idle ? [idle] : [])] : ids);
       },
     },

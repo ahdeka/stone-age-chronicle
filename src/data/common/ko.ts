@@ -481,6 +481,8 @@ export const commonKo: Record<string, string> = {
   'ui.plan.research.stop.person.season': '{name:은} 이번 철 {policy:을} 이끈다 · 연구는 멈춘다',
   'ui.plan.research.stop.nobody': '{cell} 연구를 이끌 사람이 없다 · 연구는 멈춘다',
   'ui.plan.research.stop.crew': '연구할 사람이 없다 · 일할 사람 {n}명',
+  'ui.plan.research.duringMajor': '큰 일 중에도 남는 사람으로 연구는 이어진다',
+  'ui.plan.research.unsettled': '고른 전략으로는 무리를 짤 수 없다 · 연구 무리도 정하지 못한다',
   'ui.plan.research.doneNotice': '{cell:이} 켜졌다 · 다음 연구 목표를 고른다',
   'ui.plan.research.card.now': '지금 목표',
   'ui.plan.research.card.branch': '{branch} · {n}번째',
