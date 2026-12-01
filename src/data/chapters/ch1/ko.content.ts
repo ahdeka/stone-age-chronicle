@@ -48,7 +48,7 @@ export const ch1ContentKo: Record<string, string> = {
   'preset.grey_river_autumn.chronicle': '서리 내린 잿빛강 굽이에서, {tribe} {pop}명이 첫 겨울을 앞두고 있었다.',
   // ── 숨은 개발용 시작: 1년차 2월 (?preset=year1_feb, S1-c) ──
   'preset.year1_feb.intro.1': '얼음달이다. 잿빛강은 아직 단단히 얼어 있다.',
-  'preset.year1_feb.intro.2': '천막 {tents:count}채, {pop}명. 고기 자루는 거의 비었다.',
+  'preset.year1_feb.intro.2': '천막 {tents:count}채, {pop}명. 고기 자루는 비었고 견과 몇 자루가 남았다.',
   'preset.year1_feb.intro.3': '남은 식량은 {days:days}. 첫 겨울의 마지막 달이다.',
   'preset.year1_feb.intro.4': '당신은 {tribe}의 족장이다.',
   'preset.year1_feb.tagline': '첫 겨울의 끝. 이 달을 넘기면 한 철씩 앞을 내다본다.',

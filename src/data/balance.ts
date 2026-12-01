@@ -37,5 +37,6 @@ export const commonBalance = {
       { min: 0, id: 'broken' },
     ],
     maxNews: 3,
+    durableSpoilMild: 0.01,
   },
 } satisfies Partial<ChapterBalance>;

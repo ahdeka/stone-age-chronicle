@@ -23,6 +23,13 @@ import {
   researchClosed,
   researchPath,
   villageEffects,
+  living,
+  policyDurable,
+  probeTurn,
+  turnEat,
+  winterPrep,
+  winterPrepShown,
+  type ProbeResult,
   type BoundPolicy,
   type CellView,
   type TechView,
@@ -78,6 +85,10 @@ export interface Choice {
   /** 칸 카드의 무리 줄: "1철 · 3명 · 바위 또는 이끼" / 비용을 이미 냈으면 짧게 "2명 · 노을 또는 버들" */
   cellCrew?: string;
   cellCrewShort?: string;
+  /** 식량 카드의 예상 수확 한 줄 (S1-d B6): "예상 수확 약 1,220kg · 한 달 먹는 양 약 1,000kg" */
+  est?: string;
+  /** 오래 가는 식량 (견과 · 말린 것): "잘 안 상함" 이름표 */
+  durable?: boolean;
 }
 
 
@@ -90,7 +101,7 @@ export interface PlanModel {
   /** 고른 카드들의 일할 사람 (전체, 식량 무리, 발전 무리, 마을, 족장과 노인) */
   labor: (ids: string[]) => PlanLabor;
   /** 발전 카드의 대가 한 줄과 막힘 이유, 식량 대가 kg: 지금 고른 식량 전략 기준 */
-  growthMeta: (foodId: string | undefined, growthId: string) => { meta: string; blocked?: string; kg?: number };
+  growthMeta: (foodId: string | undefined, growthId: string) => { meta: string; blocked?: string; kg?: number; extra?: string[] };
   /** 고른 발전 칸의 아래 줄 대가 글 (칸 전략만, R2-b-2): "가죽 6장 · 3명이 한 철 마을 일에서 빠진다 · 식량 약 −210kg · …" */
   growthFoot: (foodId: string | undefined, growthId: string) => string | undefined;
   /** 발전 나무 보기 (카드의 칸, 균형 규칙 한 줄, 숨은 칸 수) */
@@ -147,6 +158,51 @@ export interface DecisionModel {
 
 const opt = (tr: Translator, key: string) => (tr.has(key) ? tr.t(key) : undefined);
 
+/** 이번 턴을 돌려 본 결과 (S1-d B6 · B7). 상태(불변 객체)마다 기억해 다시 그릴 때 다시 돌리지 않는다 */
+const probeCache = new WeakMap<GameState, Map<string, ProbeResult[]>>();
+/** 카드 예상 수확을 재는 횟수 (5장 × 4번 ≈ 80ms, S1-d 측정) */
+export const ESTIMATE_SAMPLES = 4;
+function probe(def: ChapterDefinition, s: GameState, uids: string[], k = ESTIMATE_SAMPLES): ProbeResult[] {
+  let m = probeCache.get(s);
+  if (!m) probeCache.set(s, (m = new Map()));
+  const key = `${uids.join(',')}#${k}`;
+  let r = m.get(key);
+  if (!r) m.set(key, (r = probeTurn(def, s, uids, k)));
+  return r;
+}
+
+const round = (x: number, step: number) => Math.max(0, Math.round(x / step) * step);
+
+/** 식량 카드 예상 수확 (B6): 사냥은 폭(가장 적은 · 가장 많은 값), 그 밖은 평균. 한 달(계절 턴은 한 철) 먹는 양과 함께 */
+function estimateText(tr: Translator, def: ChapterDefinition, s: GameState, uids: string[], hunt: boolean): string | undefined {
+  const r = probe(def, s, uids);
+  if (r.length === 0) return undefined;
+  const xs = r.map((x) => x.income);
+  const est = hunt
+    ? tr.t('ui.plan.est.range', { lo: round(Math.min(...xs), 50), hi: round(Math.max(...xs), 50) })
+    : tr.t('ui.plan.est.one', { kg: round(xs.reduce((a, x) => a + x, 0) / xs.length, 10) });
+  return `${est} · ${tr.t(`ui.plan.est.eat.${s.work.turn.kind}`, { kg: round(turnEat(def, s), 10) })}`;
+}
+
+/** 겨울 준비 칩 (B1): 모자랄 양 또는 넉넉, 팝오버에 계산 세 줄 */
+export function winterChip(tr: Translator, def: ChapterDefinition, s: GameState): Chip | undefined {
+  if (!winterPrepShown(def, s)) return undefined;
+  const w = winterPrep(def, s);
+  const detail = [
+    tr.t('ui.chip.winter.eat', { kg: round(w.eat, 10), months: w.months, n: living(s).length }),
+    tr.t('ui.chip.winter.stores', { kg: Math.round(w.stores) }),
+    tr.t('ui.chip.winter.harvest', { kg: round(w.harvest, 10) }),
+  ];
+  return w.short > 0
+    ? { text: tr.t('ui.chip.winter.short', { kg: round(w.short, 10) }), tone: 'warn', detail }
+    : { text: tr.t('ui.chip.winter.ok'), tone: 'good', detail };
+}
+
+/** 굶은 날이 쌓인 사람 중 가장 많은 날 (없으면 0) */
+export function hungerNow(s: GameState): number {
+  return Math.max(0, ...living(s).map((p) => p.hungerDays));
+}
+
 /** 팝업 머리의 기본 칩 (식량 · 장작 · 날씨) + 위험·기회 칩.
  *  계절 턴 한가운데의 사건은 단계 시작 때 값(work.stageStart)을 쓴다: 중간 정산은 이 칩으로만 보인다 (§B2.3, §B9 5번) */
 function keyChips(tr: Translator, def: ChapterDefinition, s: GameState, slot?: string): Chip[] {
@@ -160,6 +216,9 @@ function keyChips(tr: Translator, def: ChapterDefinition, s: GameState, slot?: s
     { text: tr.t('ui.chip.firewood', { kg: Math.round(wood) }), tone: woodDays < def.balance.ui.firewoodWarnDays ? 'warn' : 'normal', base: true },
     { text: weatherSummary(tr, s), tone: 'normal', base: true },
   ];
+  // 겨울 준비 칩 (S1-d B1): 위험이면 경고 칩 묶음 맨 앞에
+  const winter = slot === 'mid' ? undefined : winterChip(tr, def, s);
+  if (winter) chips.push(winter);
   // 위험·기회 칩 (늑대 무리, 곰, 물고기 떼 등)은 기본 칩 뒤에. 넘치면 팝업 머리에서 "외 n개"로 접힌다
   for (const ch of s.work.brief?.chips ?? []) chips.push({ text: lineText(tr, ch), tone: ch.tone });
   return chips;
@@ -331,8 +390,14 @@ function policyModel(tr: Translator, def: ChapterDefinition, s: GameState): Deci
   const idle = cands.find((c) => findPolicy(def, c.policyId).idle)?.uid;
 
   const tech = techView(def, s, (id) => tr.has(`tech.${id}.need`));
+  const ailing = living(s).filter((p) => p.ailments.length > 0).length;
   const choices: Choice[] = cands.map((cand) => {
     const p = findPolicy(def, cand.policyId);
+    // 식량 · 큰 일 카드의 예상 수확 (B6): 식량은 "아무것도 하지 않음"과 함께, 큰 일은 혼자
+    const est = p.slot === 'food' || p.slot === 'major' ? estimateText(tr, def, s, p.slot === 'major' || !idle ? [cand.uid] : [cand.uid, idle], p.category === 'hunt') : undefined;
+    const effects = p.slot === 'village' ? villageEffects(def, s, cand) : [];
+    // 돌보기 카드 (B5): 아픈 · 다친 사람 수와 일을 못 한다는 것
+    const sick = effects.some((e) => e.k === 'heal') && ailing > 0 ? tr.t('ui.village.sick', { n: ailing }) : undefined;
     const leader = cand.leaderId ? s.people[cand.leaderId] : undefined;
     const cell = p.tech ? tech.cells.find((c) => c.id === p.tech) : undefined;
     return {
@@ -358,7 +423,9 @@ function policyModel(tr: Translator, def: ChapterDefinition, s: GameState): Deci
       }),
       cost: opt(tr, `policy.${p.id}.cost`),
       // 마을 일은 실제 효과 한 줄 (S1-c), 그 밖은 사람 수
-      meta: p.slot === 'village' ? villageEffectText(tr, villageEffects(def, s, cand), s.work.turn.kind) : crewMeta(tr, def, s, cand),
+      meta: p.slot === 'village' ? [sick, villageEffectText(tr, effects, s.work.turn.kind)].filter(Boolean).join(' · ') : crewMeta(tr, def, s, cand),
+      ...(est ? { est } : {}),
+      ...((p.slot === 'food' || p.slot === 'major') && policyDurable(def, p.id) ? { durable: true } : {}),
       hint: cand.hint,
       scene: resolveSceneSpec(def, s, p.scene, cand.place ?? p.place ?? s.campPlace, s.work.weather[0] ?? ''),
       group: p.slot,
@@ -391,6 +458,17 @@ function policyModel(tr: Translator, def: ChapterDefinition, s: GameState): Deci
         if (!food) return { meta: base };
         const pv = previewPlan(def, s, [food, growthId]);
         if (pv.error) return { meta: base, blocked: planError(tr, s, pv) };
+        // 배급 줄이기 (B7, 계절 턴): 굶은 날이 쌓인 사람이 있으면 굶은 날 규칙과 이번 철 끝 굶은 날 어림 (규칙은 그대로)
+        const g = cands.find((x) => x.uid === growthId);
+        const rationJob = g && villageEffects(def, s, g).some((e) => e.k === 'ration');
+        if (rationJob && s.work.turn.kind === 'season' && hungerNow(s) >= 1) {
+          const r = probe(def, s, [food, growthId], 2);
+          const end = r.length ? r.reduce((a, x) => a + x.hungerMax, 0) / r.length : hungerNow(s);
+          const rr = def.balance.ration;
+          // 규칙은 카드 폭에 맞게 두 줄로 나눈다 (한 줄이면 1366px에서 두 줄 넘게 잘린다, S1-d 측정)
+          const rule = [tr.t('ui.village.hunger.rule.fed', { full: rr.recoverPerPhase }), tr.t('ui.village.hunger.rule.cut', { chosen: rr.chosenRecoverPerPhase })];
+          return { meta: base, extra: [...rule, tr.t('ui.village.hunger.end', { now: Math.round(hungerNow(s)), n: Math.round(end) })] };
+        }
         return { meta: base };
       },
       // 마을 일 카드에는 칸 대가 글이 없다 (연구 줄은 S1-c)

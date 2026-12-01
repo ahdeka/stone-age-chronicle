@@ -150,6 +150,9 @@ export const ch1Year2SpringPreset: StartPreset = {
 const F = 'preset.year1_feb';
 
 /** 숨은 개발용 시작: 1년차 2월(얼음달) 월초, 넘어가기 직전 (S1-c, DESIGN §C10 "year1_feb"). 개발 모드 주소 ?preset=year1_feb.
+ *  **S1-d 다시 잼 (2026-12-01)**: 발전이 연 식량 수단 · winter_fish 2.5 · 굶주림 규칙(B2) · 장작 몫(B3) · 도토리 2명 뒤 같은 명령으로
+ *  식량 p50 83kg = 2.9일치(p10 0 · p90 13.9일치, 견과 71kg), 장작 p50 970kg(p10 799 · p90 1,140, B3로 겨울에 장작을 덜 쌓음), 결속 p50 57.
+ *  인구 34 · 지식 넷(85판) · 갈돌 · 돌창 손질 67% · 끌개 50% · 가죽 3 · 그물 3은 같다. 아래는 S1-c 때 근거다.
  *  값은 S1 규칙(winter_fish 6.5, 계절 배율 봄 1.7 · 여름 1.2 · 가을 1.3 · 겨울 2.2)으로 돈 sure 100판의 게임 달 12 월초 p50
  *  (`npm run sim -- --games 100 --strategy sure --turns 12 --at-month 12`, 2026-11-30):
  *  34명(어른 18 · 노인 4 · 아이 12, 사망 p50 0), 식량 p50 3kg = 0.1일치(p10 0 · p90 12.6일치), 장작 p50 1,092kg, 결속 p50 56,
@@ -168,10 +171,10 @@ export const ch1Year1FebPreset: StartPreset = {
   },
   elapsedMonths: 11,
   people: ch1People,
-  food: [{ kind: 'dried_meat', kg: 3 }],
-  firewood: 1090,
+  food: [{ kind: 'nuts', kg: 83 }],
+  firewood: 970,
   goods: { hide: 3, bear_hide: 0, spear: 14, knife: 9, net: 3, willow_bark: 0 },
-  cohesion: 56,
+  cohesion: 57,
   animals: {
     reindeer: { state: 'south', known: true, vars: {} },
     wolves: { state: 'roaming', known: true, vars: {} },

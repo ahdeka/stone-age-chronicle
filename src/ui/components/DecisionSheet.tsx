@@ -19,6 +19,37 @@ export interface Chip {
   tone: 'warn' | 'normal' | 'good';
   /** 기본 칩(식량·장작·날씨): 늘 맨 앞에 보인다. 그 밖(위험·기회)은 뒤에, 넘치면 "외 n개"로 */
   base?: boolean;
+  /** 누르거나 마우스를 올리면 보이는 계산 줄 (겨울 준비 칩, S1-d B1) */
+  detail?: string[];
+}
+
+/** 칩 하나. 계산 줄이 있으면 누르거나 마우스를 올려 작은 팝오버로 본다 */
+export function ChipView({ c }: { c: Chip }) {
+  const [open, setOpen] = useState(false);
+  const cls = `${d.chip} ${c.tone === 'warn' ? d.chipWarn : c.tone === 'good' ? d.chipGood : ''}`;
+  const body = (
+    <>
+      {c.tone === 'warn' && <span aria-hidden="true">! </span>}
+      {c.text}
+    </>
+  );
+  if (!c.detail?.length) return <span className={cls}>{body}</span>;
+  return (
+    <span className={d.moreWrap} onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
+      <button type="button" className={`${cls} ${d.detailChip}`} aria-expanded={open} onClick={() => setOpen((x) => !x)} onBlur={() => setOpen(false)} data-chip-detail="">
+        {body}
+      </button>
+      {open && (
+        <span className={`${d.morePop} ${d.detailPop}`} role="tooltip">
+          <span className={d.detailInner}>
+            {c.detail.map((t) => (
+              <span key={t}>{t}</span>
+            ))}
+          </span>
+        </span>
+      )}
+    </span>
+  );
 }
 
 /** 머리 칩은 최대 이만큼의 줄로 보인다 (2026-11-25 5차 피드백) */
@@ -85,12 +116,7 @@ function ChipRow({ chips }: { chips: readonly Chip[] }) {
 
   const visible = ordered.slice(0, shown);
   const hidden = ordered.slice(shown);
-  const chip = (c: Chip, i: number) => (
-    <span key={i} className={`${d.chip} ${c.tone === 'warn' ? d.chipWarn : c.tone === 'good' ? d.chipGood : ''}`}>
-      {c.tone === 'warn' && <span aria-hidden="true">! </span>}
-      {c.text}
-    </span>
-  );
+  const chip = (c: Chip, i: number) => <ChipView key={i} c={c} />;
   return (
     <div ref={ref} className={d.chips} data-chips={hidden.length > 0 ? 'more' : 'all'}>
       {visible.map(chip)}
@@ -191,6 +217,10 @@ interface CardProps {
   title: string;
   brief?: string;
   meta?: string;
+  /** 예상 수확 한 줄 (식량 카드, S1-d B6) */
+  est?: string;
+  /** "잘 안 상함" 이름표 */
+  durable?: boolean;
   hint?: Hint;
   scene?: SceneSpec;
   num: number;
@@ -205,7 +235,8 @@ interface CardProps {
 }
 
 /** 카드: (전략은 위에 그림 100px) 제목 / 위험 배지 / 한 줄 설명 / 대가 한 줄. 막힌 카드는 흐리게 + 이유 한 줄 */
-export function ChoiceCard({ title, brief, meta, hint, scene, num, selected, accent, disabled, blockText, full, tall, onPick }: CardProps) {
+export function ChoiceCard({ title, brief, meta, est, durable, hint, scene, num, selected, accent, disabled, blockText, full, tall, onPick }: CardProps) {
+  const tr = useT();
   return (
     <button
       type="button"
@@ -228,12 +259,14 @@ export function ChoiceCard({ title, brief, meta, hint, scene, num, selected, acc
           </span>
           <b className={`${d.cardTitle} ${u.serif}`}>{title}</b>
         </span>
-        {hint && (
+        {(hint || durable) && (
           <span className={d.badgeRow}>
-            <RiskBadge hint={hint} />
+            {hint && <RiskBadge hint={hint} />}
+            {durable && <span className={d.durable}>{tr.t('ui.plan.durable')}</span>}
           </span>
         )}
         {brief && <span className={d.brief}>{brief}</span>}
+        {est && <span className={d.est}>{est}</span>}
         {disabled && blockText ? <span className={d.blockText}>⊘ {blockText}</span> : meta && <span className={d.meta}>{meta}</span>}
       </span>
     </button>
@@ -278,7 +311,7 @@ interface PlanBodyProps {
   step: PlanStep;
   picked: string[];
   labor: PlanLabor;
-  growthInfo: Map<string, { meta: string; blocked?: string; kg?: number }>;
+  growthInfo: Map<string, { meta: string; blocked?: string; kg?: number; extra?: string[] }>;
   majorPicked: boolean;
   /** 고른 카드 기준 연구 한 줄 (②단계 머리) */
   research?: ResearchStatus;
@@ -312,7 +345,7 @@ export function PlanBody({ model, step, picked, labor, growthInfo, majorPicked, 
           </div>
           <div className={d.row}>
             {food.map((c, i) => (
-              <ChoiceCard key={c.id} tall num={i + 1} accent="food" title={c.title} brief={c.brief} meta={c.meta} hint={c.hint} scene={c.scene} full={full(c)} selected={picked.includes(c.id)} onPick={() => onPick(c)} />
+              <ChoiceCard key={c.id} tall num={i + 1} accent="food" title={c.title} brief={c.brief} meta={c.meta} est={c.est} durable={c.durable} hint={c.hint} scene={c.scene} full={full(c)} selected={picked.includes(c.id)} onPick={() => onPick(c)} />
             ))}
           </div>
         </section>
@@ -469,7 +502,7 @@ function ResearchBody({ model, onPick }: { model: ResearchModel; onPick: (id: st
 interface GrowthCardProps {
   c: Choice;
   num: number;
-  info?: { meta: string; blocked?: string; kg?: number };
+  info?: { meta: string; blocked?: string; kg?: number; extra?: string[] };
   selected: boolean;
   full: string;
   onPick: () => void;
@@ -484,6 +517,7 @@ function GrowthCard({ c, num, info, selected, full, onPick }: GrowthCardProps) {
   const blocked = info?.blocked;
   const lines: { text: string; cls?: string; k?: string }[] = [];
   if (info?.meta ?? c.meta) lines.push({ text: (info?.meta ?? c.meta)!, cls: d.lm });
+  for (const x of info?.extra ?? []) lines.push({ text: x, cls: d.lx });
   if (c.brief) lines.push({ text: c.brief });
   const where = c.prep ? tr.t('ui.plan.prep') : undefined;
   return (

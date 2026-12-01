@@ -6,6 +6,7 @@ import { byId, findAilment, findPlace, findPolicy, monthDef, phaseNo } from '../
 import { planCrew } from '../policy/current';
 import { ageYears, bandDef, dailyFood, isVulnerable, laborUnits, living } from '../people/people';
 import { chance } from '../rng/rng';
+import { PHASES } from '../types';
 import { firewoodPerDay, getStat, stat, type SourceFilter } from '../stats/stats';
 import { addLot, eat, spoil, totalKg } from '../stores/food';
 
@@ -37,7 +38,23 @@ function push(state: GameState, line: Line): void {
 }
 
 /** 마을 일손 중 장작에 쓰는 비율: 전략이 정한 값 중 가장 큰 것, 없으면 장작 사정에 따라 자동 */
+/** 남은 겨울에 태울 장작 kg: 지금이 겨울이면 이 달부터 겨울 끝까지, 아니면 다음 겨울 전부. 달력의 하루 소모 × 30일 × 지금 거처 · 옷 배율 */
+export function winterFirewoodLeft(def: ChapterDefinition, state: GameState): number {
+  const m = monthDef(def, state);
+  const months = def.calendar.months;
+  const i = months.findIndex((x) => x.id === m.id);
+  const order = [...months.slice(i), ...months.slice(0, i)];
+  const first = order.findIndex((x) => x.season === 'winter');
+  if (first < 0) return 0;
+  let need = 0;
+  for (let k = first; k < order.length && order[k]!.season === 'winter'; k++) need += order[k]!.firewoodPerDay * days(def) * PHASES.length;
+  const mul = m.firewoodPerDay > 0 ? firewoodPerDay(def, state) / m.firewoodPerDay : 1;
+  return need * mul;
+}
+
 export function firewoodShare(def: ChapterDefinition, state: GameState): number {
+  // 남은 겨울 필요량만큼 쌓였으면 장작 일손은 식량으로 (S1-d B3: 전략이 정한 몫과 자동 규칙 모두)
+  if (state.stores.firewood >= winterFirewoodLeft(def, state)) return 0;
   let share: number | undefined;
   for (const e of state.work.plan) {
     const v = findPolicy(def, e.bound.policyId).firewoodShare;
@@ -185,6 +202,7 @@ export function consume(ctx: RunCtx): void {
     if (stage === 0) p.hungerDays = Math.max(0, p.hungerDays - r.recoverPerPhase);
     else if (chosen) p.hungerDays = Math.max(0, p.hungerDays - r.chosenRecoverPerPhase);
     else p.hungerDays += d * (1 - ratio);
+    p.hungerDays = Math.min(p.hungerDays, r.hungerCapDays);
   }
   // 계절 턴은 순마다가 아니라 단계 끝에 한 번 판정한다 (stageCohesion, §B6.4 안 A)
   if (state.work.turn.kind === 'season') return;
@@ -291,7 +309,8 @@ export function health(ctx: RunCtx): void {
     // 굶주림으로 쓰러짐
     const vulnerable = bandDef(def, ageYears(state, p)).vulnerable || p.ailments.length > 0;
     const th = vulnerable ? r.collapseDays.vulnerable : r.collapseDays.others;
-    if (p.hungerDays >= th) {
+    // 다 먹은 순에는 쓰러지지 않는다 (S1-d B2). 굶은 날은 그대로 남아 다음에 모자라면 바로 판정된다
+    if (p.hungerDays >= th && state.hungerStage !== 0) {
       const pr = Math.min(r.collapseMax, r.collapseChance * (1 + (p.hungerDays - th) / r.collapseSlopeDays));
       if (chance(state.rng, pr)) {
         killPerson(ctx, p, 'hunger');

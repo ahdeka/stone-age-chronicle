@@ -177,7 +177,8 @@ export const ch1TechPolicies: PolicyTemplate[] = [
   },
   {
     // 갈돌 → 도토리 갈무리 (가을, 1년차에도): 떫은 도토리까지 우려 갈아 견과 줍기보다 많이 거둔다(S1 ⚑ 1차).
-    // 대가는 우려내고 볶는 장작(일손 몫 0.2). 달 턴은 견과가 있는 9~10월에만, 계절 턴은 가을 철
+    // 대가는 우려내는 사람 2명(마을 일손에서 빠진다, S1-d: 장작 몫 0.2는 장작이 넉넉하면 장작 몫이 0이 되어 대가가 사라졌다).
+    // 달 턴은 견과가 있는 9~10월에만, 계절 턴은 가을 철
     id: 'acorn_grind',
     slot: 'food',
     turn: 'any',
@@ -189,7 +190,7 @@ export const ch1TechPolicies: PolicyTemplate[] = [
     ],
     priority: 52,
     cooldown: 0,
-    firewoodShare: 0.2,
+    crew: { min: 2, max: 2, keepHome: 0 },
     monthMods: [
       { stat: 'yield.nuts', op: 'mul', value: 2.5, when: [{ type: 'turnKind', in: ['month'] }] },
       { stat: 'yield.nuts', op: 'mul', value: 1.4, when: inSeasonTurn },

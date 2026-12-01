@@ -226,15 +226,24 @@ describe('굶주림, 부상, 병', () => {
       d.balance.ration.collapseChance = 1;
       d.balance.ration.collapseMax = 1;
     });
-    const s0 = plenty(newGame('h', def));
-    // 먹고 나면 회복분만큼 줄어든 뒤에 쓰러짐을 판정한다
-    const h = def.balance.ration.collapseDays.vulnerable + def.balance.ration.recoverPerPhase;
+    // 먹을 것이 없는 순: 굶은 날이 한 순(10일) 쌓인 뒤에 판정한다. 아이는 12일 기준을 넘고, 성인은 25일 기준 아래
+    const s0 = newGame('h', def);
+    s0.stores.food = [];
+    const h = def.balance.ration.collapseDays.vulnerable;
     s0.people['dotori']!.hungerDays = h; // 아이
     s0.people['galdae']!.hungerDays = h; // 성인: 기준이 더 높아 아직 아래
     const s = pick(def, s0, 'test_stay');
     expect(s.people['dotori']!.alive).toBe(false);
     expect(s.people['dotori']!.cause).toBe('hunger');
-    expect(s.people['galdae']!.alive).toBe(true);
+    // 상순(첫 순)에 쓰러진 사람: 아이뿐 (성인은 그 뒤 순에 굶은 날이 더 쌓여야 기준을 넘는다)
+    const early = s.work.reports.find((r) => r.slot === 'early')!.alerts.filter((a) => a.kind === 'death').map((a) => a.personId);
+    expect(early).toContain('dotori');
+    expect(early).not.toContain('galdae');
+    // 다 먹은 순에는 기준을 넘어도 쓰러지지 않는다 (S1-d B2)
+    const f0 = plenty(newGame('h', def));
+    f0.people['dotori']!.hungerDays = def.balance.ration.hungerCapDays;
+    const f = pick(def, f0, 'test_stay');
+    expect(f.people['dotori']!.alive).toBe(true);
   });
 
   it('부상자는 일하지 못하고, 정해진 순이 지나면 회복한다', () => {

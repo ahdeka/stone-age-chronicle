@@ -1,4 +1,5 @@
 // 명령 기록 (S1 ⚑ 1차): 화면처럼 명령을 넣은 판과, 그 기록을 다시 넣은 판이 같다.
+// 화면 어림(probeTurn · winterPrep)을 부른 판도 기록을 다시 넣은 판(어림 없음)과 같다 (S1-d).
 // 1차 플레이 세이브는 1월에 재현이 갈렸다 — 플레이어가 12월 결과 화면(정산 단계)에서 연구 목표를 바꿔
 // 1월 후보를 뽑을 때 마을 일 후보 수(= 난수 지터 수)가 달라졌는데, 이 입력이 history에 남지 않았기 때문이다.
 
@@ -9,6 +10,7 @@ import { applyCommand } from '../core/reduce';
 import { availableOptions, candidatesBySlot, planWith } from '../headless';
 import { researchClosed } from '../tech/tech';
 import { previewPlan } from '../policy/plan';
+import { probeTurn, winterPrep } from '../month/forecast';
 import { replayCommands } from './replay';
 import { deserialize, serialize, SAVE_FORMAT } from './save';
 import { SAVE_VERSION } from './version';
@@ -40,6 +42,9 @@ function playLikeUi(seed: string, turns: number): GameState {
       }
       const by = candidatesBySlot(ch1, s);
       for (const f of by.food) previewPlan(ch1, s, [f.uid, ...(by.village[0] ? [by.village[0].uid] : [])]);
+      // 화면 어림 (S1-d B1 · B6 · B7): 식량 카드마다 이번 턴을 돌려 보고 겨울 준비를 어림해도 실제 판의 난수 · 상태는 그대로
+      for (const f of [...by.food, ...by.major]) probeTurn(ch1, s, by.major.includes(f) ? [f.uid] : [f.uid, ...(by.village.at(-1) ? [by.village.at(-1)!.uid] : [])], 2);
+      winterPrep(ch1, s);
       // 거부되는 명령 (큰 일에 다른 전략 붙이기 · 없는 칸): 기록에 남지 않는다
       if (by.major[0] && by.food[0]) expect(applyCommand(ch1, s, { type: 'choosePlan', uids: [by.major[0].uid, by.food[0].uid] })).toBeTruthy();
       expect(applyCommand(ch1, s, { type: 'setResearch', target: 'no_such_cell' })).toBeTruthy();

@@ -349,8 +349,10 @@ export interface ChapterBalance {
     recoverPerPhase: number;
     /** 계절 턴에 고른 배급(먹을 것이 있는데 cap만큼 먹은 순): 굶은 날을 쌓지 않고 이만큼 준다 (S1-b, §C4.1: 대가는 결속과 병 확률) */
     chosenRecoverPerPhase: number;
-    /** 이만큼 굶은 날이 쌓이면 쓰러짐 판정 (약한 사람 / 나머지) */
+    /** 이만큼 굶은 날이 쌓이면 쓰러짐 판정 (약한 사람 / 나머지). 다 먹은 순에는 판정하지 않는다 (S1-d B2) */
     collapseDays: { vulnerable: number; others: number };
+    /** 굶은 날 상한 (S1-d B2: 오래 굶은 뒤 다 먹어도 몇 철 동안 문턱 위에 남아 연쇄로 쓰러지던 것) */
+    hungerCapDays: number;
     /** 쓰러짐 확률 = collapseChance × (1 + 넘긴 날 / collapseSlopeDays), 최대 collapseMax (순당) */
     collapseChance: number;
     collapseSlopeDays: number;
@@ -450,6 +452,10 @@ export interface ChapterBalance {
     /** 결속 구간: min 이상이면 그 이름 (높은 것부터) */
     cohesionBands: { min: number; id: Id }[];
     maxNews: number;
+    /** 오래 가는 식량: 미지근한 날 하루 상함이 이 이하인 종류 (식량 카드 "잘 안 상함", S1-d B6) */
+    durableSpoilMild: number;
+    /** 겨울 준비 칩 (S1-d B1): 겨울 달(먹을 양 · 거둘 양을 세는 달), 칩을 보이는 달(달 턴) · 철(계절 턴). 장 전용 */
+    winterPrep?: { months: Id[]; monthTurn: Id[]; seasonTurn: Id[] };
   };
 }
 

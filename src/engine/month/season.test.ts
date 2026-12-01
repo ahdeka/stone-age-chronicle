@@ -232,9 +232,10 @@ describe('개발용 1년차 2월 프리셋 (S1-c, year1_feb)', () => {
     expect(calendarDate(ch1, s)).toMatchObject({ year: 1, season: 'winter', number: 2 });
     expect(s.work.turn).toMatchObject({ kind: 'month', months: 1, firstMonth: 12 });
     expect(Object.values(s.people).filter((p) => p.alive).length).toBe(34);
-    expect(Math.round(totalKg(s.stores.food))).toBe(3);
-    expect(s.stores.firewood).toBe(1090);
-    expect(s.cohesion).toBe(56);
+    // S1-d 다시 잼: 견과 83kg · 장작 970kg · 결속 57
+    expect(Math.round(totalKg(s.stores.food))).toBe(83);
+    expect(s.stores.firewood).toBe(970);
+    expect(s.cohesion).toBe(57);
     expect(s.facilities['wood_shed']).toBe(1);
     expect(s.knowledge.has).toEqual(expect.arrayContaining(['fur_clothes', 'ice_fishing', 'meat_drying', 'sled']));
     expect(s.tech['grinding_stone']).toMatchObject({ status: 'done' });

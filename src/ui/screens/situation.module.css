@@ -343,3 +343,11 @@
 .chronMonth {
   color: var(--accent);
 }
+
+/* 소식 아래 알림 칩 (S1-d: 겨울 준비, 굶은 날) */
+.notes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}

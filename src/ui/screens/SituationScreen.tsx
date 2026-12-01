@@ -9,7 +9,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { band, countBand, goalProgress, laborUnits, living, totalKg, workingAdults, type ChapterDefinition, type Command, type GameState, type LandIcon } from '../../engine';
 import type { Translator } from '../../i18n';
 import { Caret } from '../components/bits';
-import { decisionModel, DecisionPopup } from '../components/Decision';
+import { decisionModel, DecisionPopup, hungerNow, winterChip } from '../components/Decision';
+import { ChipView, type Chip } from '../components/DecisionSheet';
 import { Portrait, SceneView } from '../components/SceneView';
 import { StatusBar } from '../components/StatusBar';
 import { lineText, shortDateText } from '../format';
@@ -71,6 +72,7 @@ export function SituationScreen({ def, state, send }: Props) {
               </div>
               {/* 화면 읽기 프로그램에는 소식 전체를 바로 준다 */}
               <div className="visually-hidden">{news.join(' ')}</div>
+              <SituationNotes def={def} state={state} />
             </div>
           </section>
           <PeopleCard def={def} state={state} />
@@ -83,6 +85,28 @@ export function SituationScreen({ def, state, send }: Props) {
         <LandCard def={def} state={state} />
       </div>
       {model && <DecisionPopup model={model} open={open} setOpen={setOpen} send={send} />}
+    </div>
+  );
+}
+
+/** 소식 아래 알림 칩 (S1-d): 겨울 준비(B1), 굶은 날(B7). 누르면 계산 줄 · 규칙 줄 */
+function SituationNotes({ def, state }: { def: ChapterDefinition; state: GameState }) {
+  const tr = useT();
+  const chips: Chip[] = [];
+  const winter = winterChip(tr, def, state);
+  if (winter) chips.push(winter);
+  const h = hungerNow(state);
+  if (h >= 1) {
+    const r = def.balance.ration;
+    const rule = state.work.turn.kind === 'season' ? tr.t('ui.village.hunger.rule', { full: r.recoverPerPhase, chosen: r.chosenRecoverPerPhase }) : tr.t('ui.sit.hunger.rule.month', { full: r.recoverPerPhase });
+    chips.push({ text: tr.t('ui.sit.hunger.now', { n: Math.round(h) }), tone: 'warn', detail: [rule] });
+  }
+  if (chips.length === 0) return null;
+  return (
+    <div className={v.notes} data-situation-notes="">
+      {chips.map((c) => (
+        <ChipView key={c.text} c={c} />
+      ))}
     </div>
   );
 }

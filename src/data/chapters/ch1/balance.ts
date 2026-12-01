@@ -24,6 +24,12 @@ export const ch1SeasonYieldStats = ['yield.gather', 'yield.fish', 'yield.fish_ru
 export const ch1Balance: ChapterBalance = {
   ...commonBalance,
   monthLimit: 60,
+  /** 겨울 준비 칩 (S1-d B1): 겨울 넉 달(11~2월, 11월은 견과와 겨울 여울목 물고기 사이의 빈 달)을 센다.
+   *  1년차 9~2월, 계절 턴 가을 · 겨울에 보인다 */
+  ui: {
+    ...commonBalance.ui,
+    winterPrep: { months: ['leaf', 'frost', 'snow', 'ice'], monthTurn: ['fruit', 'reindeer', 'leaf', 'frost', 'snow', 'ice'], seasonTurn: ['autumn', 'winter'] },
+  },
   /** 1년차는 한 달 한 턴, 2년차부터 한 철 한 턴 (DESIGN.md §B2) */
   turn: { seasonFromYear: 2, maxSeasonMonths: 3, eventsPerSeason: 1 },
   /** 발전 나무 (DESIGN.md §B3, §C3). 수치는 시험값 — S5에서 맞춘다 */
@@ -94,6 +100,7 @@ export const ch1Balance: ChapterBalance = {
     recoverPerPhase: 5,
     chosenRecoverPerPhase: 2,
     collapseDays: { vulnerable: 12, others: 25 },
+    hungerCapDays: 30,
     collapseChance: 0.03,
     collapseSlopeDays: 30,
     collapseMax: 0.25,

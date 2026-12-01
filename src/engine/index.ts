@@ -44,3 +44,4 @@ export { previewPlan, expectedVillageFood, slotOf, workingAdults, type PlanLabor
 export { villageHelpers } from './people/people';
 export { currentEntry, currentPlace, planCrew } from './policy/current';
 export { BONUS_PREFIXES } from './month/upkeep';
+export { winterPrep, winterPrepShown, probeTurn, turnEat, durableKinds, policyDurable, type WinterPrep, type ProbeResult } from './month/forecast';
