@@ -4,6 +4,8 @@ import type { ChapterBalance } from '../engine';
 
 export const commonBalance = {
   daysPerPhase: 10,
+  /** 이름 없는 사람의 설명: 어른 중 25살 아래는 "젊은 사냥꾼", 노인은 "늙은 채집꾼" (2026-12-02 이름 체계) */
+  naming: { youngUnder: 25 },
   /** 결과 등급: v = (힘 − 난이도) + 삼각 분포(±spread). 대가 있는 성공 구간(−1 ~ 0.5)을 넓게 잡는다 */
   tier: {
     spread: 3,

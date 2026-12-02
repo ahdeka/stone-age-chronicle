@@ -254,10 +254,10 @@ export const ch1Knowledge: KnowledgeDef[] = [
 ];
 
 export const ch1Clues: ClueDef[] = [
-  // 서리의 옛이야기 (C6): 사슴이 어디로 내려오는지 안다
+  // 케른의 옛이야기 (C6): 사슴이 어디로 내려오는지 안다
   { id: 'deer_cross_river', mods: [{ stat: 'hunt.bonus', op: 'add', value: 1 }], reveals: ['deer_whereabouts'] },
-  // 서리의 옛이야기 (P9): 곰이 겨울에 어느 굴에서 얼마나 깊이 자는지
+  // 케른의 옛이야기 (P9): 곰이 겨울에 어느 굴에서 얼마나 깊이 자는지
   { id: 'bear_den_lore', reveals: ['bear_depth'] },
-  // 곰 힘줄 (C3 뒤): 이끼가 질긴 올가미를 꼰다
+  // 곰 힘줄 (C3 뒤): 모라가 질긴 올가미를 꼰다
   { id: 'bear_sinew', mods: [{ stat: 'yield.snare', op: 'mul', value: 1.5 }] },
 ];

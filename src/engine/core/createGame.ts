@@ -38,7 +38,7 @@ export function createGame(def: ChapterDefinition, opts: NewGameOptions): GameSt
     const birthMonth = elapsed + 1 - pp.age * 12 - nextInt(rng, 0, 11);
     people[pp.id] = {
       id: pp.id,
-      name: { key: `person.${pp.id}` },
+      ...(pp.named !== undefined ? { named: pp.named } : {}),
       sex: pp.sex,
       birthMonth,
       alive: true,
@@ -88,6 +88,9 @@ export function createGame(def: ChapterDefinition, opts: NewGameOptions): GameSt
     tech: {},
     research: { carry: 0 },
     arcs: {},
+    bonds: {},
+    neighbors: {},
+    goals: {},
     clues: [],
     caches: [],
     scheduled: [],

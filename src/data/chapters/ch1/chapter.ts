@@ -68,6 +68,14 @@ export const ch1: ChapterDefinition = {
     groundBySeason: { spring: 'ground.spring', summer: 'ground.summer', autumn: 'ground.autumn', winter: 'ground.snow' },
   },
   briefing: ch1Briefing,
+  // 이름 체계 (2026-12-02, DESIGN.md §C6.1): 이름은 핵심 인물 10명만. 옛 이름은 글에 사람으로 나오면 안 된다 (검증기)
+  naming: {
+    maxNamed: 10,
+    retired: ['마루', '느티', '돌쩌귀', '너럭', '가람', '산들', '등걸', '다람', '진달', '우르', '카샤', '타헨'],
+    retiredWords: ['바위', '노을', '이끼', '서리', '여울', '버들', '싸리', '갈대', '왜가리', '이슬', '나리', '머루', '달래', '다래', '보라', '억새', '도토리', '콩', '새벽', '별', '방울', '개암', '노루', '아침', '구름', '솔'],
+    // 보통 낱말로 쓰인 것 (사람이 아님): 날씨 · 땅 · 먹을 것
+    wordPhrases: ['서리가 내', '서리는 내', '노을이 지', '노을이 진', '이끼가 낀', '아침이 되', '아침이 오', '아침에', '새벽에', '별이 ', '구름이 ', '도토리가', '도토리를', '도토리는', '도토리와'],
+  },
   advisors: { stances: ch1Stances, lines: ch1AdvisorLines },
   goals: ch1Goals,
   hooks: { villageNarrative: 'village_work' },

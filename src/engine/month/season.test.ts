@@ -210,7 +210,7 @@ describe('개발용 2년차 봄 프리셋 (R2-c)', () => {
     expect(s.tech['sled']).toMatchObject({ status: 'locked', progress: 1.5, gifted: 1.5 });
     expect(s.facilities['wood_shed']).toBe(1);
     // 한 해가 지났다: 족장 마루는 봄 시작(38세)보다 한 살 많다
-    expect(Math.floor((s.month - s.people['maru']!.birthMonth) / 12)).toBe(39);
+    expect(Math.floor((s.month - s.people['naru']!.birthMonth) / 12)).toBe(39);
     // 세이브 왕복
     const r = deserialize(serialize(s));
     expect(r.ok && r.state).toEqual(s);

@@ -46,9 +46,18 @@ export function createTranslator(tables: Strings[], globals: Params = {}): Trans
     return format(raw, { ...globals, ...params });
   };
 
+  // 겹친 Label(이름 없는 사람의 설명 "{who}의 아내" 등)은 안쪽부터 푼다
+  const label = (l: Label): string => {
+    if (!('key' in l)) return l.raw;
+    if (!l.params) return t(l.key);
+    const params: Params = {};
+    for (const [k, v] of Object.entries(l.params)) params[k] = typeof v === 'object' ? label(v) : v;
+    return t(l.key, params);
+  };
+
   return {
     t,
     has: (key) => merged[key] !== undefined,
-    label: (l) => ('key' in l ? t(l.key) : l.raw),
+    label,
   };
 }

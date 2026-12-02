@@ -6,7 +6,7 @@
 import { useEffect } from 'react';
 import { foodDays, population, totalKg, type Alert, type ChapterDefinition, type GameState, type LedgerLine, type PhaseReport, type Tier } from '../../engine';
 import { StatusBar, StepTrail } from '../components/StatusBar';
-import { lineText, resName, stepLabel } from '../format';
+import { groupAlerts, lineText, resName, stepLabel } from '../format';
 import { useT } from '../i18n';
 import { crewSourceTest, foldRows, orderRows, recapOf, rowLabel, techSummary } from '../story';
 import { useTree } from '../tree';
@@ -107,7 +107,7 @@ export function ResultScreen({ def, state, onNext }: Props) {
       .map((x) => tr.t(`ui.result.saving.${x.res === 'firewood' ? 'firewood' : 'food'}`, { what: tr.has(x.source) ? tr.t(x.source) : tr.t('row.other'), kg: Math.round(x.kg) })),
   ];
 
-  const people = peopleChanges(reports);
+  const people = groupAlerts(tr, state, peopleChanges(reports), def);
   const shownPeople = people.slice(0, MAX_PEOPLE);
   const memory = memoryItems(tr, def, state);
   const chronicle = state.chronicle.filter((c) => c.month === state.month).at(-1);
@@ -199,16 +199,14 @@ export function ResultScreen({ def, state, onNext }: Props) {
               <span className={r.boxTitle}>{tr.t('ui.result.thanks')}</span>
               {thanks.length > 0 ? thanks.slice(0, 3).map((t) => <span key={t} className={r.boxLine}>{t}</span>) : <span className={`${r.boxLine} ${r.empty}`}>{tr.t('ui.result.thanks.none')}</span>}
             </div>
-            <div className={`${r.box} ${people.some((a) => a.kind !== 'healed') ? r.bad : ''}`}>
+            <div className={`${r.box} ${people.some(({ alert: a }) => a.kind !== 'healed') ? r.bad : ''}`}>
               <span className={r.boxTitle}>{tr.t('ui.result.people')}</span>
               {shownPeople.length > 0 ? (
-                shownPeople.map((a) => {
-                  const person = state.people[a.personId];
-                  const name = person ? tr.label(person.name) : '';
+                shownPeople.map(({ alert: a, name }, i) => {
                   const what = a.kind === 'death' ? tr.t(`cause.${a.what}`) : tr.t(`ailment.${a.what}`);
                   const effect = a.kind === 'injury' || a.kind === 'sick' ? (tr.has(`ailment.${a.what}.effect`) ? tr.t(`ailment.${a.what}.effect`) : '') : '';
                   return (
-                    <span key={a.personId} className={r.boxLine}>
+                    <span key={`${a.personId}-${i}`} className={r.boxLine}>
                       {tr.t(`ui.result.person.${a.kind}`, { name, what })}
                       {effect && <span className={r.muted}> · {effect}</span>}
                     </span>

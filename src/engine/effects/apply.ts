@@ -6,7 +6,6 @@ import type {
   Effect,
   GameState,
   Id,
-  Label,
   LineGroup,
   LineParam,
   LineParamValue,
@@ -18,6 +17,7 @@ import type {
 import { allTrue, matchPerson, type Actors } from '../conditions/evaluate';
 import { findAilment, findAnimal, findNarrative, nextUid, phaseNo } from '../core/lookup';
 import { living, sortForCrew } from '../people/people';
+import { distinguish, personLabel, pushPeopleLine } from '../people/names';
 import { nextFloat, nextInt, weightedIndex } from '../rng/rng';
 import { addLot } from '../stores/food';
 import { currentHaul, currentPlace } from '../policy/current';
@@ -65,25 +65,23 @@ export function alert(state: GameState, a: Alert): void {
   state.work.reports[state.work.reports.length - 1]?.alerts.push(a);
 }
 
-export function personLabel(p: Person): Label {
-  return p.name;
-}
-
 /** '$'로 시작하는 문장 변수를 진행 맥락에서 채운다 */
 export function resolveParams(ctx: RunCtx, params: Record<string, LineParam> | undefined): Record<string, LineParamValue> {
-  const { state } = ctx;
+  const { def, state } = ctx;
   const base: Record<string, LineParamValue> = {};
   const leaderId = ctx.actors['leader'];
   const leader = leaderId ? state.people[leaderId] : undefined;
-  if (leader) base['leader'] = leader.name;
+  if (leader) base['leader'] = personLabel(def, state, leader);
   base['crew'] = ctx.crew.length;
   const place = currentPlace(state);
   if (place) base['place'] = { key: `place.${place}` };
   for (const [k, v] of Object.entries(state.work.vars)) base[k] = Math.round(v);
   for (const [slot, id] of Object.entries(ctx.actors)) {
     const p = state.people[id];
-    if (p) base[`actor_${slot}`] = p.name;
+    if (p) base[`actor_${slot}`] = personLabel(def, state, p);
   }
+  // 한 문장에 같은 설명의 두 사람이 서로 다른 자리에 있으면 "하나 · 또 다른"으로 가른다
+  distinguish(base, [...(leaderId ? [['leader', leaderId] as [string, string]] : []), ...Object.entries(ctx.actors).map(([s, id]) => [`actor_${s}`, id] as [string, string])]);
   for (const [k, v] of Object.entries(params ?? {})) {
     if (typeof v === 'string' && v.startsWith('$')) {
       const ref = base[v.slice(1)];
@@ -141,9 +139,9 @@ export function killPerson(ctx: RunCtx, p: Person, cause: Id): void {
   state.work.deaths.push(p.id);
   state.work.notable = true;
   addCohesion(state, def, -def.balance.cohesion.deathCost, `death.${cause}`);
-  currentReport(state).lines.push({ key: 'line.death', params: { name: p.name, cause: { key: `cause.${cause}` } }, group: 'people' });
+  pushPeopleLine(currentReport(state).lines, { key: 'line.death', params: { name: personLabel(def, state, p), cause: { key: `cause.${cause}` } }, group: 'people' });
   alert(state, { kind: 'death', personId: p.id, what: cause });
-  offerChronicle(state, 'chron.death', def.balance.chronicle.deathImportance, { name: p.name, cause: { key: `cause.${cause}` } });
+  offerChronicle(state, 'chron.death', def.balance.chronicle.deathImportance, { name: personLabel(def, state, p), cause: { key: `cause.${cause}` } });
 }
 
 export function injurePerson(ctx: RunCtx, p: Person, ailment: Id, severity: 1 | 2 | 3): void {
@@ -153,7 +151,7 @@ export function injurePerson(ctx: RunCtx, p: Person, ailment: Id, severity: 1 | 
   const healsAt = phaseNo(state) + Math.max(1, Math.round(span * (0.5 + severity * 0.25)));
   p.ailments.push({ kind: ailment, severity, healsAt });
   state.work.notable = true;
-  currentReport(state).lines.push({ key: 'line.ailing', params: { name: p.name, ailment: { key: `ailment.${ailment}` } }, group: 'people' });
+  pushPeopleLine(currentReport(state).lines, { key: 'line.ailing', params: { name: personLabel(def, state, p), ailment: { key: `ailment.${ailment}` } }, group: 'people' });
   alert(state, { kind: a.type === 'sickness' ? 'sick' : 'injury', personId: p.id, what: ailment });
 }
 

@@ -31,7 +31,7 @@ const winterHuntCosts: CostEntry[] = [
 const calledOff: Condition[] = [{ type: 'flag', id: 'hunt_called_off', sinceMonths: { max: 0 } }];
 const notCalledOff: Condition[] = [{ type: 'not', of: { type: 'all', of: calledOff } }];
 const artisanReady: Condition = { type: 'person', match: { seat: 'artisan', ailing: false } };
-const healerReady: Condition = { type: 'person', match: { seat: 'healer', ailing: false } };
+const seedReady: Condition = { type: 'person', match: { seat: 'seed', ailing: false } };
 const warm: Condition = { type: 'season', in: ['spring', 'summer', 'autumn'] };
 
 /** 말리기: 말리는 법을 알면 많이, 모르면 조금 (배우는 중) */
@@ -176,7 +176,7 @@ export const ch1Policies: PolicyTemplate[] = [
     },
   },
   {
-    // 그물 짜기 (이끼): 그물이 늘면 물고기 떼를 더 잡는다
+    // 그물 짜기 (모라): 그물이 늘면 물고기 떼를 더 잡는다
     id: 'net_making',
     prep: 'winter',
     slot: 'village',
@@ -498,7 +498,7 @@ export const ch1Policies: PolicyTemplate[] = [
     slot: 'village',
     category: 'craft',
     appearsWhen: [artisanReady, { type: 'knowledge', id: 'sled', has: false }, { type: 'season', in: ['summer', 'autumn', 'winter'] }],
-    relevance: [{ when: [{ type: 'flag', id: 'ikki_idea_sled' }], add: 20 }],
+    relevance: [{ when: [{ type: 'flag', id: 'mora_idea_sled' }], add: 20 }],
     priority: 26,
     cooldown: 1,
     leader: { seat: 'artisan', ailing: false },
@@ -531,7 +531,7 @@ export const ch1Policies: PolicyTemplate[] = [
     category: 'craft',
     appearsWhen: [artisanReady, { type: 'knowledge', id: 'ice_fishing', has: false }, { type: 'season', in: ['autumn', 'winter'] }],
     relevance: [
-      { when: [{ type: 'flag', id: 'ikki_idea_harpoon' }], add: 20 },
+      { when: [{ type: 'flag', id: 'mora_idea_harpoon' }], add: 20 },
       { when: [{ type: 'season', in: ['winter'] }], add: 10 },
     ],
     priority: 26,
@@ -648,7 +648,7 @@ export const ch1Policies: PolicyTemplate[] = [
     steps: { early: [{ kind: 'narrate', narrative: 'snare_month' }] },
   },
   {
-    // 눈 위의 사슴 사냥 (C6): 서리의 옛이야기가 사슴이 어디로 내려오는지 알려 준다
+    // 눈 위의 사슴 사냥 (C6): 케른의 옛이야기가 사슴이 어디로 내려오는지 알려 준다
     id: 'deer_hunt_snow',
     slot: 'food',
     category: 'hunt',
@@ -717,12 +717,12 @@ export const ch1Policies: PolicyTemplate[] = [
     },
   },
   {
-    // 아픈 사람 간호 (C5): 노을이 돌본다. 버드나무 껍질이 있으면 확실하다
+    // 아픈 사람 간호 (C5): 아샤가 돌본다. 버드나무 껍질이 있으면 확실하다
     id: 'nurse_sick',
     prep: 'winter',
     slot: 'village',
     category: 'care',
-    appearsWhen: [healerReady, { type: 'person', match: { ailing: true } }],
+    appearsWhen: [seedReady, { type: 'person', match: { ailing: true } }],
     relevance: [{ when: [{ type: 'person', match: { seat: 'elder', ailing: true } }], add: 20 }],
     priority: 29,
     cooldown: 0,

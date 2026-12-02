@@ -17,7 +17,7 @@ import { decisionModel, DecisionPopup } from '../components/Decision';
 import { SceneView } from '../components/SceneView';
 import { StatusBar } from '../components/StatusBar';
 import { autoAdvanceDue, canPause, progressAction } from '../flow';
-import { phaseHead } from '../format';
+import { groupAlerts, phaseHead } from '../format';
 import { typedLines, typeSchedule, useClock } from '../hooks/useClock';
 import { useInView } from '../hooks/useInView';
 import { useT } from '../i18n';
@@ -233,9 +233,7 @@ export function ProgressScreen({ def, state, index, onNext, send, paused = false
   const alertChips = (r: PhaseReport) =>
     r.alerts.length > 0 && (
       <div className={`${p.alerts} ${u.in}`}>
-        {r.alerts.map((a, i) => {
-          const person = state.people[a.personId];
-          const name = person ? tr.label(person.name) : '';
+        {groupAlerts(tr, state, r.alerts).map(({ alert: a, name }, i) => {
           const what = a.kind === 'death' ? tr.t(`cause.${a.what}`) : tr.t(`ailment.${a.what}`);
           return (
             <span key={i} className={`${p.alert} ${a.kind === 'healed' ? p.alertGood : ''}`}>

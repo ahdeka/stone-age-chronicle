@@ -83,9 +83,9 @@ describe('게임 생성과 월초 보고', () => {
     const s = newGame();
     const hunt = s.work.candidates.find((c) => c.policyId === 'reindeer_big_hunt')!;
     expect(hunt.crew).toHaveLength(14);
-    expect(hunt.crew).not.toContain('maru');
-    expect(hunt.leaderId).toBe('bawi');
-    expect(hunt.crew).toContain('bawi');
+    expect(hunt.crew).not.toContain('naru');
+    expect(hunt.leaderId).toBe('rokan');
+    expect(hunt.crew).toContain('rokan');
   });
 });
 
@@ -231,14 +231,14 @@ describe('굶주림, 부상, 병', () => {
     s0.stores.food = [];
     const h = def.balance.ration.collapseDays.vulnerable;
     s0.people['dotori']!.hungerDays = h; // 아이
-    s0.people['galdae']!.hungerDays = h; // 성인: 기준이 더 높아 아직 아래
+    s0.people['tir']!.hungerDays = h; // 성인: 기준이 더 높아 아직 아래
     const s = pick(def, s0, 'test_stay');
     expect(s.people['dotori']!.alive).toBe(false);
     expect(s.people['dotori']!.cause).toBe('hunger');
     // 상순(첫 순)에 쓰러진 사람: 아이뿐 (성인은 그 뒤 순에 굶은 날이 더 쌓여야 기준을 넘는다)
     const early = s.work.reports.find((r) => r.slot === 'early')!.alerts.filter((a) => a.kind === 'death').map((a) => a.personId);
     expect(early).toContain('dotori');
-    expect(early).not.toContain('galdae');
+    expect(early).not.toContain('tir');
     // 다 먹은 순에는 기준을 넘어도 쓰러지지 않는다 (S1-d B2)
     const f0 = plenty(newGame('h', def));
     f0.people['dotori']!.hungerDays = def.balance.ration.hungerCapDays;
@@ -250,10 +250,10 @@ describe('굶주림, 부상, 병', () => {
     const def = calm();
     const s0 = plenty(newGame('i', def));
     const w0 = workers(def, s0);
-    s0.people['galdae']!.ailments.push({ kind: 'fracture', severity: 2, healsAt: phaseNo(s0) + 2 });
+    s0.people['tir']!.ailments.push({ kind: 'fracture', severity: 2, healsAt: phaseNo(s0) + 2 });
     expect(workers(def, s0)).toBe(w0 - 1);
     const s = pick(def, s0, 'test_stay');
-    expect(s.people['galdae']!.ailments).toEqual([]);
+    expect(s.people['tir']!.ailments).toEqual([]);
     expect(s.work.reports.flatMap((r) => r.lines).some((l) => l.key === 'line.healed')).toBe(true);
   });
 

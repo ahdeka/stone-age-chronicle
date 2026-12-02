@@ -46,7 +46,7 @@ import {
   type SceneSpec,
 } from '../../engine';
 import type { Translator } from '../../i18n';
-import { dateText, lineText, stepLabel, weatherSummary } from '../format';
+import { dateText, lineText, personText, personTitledText, stepLabel, weatherSummary } from '../format';
 import { useT } from '../i18n';
 import { eventLead } from '../story';
 import { cellName, cellPct, costText, crewLine, crewWho, openName, personName, shortageText, workDur, branchName } from '../techText';
@@ -268,7 +268,7 @@ function planError(tr: Translator, s: GameState, pv: PlanPreview): string | unde
     ...(typeof x['n'] === 'number' ? { n: x['n'] } : {}),
     ...(typeof x['need'] === 'number' ? { need: x['need'] } : {}),
     ...(typeof x['have'] === 'number' ? { have: x['have'] } : {}),
-    ...(person ? { name: tr.label(person.name) } : {}),
+    ...(person ? { name: personText(tr, s, person) } : {}),
     ...(typeof x['policy'] === 'string' ? { policy: tr.t(`policy.${x['policy']}.name`) } : {}),
   };
   // 마을에 남길 사람이 모자라면 숫자판 (R2-b-2: keepHome은 일할 사람 수 기준)
@@ -282,13 +282,13 @@ function crewMeta(tr: Translator, def: ChapterDefinition, s: GameState, cand: Bo
   const leader = cand.leaderId ? s.people[cand.leaderId] : undefined;
   const split = crewSplit(def, s, cand);
   if (p.slot === 'village') {
-    const who = cand.crew.length > 0 ? tr.t('ui.plan.crewN', { n: cand.crew.length }) : leader ? tr.t('ui.plan.leaderOnly', { name: tr.label(leader.name) }) : '';
+    const who = cand.crew.length > 0 ? tr.t('ui.plan.crewN', { n: cand.crew.length }) : leader ? tr.t('ui.plan.leaderOnly', { name: personText(tr, s, leader) }) : '';
     const proj = p.builds ? tr.t('ui.plan.project', { done: (s.projects[p.builds.facility] ?? 0) + 1, months: p.builds.months }) : '';
     return [proj, who].filter(Boolean).join(' · ');
   }
   if (p.crew && !p.crew.atHome)
     // "남는 사람 3명 · 족장과 노인은 따로": 남는 사람은 일할 사람만 센다 (줄어든 숫자가 마을이 빈다는 뜻으로 읽히지 않게, R2-b-2)
-    return [tr.t('ui.crew.expedition', { crew: split.crew, village: split.village }), tr.t('ui.crew.helpers'), leader ? tr.t('ui.crew.leader', { name: tr.label(leader.name) }) : ''].filter(Boolean).join(' · ');
+    return [tr.t('ui.crew.expedition', { crew: split.crew, village: split.village }), tr.t('ui.crew.helpers'), leader ? tr.t('ui.crew.leader', { name: personText(tr, s, leader) }) : ''].filter(Boolean).join(' · ');
   return tr.t('ui.crew.village', { village: split.village });
 }
 
@@ -402,7 +402,7 @@ function policyModel(tr: Translator, def: ChapterDefinition, s: GameState): Deci
     return {
       key: a.personId,
       seat: p.advisor?.seat,
-      name: tr.label(p.name),
+      name: personTitledText(tr, s, p),
       tag: p.advisor ? tr.t(`stance.${p.advisor.stance}`) : undefined,
       text: lineText(tr, a.line),
       ailing: p.ailments.length > 0,
@@ -438,7 +438,7 @@ function policyModel(tr: Translator, def: ChapterDefinition, s: GameState): Deci
         : {}),
       ...(p.prep ? { prep: true } : {}),
       ...(p.idle ? { idle: true } : {}),
-      ...(leader ? { leader: tr.label(leader.name) } : {}),
+      ...(leader ? { leader: personText(tr, s, leader) } : {}),
       id: cand.uid,
       policyId: p.id,
       category: p.category,
@@ -446,7 +446,7 @@ function policyModel(tr: Translator, def: ChapterDefinition, s: GameState): Deci
       brief: opt(tr, `policy.${p.id}.brief`),
       desc: tr.t(`policy.${p.id}.summary`, {
         crew: cand.crew.length,
-        ...(leader ? { leader: tr.label(leader.name) } : {}),
+        ...(leader ? { leader: personText(tr, s, leader) } : {}),
         ...((cand.place ?? p.place) ? { place: tr.t(`place.${cand.place ?? p.place}`) } : {}),
       }),
       cost: opt(tr, policyCostKey(def, s, p)),
@@ -556,7 +556,7 @@ export function decisionModel(tr: Translator, def: ChapterDefinition, s: GameSta
     else if (typeof who === 'object' && 'actor' in who) id = d.actors[who.actor];
     const p = id ? s.people[id] : undefined;
     if (!p || !p.alive) continue;
-    quotes.push({ key: `${sp.line}-${p.id}`, seat: p.advisor?.seat, name: tr.label(p.name), text: tr.t(sp.line), ailing: p.ailments.length > 0 });
+    quotes.push({ key: `${sp.line}-${p.id}`, seat: p.advisor?.seat, name: personTitledText(tr, s, p), text: tr.t(sp.line), ailing: p.ailments.length > 0 });
   }
   return {
     kind: 'event',

@@ -6,6 +6,7 @@ import type { Advice, AdvisorLine, BoundPolicy, ChapterDefinition, GameState, Li
 import { allTrue } from '../conditions/evaluate';
 import { byId, findPolicy } from '../core/lookup';
 import { living } from '../people/people';
+import { personLabel } from '../people/names';
 
 function score(def: ChapterDefinition, stanceId: string, c: BoundPolicy): number {
   const st = byId(def.advisors.stances, stanceId, 'stance');
@@ -38,7 +39,7 @@ function lineFor(def: ChapterDefinition, state: GameState, p: Person, c: BoundPo
   const leader = c?.leaderId ? state.people[c.leaderId] : undefined;
   return {
     key: best ? best.text : `advice.generic.${stance}`,
-    params: { crew: c?.crew.length ?? 0, ...(leader ? { leader: leader.name } : {}) },
+    params: { crew: c?.crew.length ?? 0, ...(leader ? { leader: personLabel(def, state, leader) } : {}) },
     group: 'info',
   };
 }

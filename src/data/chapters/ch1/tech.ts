@@ -45,7 +45,7 @@ export const ch1Tech: TechTreeDef = {
       order: 1,
       requires: { all: [] },
       seasons: 1,
-      crew: { adults: 2, person: { seat: 'healer', ailing: false } },
+      crew: { adults: 2, person: { seat: 'seed', ailing: false } },
       unlocks: [{ kind: 'policy', id: 'acorn_grind' }],
       scene: { bg: '{camp}', subjects: ['sub.gatherers'], overlay: '{weather}' },
     },

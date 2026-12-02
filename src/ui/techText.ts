@@ -2,6 +2,7 @@
 
 import { calendarDate, type CellView, type ChapterDefinition, type GameState, type LockReason, type OpenView, type TechLogEntry } from '../engine';
 import type { Translator } from '../i18n';
+import { personText } from './format';
 
 export const cellName = (tr: Translator, id: string) => tr.t(`tech.${id}`);
 export const branchName = (tr: Translator, id: string) => tr.t(`branch.${id}`);
@@ -23,7 +24,7 @@ export function durText(tr: Translator, seasons: number, kind: 'month' | 'season
 
 export function personName(tr: Translator, s: GameState, id: string | undefined): string | undefined {
   const p = id ? s.people[id] : undefined;
-  return p ? tr.label(p.name) : undefined;
+  return p ? personText(tr, s, p) : undefined;
 }
 
 /** 맡을 사람: "바위", "바위 또는 이끼" */

@@ -142,7 +142,7 @@ export const ch1VillagePolicies: PolicyTemplate[] = [
 ];
 
 /** 4월 첫 갈래 (§B2.2, §C2.2): 어느 대목부터? 고른 갈래의 첫 칸이 첫 연구 목표가 되고 그 칸에 1/3 선물.
- *  조언자 엇갈림의 본편 대사(느티 · 노을 · 바위 · 이끼)는 S4b. 지금은 지금 조언자 자리로 시험 문장 */
+ *  조언자 엇갈림의 본편 대사(케른 · 아샤 · 로칸 · 모라)는 S4b. 지금은 지금 조언자 자리로 시험 문장 */
 export const ch1VillageEvents: EventDef[] = [
   {
     id: 'first_branch',
@@ -161,9 +161,9 @@ export const ch1VillageEvents: EventDef[] = [
     once: true,
     scene: { bg: '{camp}', subjects: ['sub.fire_circle', 'sub.elder_telling'], overlay: '{weather}' },
     speakers: [
-      { who: { seat: 'healer' }, line: 'event.first_branch.say.noeul' },
-      { who: { seat: 'elder' }, line: 'event.first_branch.say.seori' },
-      { who: { seat: 'hunt_leader' }, line: 'event.first_branch.say.bawi' },
+      { who: { seat: 'seed' }, line: 'event.first_branch.say.asha' },
+      { who: { seat: 'elder' }, line: 'event.first_branch.say.kern' },
+      { who: { seat: 'hunt_leader' }, line: 'event.first_branch.say.rokan' },
     ],
     options: [
       {
@@ -172,7 +172,7 @@ export const ch1VillageEvents: EventDef[] = [
         hint: 'sure',
         effects: [
           { type: 'research', target: 'grinding_stone' },
-          { type: 'tech', id: 'grinding_stone', gift: 1 / 3, by: 'noeul' },
+          { type: 'tech', id: 'grinding_stone', gift: 1 / 3, by: 'asha' },
           { type: 'chronicle', key: 'chron.first_branch.seed', importance: 30 },
         ],
       },
@@ -182,7 +182,7 @@ export const ch1VillageEvents: EventDef[] = [
         hint: 'sure',
         effects: [
           { type: 'research', target: 'tent_repair' },
-          { type: 'tech', id: 'tent_repair', gift: 1 / 3, by: 'seori' },
+          { type: 'tech', id: 'tent_repair', gift: 1 / 3, by: 'kern' },
           { type: 'chronicle', key: 'chron.first_branch.home', importance: 30 },
         ],
       },
@@ -192,7 +192,7 @@ export const ch1VillageEvents: EventDef[] = [
         hint: 'sure',
         effects: [
           { type: 'research', target: 'stone_spear' },
-          { type: 'tech', id: 'stone_spear', gift: 1 / 3, by: 'bawi' },
+          { type: 'tech', id: 'stone_spear', gift: 1 / 3, by: 'rokan' },
           { type: 'chronicle', key: 'chron.first_branch.hunt', importance: 30 },
         ],
       },
@@ -249,9 +249,9 @@ export const ch1VillageKo: Record<string, string> = {
   'event.first_branch.title': '어느 대목부터',
   'event.first_branch.lead': '불가에서 옛이야기가 다시 나왔다.',
   'event.first_branch.text': '얼음이 다 풀린 밤, 사람들이 불가에 모였다. 옛이야기의 세 대목 중 무엇부터 해 볼지 저마다 말이 달랐다.',
-  'event.first_branch.say.noeul': '먹을 것을 땅에서 얻는 길부터 찾아야 합니다. 씨를 갈 돌부터 다듬지요.',
-  'event.first_branch.say.seori': '집이 먼저다. 천막이 새면 아이들이 먼저 앓는다.',
-  'event.first_branch.say.bawi': '창이 무디면 아무것도 못 지킵니다. 창부터 갈게 해 주십시오.',
+  'event.first_branch.say.asha': '먹을 것을 땅에서 얻는 길부터 찾아야 합니다. 씨를 갈 돌부터 다듬지요.',
+  'event.first_branch.say.kern': '집이 먼저다. 천막이 새면 아이들이 먼저 앓는다.',
+  'event.first_branch.say.rokan': '창이 무디면 아무것도 못 지킵니다. 창부터 갈게 해 주십시오.',
   'event.first_branch.opt.seed': '씨앗: 갈돌부터',
   'event.first_branch.opt.seed.cost': '첫 연구 갈돌 · 다른 갈래는 늦어진다',
   'event.first_branch.opt.home': '집: 천막 보수부터',

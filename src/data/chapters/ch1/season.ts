@@ -72,8 +72,8 @@ export const ch1SeasonEvents: EventDef[] = [
     cooldown: 4,
     scene: { bg: '{camp}', subjects: ['sub.fire_circle'], overlay: '{weather}' },
     speakers: [
-      { who: { seat: 'elder' }, line: 'event.season_fireside.say.seori' },
-      { who: { seat: 'hunt_leader' }, line: 'event.season_fireside.say.bawi' },
+      { who: { seat: 'elder' }, line: 'event.season_fireside.say.kern' },
+      { who: { seat: 'hunt_leader' }, line: 'event.season_fireside.say.rokan' },
     ],
     options: [
       {
@@ -119,8 +119,8 @@ export const ch1SeasonKo: Record<string, string> = {
   'event.season_fireside.title': '불가의 긴 밤',
   'event.season_fireside.lead': '해가 지자 사람들이 불가로 모여들었다.',
   'event.season_fireside.text': '철이 반쯤 지난 밤, 사람들이 불가에 모여 앉았다. 누군가 불을 더 키우자고 했고, 누군가는 장작을 아끼자고 했다.',
-  'event.season_fireside.say.seori': '불이 크면 이야기도 길어집니다. 한 밤쯤은 괜찮습니다.',
-  'event.season_fireside.say.bawi': '장작은 겨울에 쓸 몫입니다. 지금 태울 것이 아닙니다.',
+  'event.season_fireside.say.kern': '불이 크면 이야기도 길어집니다. 한 밤쯤은 괜찮습니다.',
+  'event.season_fireside.say.rokan': '장작은 겨울에 쓸 몫입니다. 지금 태울 것이 아닙니다.',
   'event.season_fireside.opt.big_fire': '불을 크게 피운다',
   'event.season_fireside.opt.big_fire.cost': '장작 40kg · 결속이 조금 오름 (평소만큼까지)',
   'event.season_fireside.opt.big_fire.cost.full': '장작 40kg · 결속이 이미 평소만큼이라 더 오르지 않음',

@@ -5,6 +5,7 @@ import { hintFor } from '../outcome/tier';
 import { allTrue, matchPerson } from '../conditions/evaluate';
 import { findEvent } from '../core/lookup';
 import { living } from '../people/people';
+import { distinguish, personLabel } from '../people/names';
 import { currentEntry } from '../policy/current';
 import { nextInt, weightedIndex } from '../rng/rng';
 
@@ -93,8 +94,9 @@ export function eventText(def: ChapterDefinition, state: GameState, ev: EventDef
   const params: Record<string, LineParamValue> = {};
   for (const [slot, id] of Object.entries(actors)) {
     const p = state.people[id];
-    if (p) params[`actor_${slot}`] = p.name;
+    if (p) params[`actor_${slot}`] = personLabel(def, state, p);
   }
+  distinguish(params, Object.entries(actors).map(([s, id]) => [`actor_${s}`, id] as [string, string]));
   const dead = Object.values(state.people).filter((p) => !p.alive && p.diedMonth === state.month - 1);
   const named = new Set(Object.values(actors));
   params['deaths_last'] = dead.length;

@@ -10,7 +10,7 @@ describe('월초 보고', () => {
     const s = newGame('brief');
     const b = s.work.brief!;
     expect(b.headline.key).toBe('head.herd_and_wolves');
-    expect(b.news.map((n) => n.key)).toEqual(['news.reindeer.migrating', 'news.wolves.near', 'news.seori.early_frost']);
+    expect(b.news.map((n) => n.key)).toEqual(['news.reindeer.migrating', 'news.wolves.near', 'news.kern.early_frost']);
     expect(b.chips.map((c) => c.key)).toEqual(expect.arrayContaining(['chip.reindeer.migrating', 'chip.wolves.near']));
     expect(b.chips.find((c) => c.key === 'chip.wolves.near')?.tone).toBe('warn');
     expect(b.scene.bg).toBe('bg.steppe');
@@ -33,19 +33,19 @@ describe('조언', () => {
   it('조언자 넷이 서로 다른 방침을 민다 (조언이 엇갈린다)', () => {
     const s = newGame('advice');
     const a = s.work.advice;
-    expect(a.map((x) => x.personId)).toEqual(['bawi', 'seori', 'noeul', 'ikki']);
+    expect(a.map((x) => x.personId)).toEqual(['rokan', 'asha', 'mora', 'kern']);
     const backed = a.map((x) => x.policyUid);
     expect(new Set(backed).size).toBe(Math.min(a.length, s.work.candidates.length));
     const byPolicy = (pid: string) => s.work.candidates.find((c) => c.policyId === pid)?.uid;
-    expect(a.find((x) => x.personId === 'bawi')!.policyUid).toBe(byPolicy('reindeer_big_hunt'));
-    expect(a.find((x) => x.personId === 'bawi')!.line.key).toBe('advice.bawi.big_hunt');
+    expect(a.find((x) => x.personId === 'rokan')!.policyUid).toBe(byPolicy('reindeer_big_hunt'));
+    expect(a.find((x) => x.personId === 'rokan')!.line.key).toBe('advice.rokan.big_hunt');
   });
 
   it('조언자가 죽으면 조언하지 않는다', () => {
     const s = newGame('advice');
-    s.people['bawi']!.alive = false;
+    s.people['rokan']!.alive = false;
     const a = buildAdvice(ch1, s);
-    expect(a.map((x) => x.personId)).toEqual(['seori', 'noeul', 'ikki']);
+    expect(a.map((x) => x.personId)).toEqual(['asha', 'mora', 'kern']);
   });
 });
 

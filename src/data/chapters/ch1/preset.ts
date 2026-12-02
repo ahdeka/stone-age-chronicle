@@ -1,5 +1,7 @@
 // 시작 프리셋: 봄 시작(기본)과 숨은 늦가을 시작(시험 플레이 재현용, docs/playtest-log.md "시작 브리핑")
-// 34명: 성인 18(남 9, 여 9), 노인 4, 아이 12. 모두 이름, 나이, 부모·자식 관계를 가진다.
+// 34명: 성인 18(남 9, 여 9), 노인 4, 아이 12. 모두 나이, 부모·자식 관계를 가진다.
+// 이름은 핵심 인물 10명만(named, 2026-12-02 이름 체계). 나머지는 내부 id만 두고 글에서는 핵심 인물과의 관계 → 역할과 나이로 부른다.
+// 줄 순서는 바꾸지 않는다: 태어난 달을 시드로 흩을 때 이 순서로 난수를 뽑는다(같은 시드 = 같은 생일).
 
 import type { LandFact, PresetPerson, StartPreset } from '../../../engine';
 import { CH1_AUTUMN_MONTH_INDEX, CH1_START_MONTH_INDEX } from './calendar';
@@ -8,50 +10,53 @@ type Row = [id: string, sex: 'f' | 'm', age: number, extra?: Partial<PresetPerso
 
 const rows: Row[] = [
   // ── 족장과 조언자 ──
-  ['maru', 'm', 38, { isChief: true, skills: { hunt: 2 }, traits: ['careful'] }],
-  ['bawi', 'm', 34, { skills: { hunt: 3 }, traits: ['brave'], advisor: { seat: 'hunt_leader', stance: 'bold' } }],
-  ['seori', 'f', 66, { skills: { lore: 3 }, traits: ['storyteller'], advisor: { seat: 'elder', stance: 'cautious' } }],
-  ['noeul', 'f', 22, { skills: { heal: 2, gather: 2 }, traits: ['herbalist'], advisor: { seat: 'healer', stance: 'practical' } }],
-  ['ikki', 'm', 20, { skills: { craft: 3, hunt: 1 }, traits: ['crafty'], advisor: { seat: 'artisan', stance: 'inventive' } }],
-  // ── 이름이 알려진 사냥꾼 (시험 플레이) ──
-  ['doljjeogwi', 'm', 29, { skills: { hunt: 2 }, traits: ['brave'] }],
-  ['galdae', 'm', 17, { skills: { hunt: 2 } }],
+  ['naru', 'm', 38, { named: 1, isChief: true, skills: { hunt: 2 }, traits: ['careful'] }],
+  ['rokan', 'm', 34, { named: 2, skills: { hunt: 3 }, traits: ['brave'], advisor: { seat: 'hunt_leader', stance: 'bold' } }],
+  // 옛 이름 서리(어른 자리 조언자), 지금은 이름 없는 노인 — 족장 아내의 어머니
+  ['seori', 'f', 66, { skills: { lore: 1 } }],
+  ['asha', 'f', 35, { named: 3, skills: { heal: 2, gather: 2 }, traits: ['herbalist'], advisor: { seat: 'seed', stance: 'practical' } }],
+  ['mora', 'm', 45, { named: 4, skills: { craft: 3, hunt: 1 }, traits: ['crafty'], advisor: { seat: 'artisan', stance: 'inventive' } }],
+  // ── 사냥꾼 ──
+  ['bar', 'm', 29, { named: 10, skills: { hunt: 2 }, traits: ['brave'] }],
+  ['tir', 'm', 22, { named: 6, skills: { hunt: 2 } }],
   ['sol', 'm', 15, { skills: { hunt: 1 } }],
   // ── 그 밖의 성인 ──
+  // 옛 이름 여울(로칸의 오른팔 이름이었다), 지금은 이름 없는 사냥꾼 — 로칸의 오른팔은 티르
   ['yeoul', 'm', 31, { skills: { hunt: 2 } }],
   ['neoreok', 'm', 42, { skills: { hunt: 1, craft: 1 } }],
   ['garam', 'm', 26, { skills: { hunt: 1 } }],
+  // 옛 이름 버들(씨앗 자리 다음 사람 이름이었다), 지금은 이름 없는 족장의 아내 — 씨앗 자리 다음 사람은 루마
   ['beodeul', 'f', 36, { skills: { gather: 2 } }],
   ['darae', 'f', 30, { skills: { hunt: 1, gather: 1 } }],
-  ['iseul', 'f', 27, { skills: { gather: 2 } }],
+  ['eru', 'f', 27, { named: 9, skills: { gather: 2 } }],
   ['meoru', 'f', 33, { skills: { hunt: 1, gather: 1 } }],
   ['dallae', 'f', 24, { skills: { gather: 1 } }],
   ['bora', 'f', 40, { skills: { gather: 2, craft: 1 } }],
-  ['nari', 'f', 19, { skills: { gather: 1 } }],
+  ['ruma', 'f', 19, { named: 7, skills: { gather: 1 } }],
   ['sandeul', 'f', 29, { skills: { gather: 1, craft: 1 } }],
   // ── 노인 ──
-  ['neuti', 'm', 68, { skills: { lore: 1 } }],
+  ['kern', 'm', 68, { named: 5, skills: { lore: 3 }, traits: ['storyteller'], advisor: { seat: 'elder', stance: 'cautious' } }],
   ['eoksae', 'f', 61, { skills: { gather: 1 } }],
   ['deunggeol', 'm', 57, { skills: { craft: 2 } }],
   // ── 아이 (부모) ──
-  ['dotori', 'm', 9, { parents: ['maru', 'beodeul'] }],
-  ['kong', 'f', 5, { parents: ['maru', 'beodeul'] }],
-  ['saebyeok', 'f', 11, { parents: ['bawi', 'meoru'] }],
-  ['byeol', 'm', 7, { parents: ['bawi', 'meoru'] }],
-  ['bangul', 'f', 3, { parents: ['bawi', 'meoru'] }],
+  ['dotori', 'm', 9, { parents: ['naru', 'beodeul'] }],
+  ['kong', 'f', 5, { parents: ['naru', 'beodeul'] }],
+  ['saebyeok', 'f', 11, { parents: ['rokan', 'meoru'] }],
+  ['byeol', 'm', 7, { parents: ['rokan', 'meoru'] }],
+  ['bangul', 'f', 3, { parents: ['rokan', 'meoru'] }],
   ['gaeam', 'm', 8, { parents: ['yeoul', 'darae'] }],
   ['noru', 'm', 4, { parents: ['yeoul', 'darae'] }],
   ['daram', 'f', 6, { parents: ['neoreok', 'bora'] }],
   ['achim', 'm', 12, { parents: ['neoreok', 'bora'] }],
-  ['gureum', 'f', 2, { parents: ['doljjeogwi', 'iseul'] }],
-  ['ssari', 'm', 10, { parents: ['garam', 'dallae'] }],
+  ['gureum', 'f', 2, { parents: ['bar', 'eru'] }],
+  ['jeka', 'm', 9, { named: 8, parents: ['garam', 'dallae'] }],
   ['jindal', 'f', 1, { parents: ['garam', 'dallae'] }],
 ];
 
 /** 성인의 부모가 노인인 경우 (가족 관계) */
 const elderParents: Record<string, string[]> = {
   bora: ['deunggeol', 'eoksae'],
-  neoreok: ['neuti'],
+  neoreok: ['kern'],
   beodeul: ['seori'],
 };
 
@@ -95,7 +100,7 @@ export const ch1SpringPreset: StartPreset = {
   startMonthIndex: CH1_START_MONTH_INDEX,
   campPlace: 'river_bend',
   shelter: 'tent',
-  // 겨울 끝의 기침: 노인 억새 (서리는 건강하다 — C5를 위해)
+  // 겨울 끝의 기침: 늙은 채집꾼(eoksae) (어른 케른은 건강하다 — C5를 위해)
   people: ch1People.map((p) => (p.id === 'eoksae' ? { ...p, ailing: { kind: 'cough', severity: 1 as const, phases: 4 } } : p)),
   food: [
     { kind: 'roots', kg: 120 },

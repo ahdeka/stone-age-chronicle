@@ -17,7 +17,7 @@ const met: Effect[] = [
   { type: 'counter', id: 'reed_lake_relation', delta: 1 },
 ];
 
-/** 곰 사냥 판정 (굴의 잠든 곰, 돌아온 곰). 노을이 곰의 잠을 읽으면 숨은 변수가 풀린다 (기록 2달) */
+/** 곰 사냥 판정 (굴의 잠든 곰, 돌아온 곰). 아샤가 곰의 잠을 읽으면 숨은 변수가 풀린다 (기록 2달) */
 function bearHunt(difficulty: number, extraWin: Effect[]): ActivityDef {
   const win: Effect[] = [
     { type: 'catch', animal: 'bear', count: 1 },
@@ -37,7 +37,7 @@ function bearHunt(difficulty: number, extraWin: Effect[]): ActivityDef {
     hidden: [
       {
         id: 'bear_depth',
-        knownWhen: [{ type: 'any', of: [{ type: 'person', match: { seat: 'healer' } }, { type: 'clue', id: 'bear_den_lore' }] }],
+        knownWhen: [{ type: 'any', of: [{ type: 'person', match: { seat: 'seed' } }, { type: 'clue', id: 'bear_den_lore' }] }],
       },
     ],
     outcomes: {
@@ -125,8 +125,8 @@ export const ch1Events: EventDef[] = [
     once: true,
     scene: { bg: 'bg.camp_tents', subjects: ['sub.bear'], overlay: 'ov.dusk' },
     speakers: [
-      { who: { seat: 'hunt_leader' }, line: 'event.hungry_bear.say.bawi' },
-      { who: { seat: 'healer' }, line: 'event.hungry_bear.say.noeul' },
+      { who: { seat: 'hunt_leader' }, line: 'event.hungry_bear.say.rokan' },
+      { who: { seat: 'seed' }, line: 'event.hungry_bear.say.asha' },
     ],
     options: [
       {
@@ -189,8 +189,8 @@ export const ch1Events: EventDef[] = [
     cooldown: 1,
     scene: { bg: 'bg.river_ford', subjects: ['sub.fish_run', 'sub.meat_rack'] },
     speakers: [
-      { who: { seat: 'artisan' }, line: 'event.fish_glut.say.ikki' },
-      { who: { seat: 'healer' }, line: 'event.fish_glut.say.noeul' },
+      { who: { seat: 'artisan' }, line: 'event.fish_glut.say.mora' },
+      { who: { seat: 'seed' }, line: 'event.fish_glut.say.asha' },
     ],
     options: [
       {
@@ -313,7 +313,7 @@ export const ch1Events: EventDef[] = [
     weight: 10,
     cooldown: 10,
     scene: { bg: 'bg.marsh', subjects: ['sub.birds', 'sub.gatherers'] },
-    speakers: [{ who: { seat: 'healer' }, line: 'event.bird_eggs.say.noeul' }],
+    speakers: [{ who: { seat: 'seed' }, line: 'event.bird_eggs.say.asha' }],
     options: [
       {
         id: 'children_go',
@@ -378,8 +378,8 @@ export const ch1Events: EventDef[] = [
     once: true,
     scene: { bg: 'bg.cave_mouth', subjects: ['sub.claw_marks', 'sub.hunters'] },
     speakers: [
-      { who: { seat: 'artisan' }, line: 'event.empty_cave_claws.say.ikki' },
-      { who: { seat: 'hunt_leader' }, line: 'event.empty_cave_claws.say.bawi' },
+      { who: { seat: 'artisan' }, line: 'event.empty_cave_claws.say.mora' },
+      { who: { seat: 'hunt_leader' }, line: 'event.empty_cave_claws.say.rokan' },
     ],
     options: [
       {
@@ -424,8 +424,8 @@ export const ch1Events: EventDef[] = [
     once: true,
     scene: { bg: 'bg.north_forest', subjects: ['sub.wolves'] },
     speakers: [
-      { who: { seat: 'hunt_leader' }, line: 'event.wolf_den_pups.say.bawi' },
-      { who: { seat: 'elder' }, line: 'event.wolf_den_pups.say.seori' },
+      { who: { seat: 'hunt_leader' }, line: 'event.wolf_den_pups.say.rokan' },
+      { who: { seat: 'elder' }, line: 'event.wolf_den_pups.say.kern' },
     ],
     options: [
       {
@@ -459,7 +459,7 @@ export const ch1Events: EventDef[] = [
     weight: 8,
     cooldown: 2,
     scene: { bg: 'bg.camp_tents', subjects: ['sub.meat_rack', 'sub.gatherers'] },
-    speakers: [{ who: { seat: 'healer' }, line: 'event.meat_spoiling.say.noeul' }],
+    speakers: [{ who: { seat: 'seed' }, line: 'event.meat_spoiling.say.asha' }],
     options: [
       {
         id: 'dry_now',
@@ -497,7 +497,7 @@ export const ch1Events: EventDef[] = [
     cooldown: 0,
     once: true,
     scene: { bg: 'bg.camp_tents', subjects: ['sub.flood'], overlay: 'ov.rain' },
-    speakers: [{ who: { seat: 'elder' }, line: 'event.thunder_flood.say.seori' }],
+    speakers: [{ who: { seat: 'elder' }, line: 'event.thunder_flood.say.kern' }],
     options: [
       {
         id: 'carry_up',
@@ -534,7 +534,7 @@ export const ch1Events: EventDef[] = [
   },
   {
     // 여름밤의 옛이야기 (P9, C6): 어떤 이야기를 듣느냐가 겨울의 단서가 된다
-    id: 'seori_summer_story',
+    id: 'kern_summer_story',
     scope: 'village',
     slots: ['mid'],
     when: [{ type: 'season', in: ['summer'] }, elderAlive],
@@ -542,22 +542,22 @@ export const ch1Events: EventDef[] = [
     cooldown: 0,
     once: true,
     scene: { bg: 'bg.camp_tents', subjects: ['sub.elder_telling', 'sub.fire_circle'], overlay: 'ov.night' },
-    speakers: [{ who: { seat: 'elder' }, line: 'event.seori_summer_story.say.seori' }],
+    speakers: [{ who: { seat: 'elder' }, line: 'event.kern_summer_story.say.kern' }],
     options: [
       {
         id: 'deer',
         hint: 'sure',
-        effects: [{ type: 'firewood', kg: -10 }, { type: 'clue', id: 'deer_cross_river', months: 10 }, { type: 'line', key: 'event.seori_summer_story.res.deer' }],
+        effects: [{ type: 'firewood', kg: -10 }, { type: 'clue', id: 'deer_cross_river', months: 10 }, { type: 'line', key: 'event.kern_summer_story.res.deer' }],
       },
       {
         id: 'bear',
         hint: 'sure',
-        effects: [{ type: 'firewood', kg: -10 }, { type: 'clue', id: 'bear_den_lore' }, { type: 'line', key: 'event.seori_summer_story.res.bear' }],
+        effects: [{ type: 'firewood', kg: -10 }, { type: 'clue', id: 'bear_den_lore' }, { type: 'line', key: 'event.kern_summer_story.res.bear' }],
       },
       {
         id: 'old_winters',
         hint: 'sure',
-        effects: [{ type: 'firewood', kg: -10 }, { type: 'cohesion', delta: 4 }, { type: 'knowledge', id: 'fur_clothes', progress: 1 }, { type: 'line', key: 'event.seori_summer_story.res.winters' }],
+        effects: [{ type: 'firewood', kg: -10 }, { type: 'cohesion', delta: 4 }, { type: 'knowledge', id: 'fur_clothes', progress: 1 }, { type: 'line', key: 'event.kern_summer_story.res.winters' }],
       },
     ],
   },
@@ -570,7 +570,7 @@ export const ch1Events: EventDef[] = [
     weight: 8,
     cooldown: 6,
     scene: { bg: 'bg.river_ford', subjects: ['sub.gatherers'] },
-    speakers: [{ who: { seat: 'healer' }, line: 'event.drought_pools.say.noeul' }],
+    speakers: [{ who: { seat: 'seed' }, line: 'event.drought_pools.say.asha' }],
     options: [
       {
         id: 'catch_pools',
@@ -694,8 +694,8 @@ export const ch1Events: EventDef[] = [
     ],
   },
   {
-    // 가을: 이끼의 제안 (P7, P8). 끌개냐 뼈 작살이냐
-    id: 'ikki_proposal',
+    // 가을: 모라의 제안 (P7, P8). 끌개냐 뼈 작살이냐
+    id: 'mora_proposal',
     scope: 'village',
     slots: ['mid'],
     when: [{ type: 'monthOfYear', in: ['fruit', 'reindeer'] }, { type: 'person', match: { seat: 'artisan' } }],
@@ -704,15 +704,15 @@ export const ch1Events: EventDef[] = [
     once: true,
     scene: { bg: 'bg.camp_tents', subjects: ['sub.firewood', 'sub.fire_circle'] },
     speakers: [
-      { who: { seat: 'artisan' }, line: 'event.ikki_proposal.say.ikki' },
-      { who: { seat: 'hunt_leader' }, line: 'event.ikki_proposal.say.bawi' },
+      { who: { seat: 'artisan' }, line: 'event.mora_proposal.say.mora' },
+      { who: { seat: 'hunt_leader' }, line: 'event.mora_proposal.say.rokan' },
     ],
     options: [
       {
         id: 'sled',
         hint: 'sure',
-        // 1년차 끌개 엮기를 앞당기고(R1-a 그대로), 이끼의 생각이 끌개 칸을 절반까지 채운다 (사람이 가져오는 진척, §B3.4)
-        effects: [{ type: 'goods', id: 'hide', delta: -1 }, { type: 'knowledge', id: 'sled', progress: 1 }, { type: 'tech', id: 'sled', gift: 0.5, by: 'ikki' }, { type: 'flag', id: 'ikki_idea_sled', set: true }],
+        // 1년차 끌개 엮기를 앞당기고(R1-a 그대로), 모라의 생각이 끌개 칸을 절반까지 채운다 (사람이 가져오는 진척, §B3.4)
+        effects: [{ type: 'goods', id: 'hide', delta: -1 }, { type: 'knowledge', id: 'sled', progress: 1 }, { type: 'tech', id: 'sled', gift: 0.5, by: 'mora' }, { type: 'flag', id: 'mora_idea_sled', set: true }],
       },
       {
         id: 'harpoon',
@@ -720,13 +720,13 @@ export const ch1Events: EventDef[] = [
         effects: [
           { type: 'modifier', mod: { stat: 'yield.gather', op: 'mul', value: 0.9 }, months: 1 },
           { type: 'knowledge', id: 'ice_fishing', progress: 1 },
-          { type: 'flag', id: 'ikki_idea_harpoon', set: true },
+          { type: 'flag', id: 'mora_idea_harpoon', set: true },
         ],
       },
       {
         id: 'later',
         hint: 'sure',
-        effects: [{ type: 'cohesion', delta: -1 }, { type: 'line', key: 'event.ikki_proposal.res.later' }],
+        effects: [{ type: 'cohesion', delta: -1 }, { type: 'line', key: 'event.mora_proposal.res.later' }],
       },
     ],
   },
@@ -788,8 +788,8 @@ export const ch1Events: EventDef[] = [
     once: true,
     scene: { bg: 'bg.cave_mouth', subjects: ['sub.bear', 'sub.fire_circle'], overlay: 'ov.snow' },
     speakers: [
-      { who: { seat: 'hunt_leader' }, line: 'event.bear_returns.say.bawi' },
-      { who: { seat: 'elder' }, line: 'event.bear_returns.say.seori' },
+      { who: { seat: 'hunt_leader' }, line: 'event.bear_returns.say.rokan' },
+      { who: { seat: 'elder' }, line: 'event.bear_returns.say.kern' },
     ],
     options: [
       {
@@ -863,9 +863,9 @@ export const ch1Events: EventDef[] = [
     once: true,
     scene: { bg: 'bg.cave_mouth', subjects: ['sub.bear_sleeping', 'sub.claw_marks'], overlay: '{weather}' },
     speakers: [
-      { who: { seat: 'elder' }, line: 'event.cave_bear_last_sack.say.seori' },
-      { who: { seat: 'hunt_leader' }, line: 'event.cave_bear_last_sack.say.bawi' },
-      { who: { seat: 'healer' }, line: 'event.cave_bear_last_sack.say.noeul' },
+      { who: { seat: 'elder' }, line: 'event.cave_bear_last_sack.say.kern' },
+      { who: { seat: 'hunt_leader' }, line: 'event.cave_bear_last_sack.say.rokan' },
+      { who: { seat: 'seed' }, line: 'event.cave_bear_last_sack.say.asha' },
     ],
     options: [
       {
@@ -917,7 +917,7 @@ export const ch1Events: EventDef[] = [
     cooldown: 0,
     once: true,
     scene: { bg: 'bg.cave_inside', subjects: ['sub.bear'], overlay: 'ov.dusk' },
-    speakers: [{ who: { seat: 'hunt_leader' }, line: 'event.bear_wakes.say.bawi' }],
+    speakers: [{ who: { seat: 'hunt_leader' }, line: 'event.bear_wakes.say.rokan' }],
     options: [
       {
         id: 'flee_cave',
@@ -959,8 +959,8 @@ export const ch1Events: EventDef[] = [
     once: true,
     scene: { bg: 'bg.camp_tents', subjects: ['sub.strangers'], overlay: 'ov.snow' },
     speakers: [
-      { who: { seat: 'hunt_leader' }, line: 'event.strangers_smoke.say.bawi' },
-      { who: { seat: 'artisan' }, line: 'event.strangers_smoke.say.ikki' },
+      { who: { seat: 'hunt_leader' }, line: 'event.strangers_smoke.say.rokan' },
+      { who: { seat: 'artisan' }, line: 'event.strangers_smoke.say.mora' },
     ],
     options: [
       {
@@ -1064,8 +1064,8 @@ export const ch1Events: EventDef[] = [
     cooldown: 2,
     scene: { bg: '{camp}', subjects: ['sub.elder_telling', 'sub.fire_circle'], overlay: 'ov.night' },
     speakers: [
-      { who: { seat: 'healer' }, line: 'event.elder_cough.say.noeul' },
-      { who: { seat: 'elder' }, line: 'event.elder_cough.say.seori' },
+      { who: { seat: 'seed' }, line: 'event.elder_cough.say.asha' },
+      { who: { seat: 'elder' }, line: 'event.elder_cough.say.kern' },
     ],
     options: [
       {
@@ -1153,7 +1153,7 @@ export const ch1Events: EventDef[] = [
     weight: 12,
     cooldown: 2,
     scene: { bg: 'bg.north_forest', subjects: ['sub.gatherers'], overlay: 'ov.snow' },
-    speakers: [{ who: { seat: 'artisan' }, line: 'event.snares_empty.say.ikki' }],
+    speakers: [{ who: { seat: 'artisan' }, line: 'event.snares_empty.say.mora' }],
     options: [
       {
         id: 'move_line',
@@ -1181,8 +1181,8 @@ export const ch1Events: EventDef[] = [
     cooldown: 1,
     scene: { bg: '{camp}', subjects: ['sub.fire_circle'], overlay: 'ov.night' },
     speakers: [
-      { who: { seat: 'elder' }, line: 'event.firewood_night.say.seori' },
-      { who: { seat: 'hunt_leader' }, line: 'event.firewood_night.say.bawi' },
+      { who: { seat: 'elder' }, line: 'event.firewood_night.say.kern' },
+      { who: { seat: 'hunt_leader' }, line: 'event.firewood_night.say.rokan' },
     ],
     options: [
       {
@@ -1230,7 +1230,7 @@ export const ch1Events: EventDef[] = [
     weight: 7,
     cooldown: 3,
     scene: { bg: 'bg.river_ford', subjects: ['sub.wolves'], overlay: 'ov.dusk' },
-    speakers: [{ who: { seat: 'hunt_leader' }, line: 'event.wolves_at_cache.say.bawi' }],
+    speakers: [{ who: { seat: 'hunt_leader' }, line: 'event.wolves_at_cache.say.rokan' }],
     options: [
       {
         id: 'guard',
@@ -1270,8 +1270,8 @@ export const ch1Events: EventDef[] = [
     scene: { bg: '{camp}', subjects: ['sub.fire_circle'], overlay: '{weather}' },
     textVariants: [{ when: [{ type: 'deaths', min: 2 }], key: 'event.mourning.text.many' }],
     speakers: [
-      { who: { seat: 'elder' }, line: 'event.mourning.say.seori' },
-      { who: { seat: 'hunt_leader' }, line: 'event.mourning.say.bawi' },
+      { who: { seat: 'elder' }, line: 'event.mourning.say.kern' },
+      { who: { seat: 'hunt_leader' }, line: 'event.mourning.say.rokan' },
     ],
     options: [
       {

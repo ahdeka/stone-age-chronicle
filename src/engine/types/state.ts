@@ -15,7 +15,8 @@ export interface Ailment {
 
 export interface Person {
   id: Id;
-  name: Label;
+  /** 이름 있는 핵심 인물의 차례 (1부터, 세이브 v10). 없으면 이름 없는 사람 — 이름은 personLabel이 그때그때 관계 → 역할과 나이로 만든다 */
+  named?: number;
   sex: Sex;
   /** 태어난 달 (게임 시작 달 = 1, 그 전은 0 이하) */
   birthMonth: number;
@@ -333,6 +334,37 @@ export interface ArcState {
   ended?: boolean;
 }
 
+/** 조언자 관계 5단계 (DESIGN.md §C6.2): 믿음 · 따름 · 보통 · 서운함 · 등 돌림 */
+export type BondLevel = 'trust' | 'follow' | 'normal' | 'hurt' | 'turned';
+
+/** 조언자 자리의 관계 (DESIGN.md §C6, 세이브 v10 자리만 — S2-c에서 채운다). 자리 id로 찾는다 */
+export interface BondState {
+  level: BondLevel;
+  /** 지금 단계에 들어선 턴 */
+  since: number;
+  /** 경고를 무시한 횟수 (어른 자리, §C6.4 · arcs.md 4-B) */
+  warnings: number;
+  /** 지금 사람이 이 자리에 앉은 달 (1년 규칙) */
+  seatedSince: number;
+}
+
+/** 이웃 집단의 상태 (DESIGN.md §C7, 세이브 v10 자리만 — S2-b · S2-e에서 채운다) */
+export interface NeighborState {
+  met: boolean;
+  stage: Id;
+  standing: 'none' | 'trade' | 'debt' | 'adopted' | 'ally' | 'vassal' | 'subject' | 'enemy';
+  grudge: number;
+  favor: number;
+}
+
+/** 세 과제의 진척 점 (DESIGN.md §C5.1, 세이브 v10 자리만 — S2-b에서 채운다) */
+export interface GoalState {
+  /** 켜진 점 수 0~3 (앞에서부터 켜진다) */
+  points: number;
+  /** 점마다 켜진 달 */
+  at: number[];
+}
+
 export interface GameState {
   saveVersion: number;
   chapterId: Id;
@@ -369,6 +401,12 @@ export interface GameState {
   research: ResearchState;
   /** 인물 이야기 줄기 (DESIGN.md §B5.2, 세이브 v6). R3에서 채운다 */
   arcs: Record<Id, ArcState>;
+  /** 조언자 자리마다 관계 (세이브 v10, S2-c에서 채운다) */
+  bonds: Record<Id, BondState>;
+  /** 이웃 집단마다 상태 (세이브 v10, S2-b에서 채운다) */
+  neighbors: Record<Id, NeighborState>;
+  /** 세 과제의 진척 점 (세이브 v10, S2-b에서 채운다) */
+  goals: Record<Id, GoalState>;
   clues: { id: Id; until?: number }[];
   caches: Cache[];
   scheduled: Scheduled[];

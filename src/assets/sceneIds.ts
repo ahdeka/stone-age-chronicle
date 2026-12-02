@@ -47,7 +47,7 @@ export const SCENE_ID_LIST = [
   'ov.rain',
   'portrait.hunt_leader',
   'portrait.elder',
-  'portrait.healer',
+  'portrait.seed',
   'portrait.artisan',
   'portrait.chief',
 ] as const;

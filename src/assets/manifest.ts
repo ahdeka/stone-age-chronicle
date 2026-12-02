@@ -64,7 +64,7 @@ export const manifest: Record<SceneId, SceneAsset> & Record<string, SceneAsset |
   // 초상 (조언자 자리별 색)
   'portrait.hunt_leader': { kind: 'portrait', svg: L.makePortrait('#c9813a') },
   'portrait.elder': { kind: 'portrait', svg: L.makePortrait('#a9b8c9') },
-  'portrait.healer': { kind: 'portrait', svg: L.makePortrait('#b9a35a') },
+  'portrait.seed': { kind: 'portrait', svg: L.makePortrait('#b9a35a') },
   'portrait.artisan': { kind: 'portrait', svg: L.makePortrait('#8fa87a') },
   'portrait.chief': { kind: 'portrait', svg: L.makePortrait('#e0a15a') },
 };

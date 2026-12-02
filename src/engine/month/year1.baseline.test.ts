@@ -1,4 +1,8 @@
-// 1년차 비교 시험 (S1-c-1 끝 값으로 찍음, DESIGN §C13 "1년차 결과 비교 시험은 S1 끝 값으로 새로 찍는다").
+// 1년차 비교 시험 (S2-a 끝 값으로 다시 찍음, 2026-12-02. 처음은 S1-c-1 끝 값).
+// S2-a에서 바뀐 까닭 (실험으로 확인: 두 가지를 되돌리면 시드 5개 모두 S1-c-1 값과 같다. 나이 바꿈은 영향 없음):
+//   ① 사람 id가 새 이름으로 바뀌어(bawi → rokan 등) 엔진이 사람을 id 순으로 도는 차례가 달라졌다
+//      (병 · 추위 · 회복 판정 upkeep, 무리 고르기 sortForCrew, 누구 고르기 resolveWho) → 같은 시드에서 난수를 쓰는 사람이 달라짐
+//   ② 어른 자리가 서리(66) → 케른(68)으로 옮겨 어른 자리를 고르는 사건 · 조건의 사람이 달라졌다
 // 화면 작업(S1-c-2 · S3)이 엔진 결과를 바꾸지 않는지 보는 그물이다. 엔진·콘텐츠·밸런스를 일부러 바꿨으면
 // 바뀐 값을 확인한 뒤 `npx vitest run -u src/engine/month/year1.baseline.test.ts`로 다시 찍는다.
 //
@@ -54,7 +58,7 @@ function year1(seed: string) {
   return rows;
 }
 
-describe('1년차 비교 (S1-c-1 끝 값)', () => {
+describe('1년차 비교 (S2-a 끝 값)', () => {
   for (const seed of SEEDS) {
     it(`시드 ${seed}: 12달 값이 찍어 둔 것과 같다`, () => {
       expect(year1(seed)).toMatchSnapshot();

@@ -44,7 +44,7 @@ function freshSeason(def: ChapterDefinition, base: ChapterDefinition = def): Gam
 /** 효과 하나를 지금 상태에 적용한다 (사건 선택지처럼). amount는 칸 일의 비율 */
 function gift(def: ChapterDefinition, s: GameState, id: string, amount: number): GameState {
   const d = tweakDef((x) => {
-    x.content.events.push({ id: 't_gift', scope: 'scheduled', slots: ['briefing'], when: [], weight: 1, cooldown: 0, scene: { bg: '{camp}' }, options: [{ id: 'ok', effects: [{ type: 'tech', id, gift: amount, by: 'ikki' }] }, { id: 'no', effects: [] }] });
+    x.content.events.push({ id: 't_gift', scope: 'scheduled', slots: ['briefing'], when: [], weight: 1, cooldown: 0, scene: { bg: '{camp}' }, options: [{ id: 'ok', effects: [{ type: 'tech', id, gift: amount, by: 'mora' }] }, { id: 'no', effects: [] }] });
   }, def);
   const next = structuredClone(s);
   if (applyCommand(d, next, { type: 'debug', debug: { op: 'forceEvent', eventId: 't_gift' } })) throw new Error('force');
@@ -310,7 +310,7 @@ describe('인원: 연구 무리가 먼저 준다, 열쇠 사람', () => {
 
   it('열쇠 사람이 다른 전략을 이끌면 fallback이 연구를 이끌고, fallback도 없으면 멈춘다', () => {
     const def = noPersonEvents((d) => {
-      d.content.policies.push({ ...STAY, id: 'test_healer', turn: 'any', leader: { seat: 'healer', ailing: false } });
+      d.content.policies.push({ ...STAY, id: 'test_healer', turn: 'any', leader: { seat: 'seed', ailing: false } });
     });
     let s = freshSeason(def);
     // 돌창 손질: 바위(사냥 우두머리)가 사냥을 이끌면 이끼(장인)가 대신
@@ -324,7 +324,7 @@ describe('인원: 연구 무리가 먼저 준다, 열쇠 사람', () => {
     s = target(def, s, 'grinding_stone');
     regen(def, s);
     const busy = previewPlan(def, s, [s.work.candidates.find((c) => c.policyId === 'test_healer')!.uid, s.work.candidates.find((c) => findPolicy(def, c.policyId).idle)!.uid]);
-    expect(busy.research.stop).toMatchObject({ reason: 'person', cell: 'grinding_stone', person: 'noeul', policy: 'test_healer' });
+    expect(busy.research.stop).toMatchObject({ reason: 'person', cell: 'grinding_stone', person: 'asha', policy: 'test_healer' });
   });
 
   it('시작 비용이 모자라면 목표로 둘 수는 있지만 진척하지 않는다 (천막 보수: 가죽 6장)', () => {
@@ -403,7 +403,7 @@ describe('선물, 건너뛰기, 갈래 끝', () => {
     expect(progress(s, 'grinding_stone')).toBeCloseTo(0.5 * work(ch1, 'grinding_stone'), 6);
     s = gift(ch1, s, 'grinding_stone', 0.3);
     expect(progress(s, 'grinding_stone')).toBeCloseTo(0.5 * work(ch1, 'grinding_stone'), 6);
-    expect(peekCell(s, 'grinding_stone').log.filter((l) => l.kind === 'gift')).toEqual([{ kind: 'gift', by: 'ikki', amount: 1, month: s.month }]);
+    expect(peekCell(s, 'grinding_stone').log.filter((l) => l.kind === 'gift')).toEqual([{ kind: 'gift', by: 'mora', amount: 1, month: s.month }]);
   });
 
   it('건너뛰기: 선물을 받은 칸은 앞 칸이 비어도 열리고 바로 채운다 (굴 다지기)', () => {

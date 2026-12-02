@@ -13,7 +13,7 @@ import { decisionModel, DecisionPopup, hungerNow, turnUseText, winterChip } from
 import { ChipView, type Chip } from '../components/DecisionSheet';
 import { Portrait, SceneView } from '../components/SceneView';
 import { StatusBar } from '../components/StatusBar';
-import { lineText, shortDateText } from '../format';
+import { lineText, personText, personTitledText, shortDateText } from '../format';
 import { typedLines, typeSchedule, useClock } from '../hooks/useClock';
 import { useInView } from '../hooks/useInView';
 import { useT } from '../i18n';
@@ -188,10 +188,11 @@ function PeopleCard({ def, state }: { def: ChapterDefinition; state: GameState }
           const line = advice.get(p.id);
           return (
             <div key={p.id} className={v.person}>
-              <Portrait seat={p.advisor?.seat} ailing={p.ailments.length > 0} label={tr.label(p.name)} />
+              <Portrait seat={p.advisor?.seat} ailing={p.ailments.length > 0} label={personTitledText(tr, state, p, def)} />
               <div className={v.personText}>
                 <span className={v.personName}>
-                  <b>{tr.label(p.name)}</b> <span className={v.personRole}>{tr.t(`seat.${p.advisor!.seat}`)}</span>
+                  {/* 이름표: "사냥꾼 로칸" (역할말 + 이름, 2026-12-02) */}
+                  <span className={v.personRole}>{tr.t(`title.${p.id}`)}</span> <b>{personText(tr, state, p, def)}</b>
                 </span>
                 <span className={v.personState}>
                   {elder ? `${tr.t('ui.state.elder')} · ` : ''}

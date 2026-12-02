@@ -586,8 +586,16 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
       else if (!a.states.includes(st.state)) err(w, `${id}에 없는 상태: ${st.state}`);
     }
     const ppl = new Set(pr.people.map((p) => p.id));
+    // 이름은 핵심 인물(named)에게만 (2026-12-02 이름 체계)
+    const named = pr.people.filter((p) => p.named !== undefined);
+    const maxNamed = def.naming?.maxNamed ?? 10;
+    if (named.length > maxNamed) err(w, `이름 있는 사람이 ${named.length}명이다 (${maxNamed}명 이하)`);
+    if (new Set(named.map((p) => p.named)).size !== named.length) err(w, '이름 있는 사람의 차례(named)가 겹친다');
     for (const p of pr.people) {
-      str(`person.${p.id}`, w);
+      if (p.named !== undefined) {
+        str(`person.${p.id}`, w);
+        if (!p.isChief) str(`title.${p.id}`, w);
+      } else if (strings[`person.${p.id}`] !== undefined) err(w, `이름 없는 사람에게 이름 문자열이 있다: person.${p.id}`);
       for (const par of p.parents ?? []) if (!ppl.has(par)) err(w, `${p.id}의 부모가 없다: ${par}`);
       for (const t of p.traits ?? []) need('trait', t, w);
     }
@@ -678,6 +686,7 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
   // ── 표기 규칙 (CLAUDE.md "화면 표기 원칙") ──
   const tribeNames = new Set(def.presets.flatMap((pr) => pr.presentation.nameSuggestions.map((k) => strings[k] ?? '')).filter(Boolean));
   for (const [key, text] of Object.entries(strings)) issues.push(...notationIssues(key, text, tribeNames));
+  if (def.naming) for (const [key, text] of Object.entries(strings)) issues.push(...retiredNameIssues(key, text, def.naming));
 
   // ── 효과 0인 수확 스탯 (S1 ⚑ 1차: 얼음 낚시가 겨울 수확표에 없는 fish를 올리고 있었다) ──
   for (const d of deadYieldMods(def)) warn(d.where, d.msg);
@@ -739,6 +748,20 @@ const NATIVE_FORMATS = new Set(['count', 'num']);
 const JOSA_CHARS = /^(은|는|이|가|을|를|와|과|으로|로)(?![가-힣])/u;
 
 /** 문자열 하나의 표기 검사: 서식 이름, 조사, 화면용 숫자, 부족 이름 */
+/** 옛 이름이 글에 사람으로 나오는가 (2026-12-02 이름 체계). 부족 이름 추천과 장소 · 날씨 이름은 보지 않는다 */
+export function retiredNameIssues(key: string, text: string, naming: NonNullable<ChapterDefinition['naming']>): Issue[] {
+  if (/^(tribe\.suggest|weather|place|res|food|goods|animal|knowledge|facility)\./.test(key)) return [];
+  const out: Issue[] = [];
+  let t = text;
+  for (const ph of naming.wordPhrases ?? []) t = t.split(ph).join('');
+  for (const n of naming.retired) if (t.includes(n)) out.push({ level: 'error', where: `ko.${key}`, msg: `옛 이름이 글에 있다: ${n} (이름은 핵심 인물만)` });
+  for (const n of naming.retiredWords) {
+    const re = new RegExp(`(?<![가-힣])${n}(이|가|은|는|와|과|에게|의)(?=[\\s.,!?”"’)]|$)`);
+    if (re.test(t)) out.push({ level: 'error', where: `ko.${key}`, msg: `옛 이름이 사람처럼 쓰였다: ${n} (이름은 핵심 인물만)` });
+  }
+  return out;
+}
+
 export function notationIssues(key: string, text: string, tribeNames: ReadonlySet<string>): Issue[] {
   const out: Issue[] = [];
   const err = (msg: string) => out.push({ level: 'error', where: `ko.${key}`, msg });

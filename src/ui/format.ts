@@ -1,6 +1,7 @@
 // 엔진의 줄(Line)과 수치를 화면 문자열로
 
-import { calendarDate, type ChapterDefinition, type GameState, type Label, type Line, type LineParamValue } from '../engine';
+import { calendarDate, groupLabel, isDescription, personLabel, personTitled, type Alert, type ChapterDefinition, type GameState, type Label, type Line, type LineParamValue, type Person } from '../engine';
+import { getChapter } from '../data/registry';
 import type { Translator } from '../i18n';
 
 /** 화면 날짜 "1년차 · 봄 · 3월" (CLAUDE.md "시간") */
@@ -37,6 +38,36 @@ export function tribeDisplayName(tr: Translator, def: ChapterDefinition, state: 
   const preset = def.presets.find((p) => p.id === state?.presetId) ?? def.presets.find((p) => !p.hidden) ?? def.presets[0];
   const key = preset?.presentation.nameSuggestions[0];
   return key ? tr.t(key) : '';
+}
+
+/** 사람을 부르는 말 (2026-12-02 이름 체계): 족장은 "족장", 핵심 인물은 이름, 나머지는 관계 → 역할과 나이 */
+export function personText(tr: Translator, s: GameState, p: Person, def?: ChapterDefinition): string {
+  return tr.label(personLabel(def ?? getChapter(s.chapterId)!.definition, s, p));
+}
+
+/** 이름표: "사냥꾼 로칸" (핵심 인물은 역할을 붙인다) */
+export function personTitledText(tr: Translator, s: GameState, p: Person, def?: ChapterDefinition): string {
+  return tr.label(personTitled(def ?? getChapter(s.chapterId)!.definition, s, p));
+}
+
+/** 알림을 같은 일 · 같은 설명끼리 묶는다: "젊은 사냥꾼 2명 — 숨을 거뒀다" (화면 정보라 아라비아 숫자). 핵심 인물은 묶지 않는다 */
+export interface AlertGroup {
+  alert: Alert;
+  name: string;
+  n: number;
+}
+export function groupAlerts(tr: Translator, s: GameState, alerts: Alert[], def?: ChapterDefinition): AlertGroup[] {
+  const d = def ?? getChapter(s.chapterId)!.definition;
+  const out: { alert: Alert; label?: Label; n: number; k?: string }[] = [];
+  for (const a of alerts) {
+    const p = s.people[a.personId];
+    const label = p ? personLabel(d, s, p) : undefined;
+    const k = isDescription(label) ? `${a.kind}|${a.what}|${JSON.stringify(label)}` : undefined;
+    const hit = k ? out.find((g) => g.k === k) : undefined;
+    if (hit) hit.n += 1;
+    else out.push({ alert: a, n: 1, ...(label ? { label } : {}), ...(k ? { k } : {}) });
+  }
+  return out.map((g) => ({ alert: g.alert, n: g.n, name: g.label ? tr.label(groupLabel(g.label, g.n)) : '' }));
 }
 
 function isLabel(v: LineParamValue): v is Label {

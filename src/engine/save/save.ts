@@ -3,6 +3,7 @@
 import type { ChapterDefinition, GameState } from '../types';
 import { SAVE_VERSION } from './version';
 import { turnEndStats } from '../month/month';
+import { personLabel } from '../people/names';
 
 export const SAVE_FORMAT = 'stone-age-chronicle-save';
 /** 재설계 이후의 세이브 구분자. 이전 설계(카드 방식)의 세이브를 확실히 거부하기 위해 둔다 */
@@ -198,7 +199,98 @@ export const migrations: Record<number, Migration> = {
     }
     return { ...st, history, commands: { complete: false, list: [] } };
   },
+  /** v9 → v10 (S2-a, 2026-12-02 이름 체계): 이름은 핵심 인물 10명만.
+   *  사람 · 사건 · 깃발 · 자리 id를 새 이름으로, 저장된 줄의 사람 이름(person.<옛 id>)을 새 이름 또는 설명으로,
+   *  어른 자리를 옛 서리(seori)에서 케른(kern, 옛 neuti)으로, 나이를 설정표에 맞춘다. 관계 · 이웃 · 과제 점은 빈 채로 둔다 */
+  9: (st, def) => migrateNames(st, def),
 };
+
+// ── v9 → v10 이름 체계 ──
+
+/** 옛 id → 새 id (사람, 자리, 이름이 든 사건 · 깃발 id). 값과 키, 점으로 이은 문자열 키의 마디에 모두 쓴다 */
+export const V10_IDS: Record<string, string> = {
+  maru: 'naru', bawi: 'rokan', noeul: 'asha', ikki: 'mora', neuti: 'kern', galdae: 'tir', nari: 'ruma', ssari: 'jeka', iseul: 'eru', doljjeogwi: 'bar',
+  healer: 'seed',
+  ikki_proposal: 'mora_proposal', seori_summer_story: 'kern_summer_story', ikki_idea_sled: 'mora_idea_sled', ikki_idea_harpoon: 'mora_idea_harpoon',
+};
+/** 문자열 키의 마디로만 바뀌는 것: 어른 자리의 말(advice.seori.* → advice.kern.*). 사람 id seori는 그대로(이름 없는 노인) */
+const V10_KEY_SEGMENTS: Record<string, string> = { ...V10_IDS, seori: 'kern' };
+/** 핵심 인물의 차례 */
+const V10_NAMED: Record<string, number> = { naru: 1, rokan: 2, asha: 3, mora: 4, kern: 5, tir: 6, ruma: 7, jeka: 8, eru: 9, bar: 10 };
+/** 설정표에 맞춘 나이 (옛 나이와의 차이, 해): 아샤 22 → 35, 모라 20 → 45, 티르 17 → 22, 제카 10 → 9 */
+const V10_AGE_SHIFT: Record<string, number> = { asha: 13, mora: 25, tir: 5, jeka: -1 };
+
+function renameString(s: string): string {
+  if (s.includes('.')) {
+    if (s.startsWith('person.')) return s; // 사람 이름표는 사람을 고친 뒤 따로 바꾼다
+    return s
+      .split('.')
+      .map((seg) => V10_KEY_SEGMENTS[seg] ?? seg)
+      .join('.');
+  }
+  return V10_IDS[s] ?? s;
+}
+
+function renameDeep(v: unknown): unknown {
+  if (typeof v === 'string') return renameString(v);
+  if (Array.isArray(v)) return v.map(renameDeep);
+  if (v && typeof v === 'object') {
+    const out: Rec = {};
+    for (const [k, x] of Object.entries(v as Rec)) out[renameString(k)] = renameDeep(x);
+    return out;
+  }
+  return v;
+}
+
+/** 저장된 줄의 { key: 'person.<옛 id>' }를 지금 부르는 말로 (핵심 인물은 이름, 나머지는 설명) */
+function relabelPeople(v: unknown, label: (id: string) => unknown): unknown {
+  if (Array.isArray(v)) return v.map((x) => relabelPeople(x, label));
+  if (v && typeof v === 'object') {
+    const r = v as Rec;
+    if (typeof r['key'] === 'string' && r['key'].startsWith('person.') && Object.keys(r).length === 1) {
+      const old = r['key'].slice('person.'.length);
+      return label(V10_IDS[old] ?? old) ?? v;
+    }
+    const out: Rec = {};
+    for (const [k, x] of Object.entries(r)) out[k] = relabelPeople(x, label);
+    return out;
+  }
+  return v;
+}
+
+function migrateNames(st0: Rec, def?: ChapterDefinition): Rec {
+  // 옛 id로 있던 사람만 나이를 옮긴다 (이미 새 id인 상태를 다시 옮기지 않게)
+  const oldPeople = (st0['people'] ?? {}) as Rec;
+  const renamed = new Set(Object.entries(V10_IDS).filter(([old]) => old in oldPeople).map(([, id]) => id));
+  const st = renameDeep(st0) as Rec;
+  const people = (st['people'] ?? {}) as Record<string, Rec>;
+  for (const [id, p] of Object.entries(people)) {
+    delete p['name'];
+    if (V10_NAMED[id] !== undefined) p['named'] = V10_NAMED[id];
+    const shift = V10_AGE_SHIFT[id];
+    if (shift !== undefined && renamed.has(id) && typeof p['birthMonth'] === 'number') p['birthMonth'] = p['birthMonth'] - shift * 12;
+  }
+  // 어른 자리: 옛 서리 → 케른 (이야기꾼 솜씨와 함께)
+  const seori = people['seori'];
+  const kern = people['kern'];
+  if (seori && kern && seori['advisor']) {
+    kern['advisor'] = seori['advisor'];
+    kern['skills'] = seori['skills'];
+    kern['traits'] = [...new Set([...((kern['traits'] as string[]) ?? []), 'storyteller'])];
+    delete seori['advisor'];
+    seori['skills'] = { lore: 1 };
+    seori['traits'] = ((seori['traits'] as string[]) ?? []).filter((t) => t !== 'storyteller');
+  }
+  const state = { ...st, bonds: {}, neighbors: {}, goals: {} } as unknown as GameState;
+  const label = (id: string) => {
+    const p = state.people[id];
+    if (!p) return undefined;
+    if (def) return personLabel(def, state, p);
+    return p.named !== undefined ? { key: p.isChief ? 'desc.chief' : `person.${id}` } : { key: 'desc.adult' };
+  };
+  const { people: _p, ...rest } = state as unknown as Rec;
+  return { ...(relabelPeople(rest, label) as Rec), people: state.people };
+}
 
 export function serialize(state: GameState, savedAt: string | null = null): string {
   const file: SaveFile = {

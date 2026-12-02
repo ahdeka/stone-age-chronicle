@@ -7,13 +7,16 @@ import { ch1SeasonKo } from './season';
 import { ch1TechKo } from './tech';
 import { ch1VillageKo } from './village';
 
+// 이름은 핵심 인물 10명만 (2026-12-02 이름 체계, DESIGN.md §C6.1). 나머지 부족원은 이름 없이 관계 → 역할과 나이로 부른다(desc.*)
 const names: Record<string, string> = {
-  maru: '마루', bawi: '바위', seori: '서리', noeul: '노을', ikki: '이끼',
-  doljjeogwi: '돌쩌귀', galdae: '갈대', sol: '솔', yeoul: '여울', neoreok: '너럭', garam: '가람',
-  beodeul: '버들', darae: '다래', iseul: '이슬', meoru: '머루', dallae: '달래', bora: '보라', nari: '나리', sandeul: '산들',
-  neuti: '느티', eoksae: '억새', deunggeol: '등걸',
-  dotori: '도토리', kong: '콩', saebyeok: '새벽', byeol: '별', bangul: '방울', gaeam: '개암', noru: '노루',
-  daram: '다람', achim: '아침', gureum: '구름', ssari: '싸리', jindal: '진달',
+  naru: '나루', rokan: '로칸', asha: '아샤', mora: '모라', kern: '케른',
+  tir: '티르', ruma: '루마', jeka: '제카', eru: '에루', bar: '바르',
+};
+
+/** 이름표와 처음 나올 때 붙이는 역할말: "사냥꾼 로칸" */
+const titles: Record<string, string> = {
+  rokan: '사냥꾼', asha: '씨앗지기', mora: '손재주꾼', kern: '어른',
+  tir: '사냥꾼', ruma: '아샤의 제자', jeka: '모라의 제자', eru: '약초꾼', bar: '사냥꾼',
 };
 
 export const ch1Ko: Record<string, string> = {
@@ -27,6 +30,7 @@ export const ch1Ko: Record<string, string> = {
   'tribe.suggest.white_ford': '흰여울 사람들',
   'tribe.suggest.dawn_fire': '새벽불 부족',
   ...Object.fromEntries(Object.entries(names).map(([id, n]) => [`person.${id}`, n])),
+  ...Object.fromEntries(Object.entries(titles).map(([id, n]) => [`title.${id}`, n])),
 
   // ── 시간과 날씨 ──
   'month.thaw': '녹는달', 'month.sprout': '새싹달', 'month.egg': '알달',
@@ -65,8 +69,8 @@ export const ch1Ko: Record<string, string> = {
   'knowledge.meat_drying': '고기 말리기', 'knowledge.sled': '끌개 엮기', 'knowledge.storage_pit': '저장 구덩이',
   'knowledge.ice_fishing': '얼음 낚시', 'knowledge.fur_clothes': '가죽옷 짓기',
   'facility.wood_shed': '장작 덧집',
-  'clue.deer_cross_river': '서리의 옛이야기: 겨울 끝자락엔 사슴이 강을 건너러 내려온다.',
-  'seat.hunt_leader': '사냥 우두머리', 'seat.elder': '이야기꾼', 'seat.healer': '약초꾼', 'seat.artisan': '장인',
+  'clue.deer_cross_river': '케른의 옛이야기: 겨울 끝자락엔 사슴이 강을 건너러 내려온다.',
+  'seat.hunt_leader': '사냥', 'seat.elder': '어른', 'seat.seed': '씨앗', 'seat.artisan': '손재주',
   'stance.bold': '대담', 'stance.cautious': '신중', 'stance.practical': '실용', 'stance.inventive': '기술',
 
   // ── 결말과 연대기 ──

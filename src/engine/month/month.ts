@@ -32,6 +32,7 @@ import { buildBriefing, resolveSceneSpec } from './briefing';
 import { briefingEventIds, markUsed, optionStatuses, personEventIds, pickEvent, villageEventIds } from '../events/events';
 import { runActivity } from '../outcome/activity';
 import { band, laborUnits, living, population } from '../people/people';
+import { personLabel, pushPeopleLine } from '../people/names';
 import { generateCandidates } from '../policy/candidates';
 import { chance } from '../rng/rng';
 import { stat } from '../stats/stats';
@@ -127,7 +128,8 @@ function grewLines(def: ChapterDefinition, state: GameState, prev: Map<Id, strin
   const out: Line[] = [];
   for (const p of living(state)) {
     const b = band(def, state, p);
-    if (prev.get(p.id) !== b) out.push({ key: `line.grew.${b}`, params: { name: p.name }, group: 'people' });
+    // 자라기 전 모습으로 부른다 ("아이 — 어른이 되었다")
+    if (prev.get(p.id) !== b) pushPeopleLine(out, { key: `line.grew.${b}`, params: { name: personLabel(def, state, p, state.month - 1) }, group: 'people' });
   }
   return out;
 }
@@ -146,7 +148,7 @@ export function startTurn(def: ChapterDefinition, state: GameState): void {
   const brief = buildBriefing(def, state);
   state.work.brief = brief;
   openReport(state, 'briefing', brief.scene, { lines: [brief.headline, ...brief.news] });
-  currentReport(state).lines.push(...grewLines(def, state, prevBands));
+  for (const l of grewLines(def, state, prevBands)) pushPeopleLine(currentReport(state).lines, l);
   // 거처와 겨울의 기록 (시대 목표 측정용)
   state.work.candidates = generateCandidates(def, state);
   state.work.advice = buildAdvice(def, state);

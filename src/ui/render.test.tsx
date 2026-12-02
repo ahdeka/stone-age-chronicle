@@ -114,7 +114,8 @@ describe('화면', () => {
     const h = html(<SituationScreen def={ch1} state={s} send={noop} />);
     expect(h).toContain('순록 떼가 내려오고, 늑대가 가까이 있다');
     expect(h).toContain('잿빛강 땅');
-    expect(h).toContain('바위');
+    // 이름표: 역할말 + 이름 (2026-12-02 이름 체계)
+    expect(h).toContain('사냥꾼</span> <b>로칸</b>');
     expect(h).toContain('식량 안정');
     expect(h).toContain('잿빛강 사람들 34명이 첫 겨울을 앞두고 있었다');
     expect(h).toContain('1년차 11월');
@@ -141,7 +142,7 @@ describe('화면', () => {
     expect(h).toContain('18일치');
     expect(h).toContain('순록 떼를 놓치면 겨울을 못 넘깁니다');
     // 남는 사람은 일할 사람만 센다: 줄어든 숫자가 마을이 빈다는 뜻으로 읽히지 않게 "족장과 노인은 따로" (R2-b-2)
-    expect(h).toMatch(/나가는 사람 14명 · 남는 사람 \d+명 · 족장과 노인은 따로 · 이끄는 사람 바위/);
+    expect(h).toMatch(/나가는 사람 14명 · 남는 사람 \d+명 · 족장과 노인은 따로 · 이끄는 사람 로칸/);
     expect(h).toContain('그동안 마을이 비고');
     // ①단계 (4차 피드백): 단계 표시, 식량 카드, 큰 일 줄, "다음: 발전 고르기". 발전 카드는 ②단계에
     expect(h).toContain('식량 전략');
@@ -224,8 +225,8 @@ describe('화면', () => {
     // 내부 단위 "일"은 화면에 없다 (S1-c)
     expect(h).not.toMatch(/일 \+\d|남은 일 \d/);
     // 열쇠 사람 예약 (S1-c)
-    // 첫 식량 전략을 바위가 이끌면 대신 이끼가 (fallback)
-    expect(h).toMatch(/(바위|이끼)는 이번 철 연구를 이끈다/);
+    // 첫 식량 전략을 로칸이 이끌면 대신 모라가 (fallback)
+    expect(h).toMatch(/(로칸|모라)은 이번 철 연구를 이끈다/);
     expect(h).toContain('3명 · 장작 +300kg');
     expect(h).toContain('나무에서 보기');
     expect(h).not.toContain('⟨');

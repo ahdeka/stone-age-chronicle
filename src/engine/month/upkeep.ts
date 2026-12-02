@@ -5,6 +5,7 @@ import { addCohesion, alert, applyEffects, applyNarrative, injurePerson, killPer
 import { byId, findAilment, findPlace, findPolicy, monthDef, phaseNo } from '../core/lookup';
 import { planCrew } from '../policy/current';
 import { ageYears, bandDef, dailyFood, isVulnerable, laborUnits, living } from '../people/people';
+import { personLabel, pushPeopleLine } from '../people/names';
 import { chance } from '../rng/rng';
 import { PHASES } from '../types';
 import { firewoodPerDay, getStat, stat, type SourceFilter } from '../stats/stats';
@@ -297,7 +298,7 @@ export function health(ctx: RunCtx): void {
     if (healed.length > 0) {
       p.ailments = p.ailments.filter((a) => a.healsAt > now);
       for (const a of healed) {
-        push(state, { key: 'line.healed', params: { name: p.name, ailment: { key: `ailment.${a.kind}` } }, group: 'people' });
+        pushPeopleLine(state.work.reports[state.work.reports.length - 1]!.lines, { key: 'line.healed', params: { name: personLabel(def, state, p), ailment: { key: `ailment.${a.kind}` } }, group: 'people' });
         alert(state, { kind: 'healed', personId: p.id, what: a.kind });
       }
     }

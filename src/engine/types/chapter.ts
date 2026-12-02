@@ -212,6 +212,8 @@ export interface PresetPerson {
   parents?: Id[];
   advisor?: { seat: Id; stance: Id };
   isChief?: boolean;
+  /** 이름 있는 핵심 인물의 차례 (1부터, 2026-12-02 이름 체계). 없으면 이름 없는 사람 — 글과 화면에서 관계 · 역할 · 나이로 부른다 */
+  named?: number;
   /** 시작할 때 앓고 있는 병·부상 (phases: 회복까지 남은 순) */
   ailing?: { kind: Id; severity?: 1 | 2 | 3; phases: number };
 }
@@ -297,6 +299,8 @@ export interface EraGoalDef {
 
 export interface ChapterBalance {
   monthLimit: number;
+  /** 이름 없는 사람의 설명 (2026-12-02 이름 체계): 어른 중 이 나이 아래는 "젊은" */
+  naming: { youngUnder: number };
   /** 턴 (DESIGN.md §B2): 이 년차부터 한 철 한 턴. 철 턴의 달 수는 같은 철이 이어지는 달 수(최대 maxSeasonMonths) */
   turn: {
     seasonFromYear: number;
@@ -497,6 +501,9 @@ export interface ChapterDefinition {
   scenes: { briefing: SceneSpec; settlement: SceneSpec; intro: SceneSpec; groundBySeason?: Record<Id, Id> };
   briefing: BriefingRules;
   advisors: { stances: StanceDef[]; lines: AdvisorLine[] };
+  /** 이름 체계 (2026-12-02): 이름 있는 사람 상한과, 글에 사람으로 나오면 안 되는 옛 이름 (검증기).
+   *  retired: 어디에 나와도 오류. retiredWords: 보통 낱말이기도 한 옛 이름 — 사람 조사(이 · 가 · 은 · 는 · 와 · 과 · 에게 · 의)가 붙어 사람처럼 쓰일 때만 오류 */
+  naming?: { maxNamed: number; retired: string[]; retiredWords: string[]; wordPhrases?: string[] };
   goals: EraGoalDef[];
   /** 엔진이 쓰는 서술 고리: 마을 일 서술 */
   hooks: { villageNarrative: Id };
