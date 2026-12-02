@@ -4,7 +4,7 @@ import type { AgeBand, Amount, Hint, Id, Sex, Tier } from './common';
 import type { Condition, PersonQuery } from './condition';
 import type { Effect, ModifierDef } from './effect';
 import type { EventDef, Narrative, PolicyTemplate, SceneSpec } from './content';
-import type { AnimalState, TurnKind } from './state';
+import type { AnimalState, NeighborState, TurnKind } from './state';
 
 /** 부패를 결정하는 온도 구간 */
 export type TempClass = 'frozen' | 'cold' | 'mild' | 'warm';
@@ -143,6 +143,8 @@ export type TechUnlock = { kind: 'policy'; id: Id } | { kind: 'event'; id: Id } 
 
 export interface TechCellDef {
   id: Id;
+  /** 시험용 칸: S4a에서 본편으로 바꾼다 (검증기 정보 목록). 값은 무엇의 시험인지 한 줄 */
+  trial?: string;
   branch: Id;
   /** 나무 화면의 자리 (1부터). 갈래 끝은 그 갈래의 가장 큰 order */
   order: number;
@@ -257,6 +259,8 @@ export interface StartPreset {
   techDone?: { id: Id; workedMonths: number[] }[];
   /** 시작할 때의 연구 (개발용 프리셋 year1_feb, S1-c): 목표 칸과, 켜지지 않은 칸의 진척(칸 일의 비율, 선물 포함 합)과 부족이 일한 달 */
   research?: { target?: Id | 'rest'; progress?: { id: Id; share: number; workedMonths: number[] }[] };
+  /** 이웃 상태 (개발용 프리셋: 1년차 갈대호수를 만난 판 등) */
+  neighbors?: Record<Id, Partial<NeighborState>>;
 }
 
 /** 월초 보고 규칙 (DESIGN.md §4.1). 조건은 위에서부터, 처음 맞는 것 */
@@ -286,15 +290,59 @@ export interface AdvisorLine {
   text: string;
 }
 
-/** 시대 목표의 길. measure가 없으면 아직 잴 수 없는 길이다 (화면에서 흐리게) */
-export interface GoalPathDef {
-  id: Id;
-  measure?: { id: Id; target: number; params?: Record<string, string | number> };
+/** 과제의 점 하나 (DESIGN.md §C5.1): 판정기 id(engine/goals/progress.ts의 GOAL_TESTS)와 그 변수 */
+export interface GoalPointDef {
+  test: Id;
+  params?: Record<string, string | number>;
 }
 
+/** 세 과제 중 하나: 점 셋. 점은 앞에서부터 켜진다 (뒷 점 조건이 먼저 맞으면 앞 점이 켜질 때 함께) */
 export interface EraGoalDef {
   id: Id;
-  paths: GoalPathDef[];
+  points: [GoalPointDef, GoalPointDef, GoalPointDef];
+}
+
+/** 이웃 집단 (DESIGN.md §C7). 이름 `neighbor.<id>`. place: 사는 곳 */
+export interface NeighborDef {
+  id: Id;
+  place?: Id;
+}
+
+/** 자리에 앉지 않은 핵심 인물의 이름표 (2026-12-02): 맡은 일(role) 한 단어 + 관계(note, {who} = of의 이름) */
+export interface SeatMemberDef {
+  person: Id;
+  role: string;
+  note?: string;
+  of?: Id;
+}
+
+/** 조언자 자리 (DESIGN.md §C6.1). 배열 순서가 화면 순서다 (어른 · 사냥 · 씨앗 · 손재주).
+ *  role: 이름표 아래 맡은 일 한 단어 (문자열 키). first: 처음 앉는 사람. members: 이 자리 곁의 핵심 인물 (다음 사람 등) */
+export interface SeatDef {
+  id: Id;
+  role: string;
+  first: Id;
+  members?: SeatMemberDef[];
+}
+
+/** 장의 결과 (DESIGN.md §C5.3): 다음 장의 시작 재료. 지금은 기록만 (2장 이후에 읽는다) */
+export interface ChapterResult {
+  chapterId: Id;
+  ending: { id: Id; kind: EndingDef['kind']; month: number } | null;
+  tribeName: string;
+  month: number;
+  population: number;
+  /** 과제마다 켜진 점 수와 푼 길 (식량 'first_harvest' / 거처 마을 자리 'field' · 'river' · 'cave' / 확장 '<이웃>.<사이>') */
+  goals: Record<Id, { points: number; path?: Id }>;
+  /** 끝까지 남은 조언자: 자리 → 사람 (처음 사람인가) */
+  advisors: { seat: Id; person: Id; first: boolean }[];
+  /** 떠난 사람 (S2-d에서 채운다) */
+  departed: Id[];
+  /** 이웃 장부 (powerSeeds): 만남 · 사이 · 은혜 · 원한 */
+  neighbors: Record<Id, { met: boolean; standing: Id; favor: number; grudge: number }>;
+  knowledge: Id[];
+  cellsDone: Id[];
+  shelter: Id;
 }
 
 export interface ChapterBalance {
@@ -314,8 +362,6 @@ export interface ChapterBalance {
     monthsPerSeason: number;
     /** 사람·이웃의 선물 상한 (칸 일의 비율) */
     giftMaxShare: number;
-    /** 신석기: 끝 칸이 켜진 갈래 수 (S2에서 세 과제로 바뀐다) */
-    neolithicBranches: number;
     /** 칸이 켜진 턴의 결속 (작은 잔치, §B6.4) */
     doneCohesion: number;
   };
@@ -450,7 +496,8 @@ export interface ChapterBalance {
     lowWeight: Record<TurnKind, number>;
   };
   /** 기록용 연대기 기본 중요도 */
-  chronicle: { deathImportance: number; builtImportance: number };
+  /** goalImportance: 과제 점이 켜진 턴 (그 턴에 더 큰 일이 없으면 연대기 줄) */
+  chronicle: { deathImportance: number; builtImportance: number; goalImportance: number };
   /** 화면 기준값 */
   ui: {
     foodWarnDays: number;
@@ -501,6 +548,10 @@ export interface ChapterDefinition {
   scenes: { briefing: SceneSpec; settlement: SceneSpec; intro: SceneSpec; groundBySeason?: Record<Id, Id> };
   briefing: BriefingRules;
   advisors: { stances: StanceDef[]; lines: AdvisorLine[] };
+  /** 조언자 자리 (화면 순서, 이름표의 맡은 일) */
+  seats: SeatDef[];
+  /** 이웃 집단 (DESIGN.md §C7) */
+  neighbors: NeighborDef[];
   /** 이름 체계 (2026-12-02): 이름 있는 사람 상한과, 글에 사람으로 나오면 안 되는 옛 이름 (검증기).
    *  retired: 어디에 나와도 오류. retiredWords: 보통 낱말이기도 한 옛 이름 — 사람 조사(이 · 가 · 은 · 는 · 와 · 과 · 에게 · 의)가 붙어 사람처럼 쓰일 때만 오류 */
   naming?: { maxNamed: number; retired: string[]; retiredWords: string[]; wordPhrases?: string[] };

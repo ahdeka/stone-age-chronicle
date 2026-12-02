@@ -23,6 +23,7 @@ export const ch1SeasonYieldStats = ['yield.gather', 'yield.fish', 'yield.fish_ru
 
 export const ch1Balance: ChapterBalance = {
   ...commonBalance,
+  /** 시간 끝 (DESIGN.md §C5.3): 5년차 겨울 끝(60달)까지 세 과제를 못 풀면 "떠도는 사람들로 남다" */
   monthLimit: 60,
   /** 겨울 준비 칩 (S1-d B1): 겨울 넉 달(11~2월, 11월은 견과와 겨울 여울목 물고기 사이의 빈 달)을 센다.
    *  1년차 9~2월, 계절 턴 가을 · 겨울에 보인다 */
@@ -36,7 +37,6 @@ export const ch1Balance: ChapterBalance = {
   tech: {
     monthsPerSeason: 3,
     giftMaxShare: 0.5,
-    neolithicBranches: 2,
     doneCohesion: 2,
   },
   /** 연구 (§C3.1): 무리 1년차 1명 · 계절 턴 3명 (S1-b: 1년차 둘째 칸은 "연구에 박차"로), 남은 일 절반 넘김, 저장분 버티기 +3명 */

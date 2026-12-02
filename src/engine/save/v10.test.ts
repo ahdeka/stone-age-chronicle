@@ -1,5 +1,5 @@
 // 세이브 v9 → v10 (S2-a, 2026-12-02 이름 체계): 사람 · 자리 · 사건 id를 새 이름으로, 이름은 핵심 인물만,
-// 어른 자리를 옛 서리에서 케른으로, 나이를 설정표에 맞춘다. 관계 · 이웃 · 과제 점은 빈 채로.
+// 어른 자리를 옛 서리에서 케른으로, 나이를 설정표에 맞춘다. 관계는 빈 채로 (이웃 · 과제 점은 v10 → v11이 채운다).
 // 시험 방법: 지금 판을 옛 모양(v9)으로 되돌려 만든 뒤 불러오면 지금 판과 같아야 한다.
 
 import { describe, expect, it } from 'vitest';
@@ -30,8 +30,14 @@ function toV9(s: GameState): Rec {
   const v9 = back(structuredClone(s)) as Rec;
   v9['saveVersion'] = 9;
   delete v9['bonds'];
-  delete v9['neighbors'];
   delete v9['goals'];
+  // 이웃 상태 → 옛 갈대호수 기록 (S2-b 전 모양)
+  const reed = s.neighbors['reed_lake']!;
+  delete v9['neighbors'];
+  const flags = v9['flags'] as Record<string, number>;
+  const counters = v9['counters'] as Record<string, number>;
+  if (reed.met) flags['reed_lake_met'] = 1;
+  if (reed.favor) counters['reed_lake_relation'] = reed.favor;
   const people = v9['people'] as Record<string, Rec>;
   for (const [id, p] of Object.entries(people)) {
     delete p['named'];
@@ -61,9 +67,10 @@ describe('세이브 v9 → v10 (이름 체계)', () => {
     if (!r.ok) return;
     expect(r.state.saveVersion).toBe(SAVE_VERSION);
     expect(r.state.bonds).toEqual({});
-    expect(r.state.neighbors).toEqual({});
-    expect(r.state.goals).toEqual({});
-    expect(r.state).toEqual(s);
+    // 이웃 · 과제 점은 이어서 v10 → v11 (S2-b)이 채운다. 점이 켜진 달(at)은 옮긴 때의 달이라 따로 본다
+    expect(r.state.neighbors).toEqual(s.neighbors);
+    for (const [id, g] of Object.entries(s.goals)) expect({ ...r.state.goals[id]!, at: [] }).toEqual({ ...g, at: [] });
+    expect({ ...r.state, goals: s.goals }).toEqual(s);
   });
 
   it('저장된 줄의 옛 사람 이름은 새 이름(핵심 인물) 또는 설명(이름 없는 사람)으로 바뀐다', () => {

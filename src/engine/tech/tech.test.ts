@@ -431,35 +431,22 @@ describe('선물, 건너뛰기, 갈래 끝', () => {
   });
 });
 
-describe('신석기', () => {
-  it('갈래 둘의 끝이 켜지면 신석기 깃발과 결말 (연구로 마지막 칸을 켠다)', () => {
+describe('신석기 (S2-b: 세 과제)', () => {
+  it('갈래 둘의 끝이 켜져도 신석기가 아니다 (깃발 · 결말 없음)', () => {
     const def = tweakDef((d) => {
-      d.tech.cells.push({
-        id: 'village',
-        branch: 'home',
-        order: 4,
-        requires: { branchDone: 'home', min: 1 },
-        seasons: 1,
-        crew: { adults: 1 },
-        unlocks: [{ kind: 'policy', id: 'season_camp_work' }],
-        scene: { bg: '{camp}' },
-      });
-      d.content.policies.push({ ...d.content.policies.find((p) => p.id === 'research_tent_repair')!, id: 'research_village', tech: 'village' });
       d.content.events = d.content.events.filter((e) => e.scope !== 'person');
     });
-    let s = springGame('n1', def);
+    const s = springGame('n1', def);
     for (const id of ['stone_spear', 'sled', 'tent_repair']) Object.assign(s.tech[id]!, { status: 'done', progress: work(def, id) });
     refreshTech(def, s);
-    s.tech['village']!.progress = 0.75; // 1년차 한 달 = 1명 × 1/3, 남은 0.25를 채운다
+    s.tech['village']!.progress = work(def, 'village') - 1 / 3; // 1년차 한 달 = 1명 × 1/3, 남은 몫을 채운다
     refreshTech(def, s);
     s.research.target = 'village'; // 게임 첫 달이라 명령 대신 상태에 (S1-c)
     const e = finishMonth(def, pickFood(def, s));
     expect(status(e, 'village')).toBe('done');
-    expect(e.flags['neolithic']).toBeDefined();
-    expect(e.flags['neolithic.hunt_water']).toBeDefined();
-    expect(e.flags['neolithic.home']).toBeDefined();
-    expect(e.step).toBe('ended');
-    expect(e.ending?.id).toBe('neolithic');
+    expect(e.flags['neolithic']).toBeUndefined();
+    expect(e.step).toBe('settlement');
+    expect(e.ending).toBeUndefined();
   });
 });
 

@@ -12,9 +12,9 @@ const elderAlive: Condition = { type: 'person', match: { seat: 'elder' } };
 const promiseAutumn: Effect = { type: 'schedule', event: 'reed_lake_autumn', after: 2, window: 6, when: [{ type: 'season', in: ['autumn'] }] };
 /** 처음 만났다는 기록 (만난 뒤에는 겨울의 낯선 사람들(C4) 대신 아는 이웃으로 온다) */
 const met: Effect[] = [
-  { type: 'flag', id: 'reed_lake_met', set: true },
+  // 이웃 상태 (S2-b: 예전 깃발 reed_lake_met · 계수 reed_lake_relation): 만남 + 은혜 1
+  { type: 'neighbor', id: 'reed_lake', met: true, favor: 1 },
   { type: 'place', id: 'reed_lake', discovered: true },
-  { type: 'counter', id: 'reed_lake_relation', delta: 1 },
 ];
 
 /** 곰 사냥 판정 (굴의 잠든 곰, 돌아온 곰). 아샤가 곰의 잠을 읽으면 숨은 변수가 풀린다 (기록 2달) */
@@ -224,7 +224,7 @@ export const ch1Events: EventDef[] = [
     id: 'reed_lake_first_meeting',
     scope: 'policy',
     slots: ['mid'],
-    when: [{ type: 'flag', id: 'reed_lake_seen' }, { type: 'flag', id: 'reed_lake_met', present: false }],
+    when: [{ type: 'flag', id: 'reed_lake_seen' }, { type: 'neighbor', id: 'reed_lake', met: false }],
     weight: 10,
     cooldown: 0,
     once: true,
@@ -261,7 +261,7 @@ export const ch1Events: EventDef[] = [
         effects: [
           { type: 'food', kind: 'dried_meat', kg: -20 },
           ...met,
-          { type: 'counter', id: 'reed_lake_relation', delta: 1 },
+          { type: 'neighbor', id: 'reed_lake', favor: 1 },
           promiseAutumn,
           { type: 'goods', id: 'willow_bark', delta: 1 },
           { type: 'chronicle', key: 'chron.reed_lake_met', importance: 50 },
@@ -279,7 +279,7 @@ export const ch1Events: EventDef[] = [
     id: 'reed_lake_trade',
     scope: 'policy',
     slots: ['mid'],
-    when: [{ type: 'flag', id: 'reed_lake_met' }],
+    when: [{ type: 'neighbor', id: 'reed_lake', met: true }],
     weight: 10,
     cooldown: 0,
     scene: { bg: 'bg.reed_lake', subjects: ['sub.strangers', 'sub.meat_rack'] },
@@ -289,7 +289,7 @@ export const ch1Events: EventDef[] = [
         id: 'hides_for_fish',
         hint: 'sure',
         requires: [{ type: 'goods', id: 'hide', min: 3 }],
-        effects: [{ type: 'goods', id: 'hide', delta: -3 }, { type: 'food', kind: 'dried_fish', kg: 90, haul: true }, { type: 'counter', id: 'reed_lake_relation', delta: 1 }],
+        effects: [{ type: 'goods', id: 'hide', delta: -3 }, { type: 'food', kind: 'dried_fish', kg: 90, haul: true }, { type: 'neighbor', id: 'reed_lake', favor: 1 }],
       },
       {
         id: 'learn_drying',
@@ -356,12 +356,12 @@ export const ch1Events: EventDef[] = [
         id: 'trade',
         hint: 'sure',
         requires: [{ type: 'goods', id: 'hide', min: 5 }],
-        effects: [{ type: 'goods', id: 'hide', delta: -5 }, { type: 'food', kind: 'dried_fish', kg: 100 }, { type: 'flag', id: 'reed_lake_met', set: true }],
+        effects: [{ type: 'goods', id: 'hide', delta: -5 }, { type: 'food', kind: 'dried_fish', kg: 100 }, { type: 'neighbor', id: 'reed_lake', met: true }],
       },
       {
         id: 'learn',
         hint: 'sure',
-        effects: [{ type: 'goods', id: 'hide', delta: -2 }, { type: 'knowledge', id: 'meat_drying', progress: 2 }, { type: 'flag', id: 'reed_lake_met', set: true }],
+        effects: [{ type: 'goods', id: 'hide', delta: -2 }, { type: 'knowledge', id: 'meat_drying', progress: 2 }, { type: 'neighbor', id: 'reed_lake', met: true }],
       },
     ],
   },
@@ -749,7 +749,7 @@ export const ch1Events: EventDef[] = [
           { type: 'goods', id: 'hide', delta: -6 },
           { type: 'food', kind: 'dried_fish', kg: 160 },
           { type: 'goods', id: 'willow_bark', delta: 1 },
-          { type: 'counter', id: 'reed_lake_relation', delta: 1 },
+          { type: 'neighbor', id: 'reed_lake', favor: 1 },
           { type: 'schedule', event: 'reed_lake_winter_visit', after: 2, window: 3, when: [winter] },
           { type: 'chronicle', key: 'chron.reed_lake_autumn', importance: 40 },
         ],
@@ -768,12 +768,12 @@ export const ch1Events: EventDef[] = [
         id: 'meat_for_fish',
         hint: 'sure',
         requires: [{ type: 'food', kinds: ['raw_meat', 'dried_meat'], min: 100 }],
-        effects: [{ type: 'food', kind: 'raw_meat', kg: -100 }, { type: 'food', kind: 'dried_fish', kg: 80 }, { type: 'counter', id: 'reed_lake_relation', delta: 1 }],
+        effects: [{ type: 'food', kind: 'raw_meat', kg: -100 }, { type: 'food', kind: 'dried_fish', kg: 80 }, { type: 'neighbor', id: 'reed_lake', favor: 1 }],
       },
       {
         id: 'decline',
         hint: 'sure',
-        effects: [{ type: 'counter', id: 'reed_lake_relation', delta: -1 }, { type: 'cohesion', delta: -1 }],
+        effects: [{ type: 'neighbor', id: 'reed_lake', favor: -1 }, { type: 'cohesion', delta: -1 }],
       },
     ],
   },
@@ -953,7 +953,7 @@ export const ch1Events: EventDef[] = [
     id: 'strangers_smoke',
     scope: 'village',
     slots: ['mid'],
-    when: [winter, { type: 'flag', id: 'reed_lake_met', present: false }],
+    when: [winter, { type: 'neighbor', id: 'reed_lake', met: false }],
     weight: 6,
     cooldown: 0,
     once: true,
@@ -985,7 +985,7 @@ export const ch1Events: EventDef[] = [
           { type: 'food', kind: 'dried_fish', kg: 220 },
           { type: 'goods', id: 'willow_bark', delta: 1 },
           { type: 'cohesion', delta: -3 },
-          { type: 'counter', id: 'reed_lake_relation', delta: 1 },
+          { type: 'neighbor', id: 'reed_lake', favor: 1 },
           { type: 'schedule', event: 'reed_lake_return', after: 1, window: 6, when: [{ type: 'season', in: ['spring'] }] },
           ...met,
           { type: 'line', key: 'event.strangers_smoke.res.bear_hide' },
@@ -995,14 +995,14 @@ export const ch1Events: EventDef[] = [
       {
         id: 'decline',
         hint: 'unknown',
-        effects: [{ type: 'flag', id: 'turned_away_reed_lake', set: true }, { type: 'cohesion', delta: -1 }],
+        effects: [{ type: 'neighbor', id: 'reed_lake', grudge: 1 }, { type: 'cohesion', delta: -1 }],
       },
       {
         id: 'rob',
         hint: 'risky',
         effects: [
           { type: 'food', kind: 'dried_fish', kg: 300 },
-          { type: 'flag', id: 'reed_lake_grudge', set: true },
+          { type: 'neighbor', id: 'reed_lake', grudge: 2 },
           { type: 'cohesion', delta: -4 },
           {
             type: 'random',
@@ -1050,7 +1050,7 @@ export const ch1Events: EventDef[] = [
       {
         id: 'share_fire',
         hint: 'sure',
-        effects: [{ type: 'firewood', kg: -40 }, { type: 'food', kind: 'dried_fish', kg: 50 }, { type: 'counter', id: 'reed_lake_relation', delta: 1 }],
+        effects: [{ type: 'firewood', kg: -40 }, { type: 'food', kind: 'dried_fish', kg: 50 }, { type: 'neighbor', id: 'reed_lake', favor: 1 }],
       },
     ],
   },

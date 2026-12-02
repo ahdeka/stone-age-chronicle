@@ -173,7 +173,8 @@ describe('계절 턴의 결정론과 저장', () => {
     expect(m.research.carry).toBe(0);
     // 옮긴 판의 명령 기록은 빈 채로 시작한다 (v9, 다시 넣기 불가)
     expect(m.commands.complete).toBe(false);
-    expect({ ...m, tech: s.tech, research: s.research, commands: s.commands }).toEqual(s);
+    // 이웃 · 과제 점은 v9 → v10이 비우고 v10 → v11이 옛 깃발에서 채운다 (이 가짜 옛 세이브에는 옛 깃발이 없다)
+    expect({ ...m, tech: s.tech, research: s.research, commands: s.commands, neighbors: s.neighbors, goals: s.goals }).toEqual(s);
     const y2 = toFirstSeason(ch1, m);
     expect(y2.work.turn.kind).toBe('season');
   });

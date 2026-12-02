@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { ch1, finishMonth, newGame, pick, pickFood, tweakDef } from '../../test/fixtures';
-import { goalProgress } from '../goals/progress';
 import { coldestMonthFirewood, cohesionBand, crewSplit } from '../display';
 import { sumLedger } from './month';
 import { buildAdvice } from '../advice/advice';
@@ -49,24 +48,8 @@ describe('조언', () => {
   });
 });
 
-describe('시대 목표 진행도', () => {
-  it('잴 수 없는 길은 null, 부족의 확장은 전부 null', () => {
-    const g = goalProgress(ch1, newGame('goal'));
-    const food = g.find((x) => x.id === 'food_stability')!;
-    expect(food.paths.find((p) => p.id === 'first_harvest')!.pct).toBeNull();
-    expect(food.paths.find((p) => p.id === 'stockpile')!.pct).toBeGreaterThan(0);
-    expect(g.find((x) => x.id === 'expansion')!.pct).toBeNull();
-  });
-
-  it('바위굴에서 지낸 달과 오래 가는 식량을 잰다', () => {
-    const s = newGame('goal');
-    s.counters['shelter_months.rock_cave'] = 6;
-    s.stores.food = [{ kind: 'dried_meat', kg: 10000 }];
-    const g = goalProgress(ch1, s);
-    expect(g.find((x) => x.id === 'permanent_home')!.pct).toBeCloseTo(0.5);
-    expect(g.find((x) => x.id === 'food_stability')!.pct).toBe(1);
-  });
-
+// 세 과제의 점은 engine/goals/goals.test.ts (S2-b)
+describe('달마다의 기록', () => {
   it('정산 때 거처에서 지낸 달 수가 쌓인다', () => {
     const s = finishMonth(ch1, pickFood(ch1, newGame('goal')));
     expect(s.counters['shelter_months.tent']).toBe(1);

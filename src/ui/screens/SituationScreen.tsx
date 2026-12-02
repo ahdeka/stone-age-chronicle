@@ -6,7 +6,7 @@
 // 아래 "전략 정하기" 버튼이 맥박 움직임으로 눈에 띈다.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { band, countBand, foodDays, goalProgress, laborUnits, living, totalKg, workingAdults, type ChapterDefinition, type Command, type GameState, type LandIcon } from '../../engine';
+import { band, countBand, foodDays, goalView, laborUnits, living, personRole, seatRank, totalKg, workingAdults, type ChapterDefinition, type Command, type GameState, type LandIcon } from '../../engine';
 import type { Translator } from '../../i18n';
 import { Caret } from '../components/bits';
 import { decisionModel, DecisionPopup, hungerNow, turnUseText, winterChip } from '../components/Decision';
@@ -156,7 +156,11 @@ function LandCard({ def, state }: { def: ChapterDefinition; state: GameState }) 
 function PeopleCard({ def, state }: { def: ChapterDefinition; state: GameState }) {
   const tr = useT();
   const people = living(state);
-  const advisors = people.filter((p) => p.advisor).slice(0, 4);
+  // 자리 정의 순서 (어른 · 사냥 · 씨앗 · 손재주, 2026-12-02). 엔진의 사람 순서(프리셋 줄 순서)는 그대로 둔다
+  const advisors = people
+    .filter((p) => p.advisor)
+    .sort((a, b) => seatRank(def, a) - seatRank(def, b))
+    .slice(0, 4);
   const advice = new Map(state.work.advice.map((a) => [a.personId, lineText(tr, a.line)]));
   const start = state.work.start;
   const adults = countBand(def, state, 'adult');
@@ -186,13 +190,20 @@ function PeopleCard({ def, state }: { def: ChapterDefinition; state: GameState }
           const elder = band(def, state, p) === 'elder';
           const health = p.ailments.length > 0 ? p.ailments.map((a) => tr.t(`ailment.${a.kind}`)).join(', ') : tr.t('ui.state.healthy');
           const line = advice.get(p.id);
+          const role = personRole(def, state, p);
           return (
             <div key={p.id} className={v.person}>
               <Portrait seat={p.advisor?.seat} ailing={p.ailments.length > 0} label={personTitledText(tr, state, p, def)} />
               <div className={v.personText}>
-                <span className={v.personName}>
-                  {/* 이름표: "사냥꾼 로칸" (역할말 + 이름, 2026-12-02) */}
-                  <span className={v.personRole}>{tr.t(`title.${p.id}`)}</span> <b>{personText(tr, state, p, def)}</b>
+                {/* 이름표 (2026-12-02): 이름을 크게, 그 아래 맡은 일을 작게 한 단어 (자리 데이터). 곁의 사람은 맡은 일 뒤에 관계 */}
+                <span className={v.personWho}>
+                  <b className={v.personName}>{personText(tr, state, p, def)}</b>
+                  {role && (
+                    <span className={v.personRole}>
+                      {tr.label(role.role)}
+                      {role.note ? ` · ${tr.label(role.note)}` : ''}
+                    </span>
+                  )}
                 </span>
                 <span className={v.personState}>
                   {elder ? `${tr.t('ui.state.elder')} · ` : ''}
@@ -229,32 +240,30 @@ function PeopleCard({ def, state }: { def: ChapterDefinition; state: GameState }
 
 function GoalsCard({ def, state }: { def: ChapterDefinition; state: GameState }) {
   const tr = useT();
-  const goals = goalProgress(def, state);
+  const goals = goalView(def, state);
+  // 세 과제 (§C5.1, S2-b 최소 화면): 이야기 이름 + 과제 이름, 점 셋, 다음 점(다 켜졌으면 "풀림"). 모양 다듬기는 S3
   return (
     <section className={`${u.cardSm} ${u.in} ${u.d2}`}>
       <h2 className={u.h2accent}>{tr.t('goals.era')}</h2>
-      {goals.map((g) => (
-        <div key={g.id} className={v.goal}>
-          <div className={v.goalHead}>
-            <b>{tr.t(`goal.${g.id}`)}</b>
-            <span className={u.muted}>{g.pct === null ? '—' : `${Math.round(g.pct * 100)}%`}</span>
-          </div>
-          <div className={v.bar} aria-hidden="true">
-            <div className={v.barFill} style={{ width: `${Math.round((g.pct ?? 0) * 100)}%` }} />
-          </div>
-          <span className={v.paths}>
-            {g.paths.map((p, i) => (
-              <span key={p.id}>
-                {i > 0 && ' · '}
-                <span className={p.pct === null ? v.unmeasured : undefined} title={p.pct === null ? tr.t('ui.goal.unmeasured') : `${Math.round(p.pct * 100)}%`}>
-                  {tr.t(`goal.${g.id}.${p.id}`)}
-                  {p.pct === null && <span className="visually-hidden"> ({tr.t('ui.goal.unmeasured')})</span>}
-                </span>
+      {goals.map((g) => {
+        const next = g.points < 3 ? tr.t(`goal.${g.id}.point.${g.points + 1}`) : tr.t('ui.goal.done');
+        return (
+          <div key={g.id} className={v.goal}>
+            <div className={v.goalHead}>
+              <b>{tr.t(`goal.${g.id}`)}</b>
+              <span className={`${u.muted} ${u.small}`}>{tr.t(`goal.${g.id}.task`)}</span>
+            </div>
+            <div className={v.goalPoints}>
+              <span className={v.dots} role="img" aria-label={tr.t('ui.goal.points', { n: g.points })}>
+                {[1, 2, 3].map((i) => (
+                  <span key={i} className={i <= g.points ? v.dotOn : v.dot} title={tr.t(`goal.${g.id}.point.${i}`)} />
+                ))}
               </span>
-            ))}
-          </span>
-        </div>
-      ))}
+              <span>{g.points < 3 ? tr.t('ui.goal.next', { what: next }) : next}</span>
+            </div>
+          </div>
+        );
+      })}
     </section>
   );
 }

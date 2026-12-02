@@ -7,10 +7,10 @@
 // 턴 정산(settleResearch)에서 연구 무리 × 턴의 철 + 가속 하나 + 넘긴 몫만큼 그 칸에 일이 쌓인다.
 
 import type { ChapterDefinition, GameState, Id, PolicyTemplate, TechCellDef, TechCellState, TechLogEntry } from '../types';
-import { branchesDone, cellWork, EPS, findCell, freshCell, isBranchEnd, isCellDone, peekCell } from './query';
+import { cellWork, EPS, findCell, freshCell, isBranchEnd, isCellDone, peekCell } from './query';
 import { allTrue } from '../conditions/evaluate';
 import { findPolicy, monthDef } from '../core/lookup';
-import { addCohesion, currentReport, grantKnowledge, ledger, offerChronicle, raiseFacility, setFlag, type RunCtx } from '../effects/apply';
+import { addCohesion, currentReport, grantKnowledge, ledger, offerChronicle, raiseFacility, type RunCtx } from '../effects/apply';
 import { eat, totalKg } from '../stores/food';
 
 /** 연구 항목 전략 id: 칸 id 앞에 붙인다 (문자열 policy.research_<칸>.*) */
@@ -239,7 +239,7 @@ export function researchRate(def: ChapterDefinition, state: GameState): number {
 // ── 턴 정산 ──
 
 /** 턴 정산에서 연구: 연구 무리(+ 가속 하나) × 턴의 철 + 넘긴 몫을 이번 턴 칸에. 칸이 켜지면 남은 일의 절반을 넘긴다
- *  (한 턴에 켜지는 칸은 하나: 남은 몫은 같은 턴에 다음 칸으로 가지 않는다). 쉬는 턴은 기록만. 신석기 판정 */
+ *  (한 턴에 켜지는 칸은 하나: 남은 몫은 같은 턴에 다음 칸으로 가지 않는다). 쉬는 턴은 기록만 */
 export function settleResearch(ctx: RunCtx): void {
   const { def, state } = ctx;
   const r = (state.research ??= { carry: 0 });
@@ -263,14 +263,7 @@ export function settleResearch(ctx: RunCtx): void {
     } else if (addC + addW > EPS) techLine(state, 'line.tech.work', { cell: cellLabel(id), from, pct: pctOf(def, state, id) });
   }
   refreshTech(def, state);
-
-  // 신석기 (§B3.5, S2에서 세 과제로): 갈래 둘의 끝이 켜지면
-  const done = branchesDone(def, state);
-  if (done.length >= def.balance.tech.neolithicBranches && state.flags['neolithic'] === undefined) {
-    setFlag(state, 'neolithic', true);
-    for (const br of done) setFlag(state, `neolithic.${br}`, true);
-    techLine(state, 'line.tech.neolithic', {});
-  }
+  // 신석기는 갈래 끝이 아니라 세 과제로 판정한다 (§C5.3, engine/goals/progress.ts settleGoals)
 }
 
 export function pctOf(def: ChapterDefinition, state: GameState, id: Id): number {

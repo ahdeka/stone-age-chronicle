@@ -6,6 +6,7 @@ import { ch1ContentKo } from './ko.content';
 import { ch1SeasonKo } from './season';
 import { ch1TechKo } from './tech';
 import { ch1VillageKo } from './village';
+import { ch1TrialKo } from './trial';
 
 // 이름은 핵심 인물 10명만 (2026-12-02 이름 체계, DESIGN.md §C6.1). 나머지 부족원은 이름 없이 관계 → 역할과 나이로 부른다(desc.*)
 const names: Record<string, string> = {
@@ -24,6 +25,7 @@ export const ch1Ko: Record<string, string> = {
   ...ch1SeasonKo,
   ...ch1TechKo,
   ...ch1VillageKo,
+  ...ch1TrialKo,
   // 시작 화면의 추천 부족 이름 (첫 번째가 기본값)
   'tribe.suggest.grey_river': '잿빛강 사람들',
   'tribe.suggest.willow_brook': '버들내 사람들',
@@ -79,9 +81,9 @@ export const ch1Ko: Record<string, string> = {
   'ending.ruin_split.title': '흩어진 사람들',
   'ending.ruin_split.chron': '{tribe:은} 서로를 믿지 못해 뿔뿔이 흩어졌다.',
   'ending.neolithic.title': '새 시대의 문턱',
-  'ending.neolithic.chron': '{tribe:은} 두 갈래의 끝에 닿아 새 시대의 문턱에 섰다.',
-  'ending.survive_time.title': '살아남은 사람들',
-  'ending.survive_time.chron': '{tribe:은} 여러 해를 견뎌 냈다.',
+  'ending.neolithic.chron': '{tribe:은} 굶지 않는 땅에 떠나지 않는 집을 짓고, 한 불가에 많은 사람을 모았다. 새 시대의 문턱이었다.',
+  'ending.wanderers.title': '떠도는 사람들로 남다',
+  'ending.wanderers.chron': '{tribe:은} 다섯 번째 겨울이 끝나도록 머물 땅을 얻지 못하고 떠도는 사람들로 남았다.',
   'chron.death': '{name}, {cause} 끝에 세상을 떠났다.',
   'chron.mourning': '부족은 {name:을} 강가 언덕에 묻고 밤새 불을 지켰다.',
   'chron.knowledge': '부족이 새로운 앎을 얻었다: {knowledge}.',
@@ -126,20 +128,40 @@ export const ch1Ko: Record<string, string> = {
   'row.catch.bear': '곰 {n}마리',
   'row.catch.wolves': '늑대 {n}마리',
 
-  // ── 시대 목표 ──
+  // ── 세 과제 (DESIGN.md §C5.1): 이야기 이름 (goal.<id>), 과제 이름 (.task), 점 이름 (.point.n, 화면 정보) ──
   'goals.era': '시대 목표 · 구석기',
-  'goal.food_stability': '식량 안정',
-  'goal.food_stability.winter_fed': '겨울을 굶주림 없이 넘기기',
-  'goal.food_stability.stockpile': '석 달분 비축',
-  'goal.food_stability.first_harvest': '첫 수확',
-  'goal.permanent_home': '영구 거처',
-  'goal.permanent_home.cave_base': '바위굴을 거점으로',
-  'goal.permanent_home.pit_village': '움집 마을',
-  'goal.permanent_home.river_camp': '강가 고정 야영지',
-  'goal.expansion': '부족의 확장',
-  'goal.expansion.marriage': '혼인 동맹',
-  'goal.expansion.trade_vassal': '교역으로 산하에',
-  'goal.expansion.conquest': '무력',
-  'goal.expansion.refugees': '떠돌이 무리 받아들이기',
+  'goal.food_stability': '굶지 않는 땅',
+  'goal.food_stability.task': '식량 안정',
+  'goal.food_stability.point.1': '씨앗 갈래 칸 2개',
+  'goal.food_stability.point.2': '첫 수확',
+  'goal.food_stability.point.3': '첫 수확 뒤 겨울을 굶주림 없이',
+  'goal.permanent_home': '떠나지 않는 집',
+  'goal.permanent_home.task': '영구 거처',
+  'goal.permanent_home.point.1': '집 갈래 칸 2개',
+  'goal.permanent_home.point.2': '움집',
+  'goal.permanent_home.point.3': '마을',
+  'goal.expansion': '한 불가의 많은 사람',
+  'goal.expansion.task': '부족의 확장',
+  'goal.expansion.point.1': '이웃을 만남',
+  'goal.expansion.point.2': '이웃과 오가는 사이',
+  'goal.expansion.point.3': '한 부족과 협력',
+  'line.goal.point': '{goal}의 {n}번째 점이 켜졌다.',
+  'line.goal.neolithic': '세 과제가 모두 풀렸다. 새 시대가 왔다.',
+  'chron.goal.point': '{tribe:은} 옛이야기의 한 대목, {goal}에 한 걸음 다가섰다.',
+
+  // ── 이웃 (DESIGN.md §C7) ──
+  'neighbor.reed_lake': '갈대호수 사람들',
+  'neighbor.marsh_folk': '늪가 사람들',
+  'neighbor.drifters': '너울 일행',
+
+  // ── 이름표의 맡은 일 (자리 데이터 seats, 2026-12-02) ──
+  'role.elder': '어른',
+  'role.hunt': '사냥',
+  'role.seed': '씨앗',
+  'role.craft': '도구',
+  'role.herb': '약초',
+  'role.note.right_hand': '{who}의 오른팔',
+  'role.note.pupil': '{who}에게 배움',
+  'role.note.successor': '{who}의 뒤를 이음',
 };
 

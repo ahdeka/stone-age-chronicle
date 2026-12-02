@@ -2,6 +2,7 @@
 
 import type { Amount, Id } from './common';
 import type { Condition, PersonQuery } from './condition';
+import type { NeighborStanding } from './state';
 
 export type StatKey = string;
 
@@ -51,6 +52,8 @@ export type Effect =
   /** 발전 칸: progress = 일손 진척, gift = 사람·이웃의 선물(칸의 maxShare까지). 둘 다 칸 일의 비율(0.5 = 절반, §C3.4).
    *  by = 가져온 사람·이웃 (DESIGN.md §B3.4) */
   | { type: 'tech'; id: Id; progress?: number; gift?: number; by?: Id }
+  /** 이웃 집단 (DESIGN.md §C7, S2-b): 만남 · 사이 · 단계를 정하고, 은혜(favor) · 원한(grudge)을 더한다 */
+  | { type: 'neighbor'; id: Id; met?: boolean; standing?: NeighborStanding; stage?: Id; favor?: number; grudge?: number }
   /** 연구 목표를 정한다 (4월 첫 갈래 사건 등, §C3.3) */
   | { type: 'research'; target: Id | 'rest' }
   /** 은닉물: recover = 남은 것을 짐으로 꺼낸다 / check = 상태만 확인한다 */

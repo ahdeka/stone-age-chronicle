@@ -1,6 +1,7 @@
 // 조건 언어 (DESIGN.md §5.1). 조건 평가에는 난수를 쓰지 않는다.
 
 import type { AgeBand, Id, NumRange, Sex } from './common';
+import type { NeighborStanding } from './state';
 
 export interface PersonQuery {
   band?: AgeBand[];
@@ -9,6 +10,8 @@ export interface PersonQuery {
   skill?: { id: Id; min: number };
   /** 조언자 자리 (예: 'hunt_leader') */
   seat?: Id;
+  /** 그 사람 (핵심 인물 id, 예: 칸의 열쇠 사람 fallback 'ruma') */
+  id?: Id;
   isChief?: boolean;
   /** true: 부상·병이 있다 / false: 없다 */
   ailing?: boolean;
@@ -63,14 +66,15 @@ export type Condition =
   | { type: 'tech'; id: Id; status?: ('locked' | 'open' | 'active' | 'done')[]; minProgress?: number; next?: boolean }
   /** 연구 목표 (§C3): none = 아직 없음, rest = 쉰다, cell = 칸을 목표로 (target이 있으면 그 칸) */
   | { type: 'research'; state: ('none' | 'rest' | 'cell')[]; target?: Id }
-  /** 신석기에 닿았는가 (끝 칸이 켜진 갈래 수, balance.tech.neolithicBranches) */
-  | ({ type: 'techBranchesDone' } & NumRange)
+  /** 이웃 집단 (DESIGN.md §C7, S2-b): 만났는가 · 사이(standing) · 은혜(favor) · 원한(grudge) */
+  | { type: 'neighbor'; id: Id; met?: boolean; standing?: NeighborStanding[]; favor?: NumRange; grudge?: NumRange }
+  /** 세 과제 (§C5.1): 켜진 점 수 */
+  | ({ type: 'goal'; id: Id } & NumRange)
   /** 지금 턴 종류 (달 / 철). 두 턴에 다 나오는 전략(turn 'any')이 걸음을 가를 때 */
   | { type: 'turnKind'; in: ('month' | 'season')[] }
   // 논리
   | { type: 'all'; of: Condition[] }
   | { type: 'any'; of: Condition[] }
   | { type: 'not'; of: Condition };
-// 'neighbor'는 이웃 집단을 넣는 M3에서 추가한다.
 
 export type ConditionType = Condition['type'];

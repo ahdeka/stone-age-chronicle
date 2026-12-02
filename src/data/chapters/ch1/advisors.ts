@@ -1,6 +1,26 @@
 // 1장 조언자: 입장(무엇을 좋아하는가)과 대사 (시험 플레이: 바위 대담, 서리 신중, 노을 실용, 이끼 기술)
 
-import type { AdvisorLine, StanceDef } from '../../../engine';
+import type { AdvisorLine, NeighborDef, SeatDef, StanceDef } from '../../../engine';
+
+/** 조언자 자리 (DESIGN.md §C6.1). 순서가 화면 순서다: 어른 · 사냥 · 씨앗 · 손재주.
+ *  이름표: 이름을 크게, 그 아래 맡은 일을 작게 한 단어(role). 자리에 앉지 않은 핵심 인물은 맡은 일 뒤에 관계(note, {who} = of) (2026-12-02 결정) */
+export const ch1Seats: SeatDef[] = [
+  { id: 'elder', role: 'role.elder', first: 'kern', members: [{ person: 'eru', role: 'role.herb', note: 'role.note.successor', of: 'kern' }] },
+  {
+    id: 'hunt_leader',
+    role: 'role.hunt',
+    first: 'rokan',
+    members: [
+      { person: 'tir', role: 'role.hunt', note: 'role.note.right_hand', of: 'rokan' },
+      { person: 'bar', role: 'role.hunt' },
+    ],
+  },
+  { id: 'seed', role: 'role.seed', first: 'asha', members: [{ person: 'ruma', role: 'role.seed', note: 'role.note.pupil', of: 'asha' }] },
+  { id: 'artisan', role: 'role.craft', first: 'mora', members: [{ person: 'jeka', role: 'role.craft', note: 'role.note.pupil', of: 'mora' }] },
+];
+
+/** 이웃 셋 (DESIGN.md §C7): 갈대호수(강 아래, 같은 말) · 늪가(북동쪽 늪, 다른 말) · 너울 일행(남쪽 떠돌이) */
+export const ch1Neighbors: NeighborDef[] = [{ id: 'reed_lake', place: 'reed_lake' }, { id: 'marsh_folk' }, { id: 'drifters' }];
 
 export const ch1Stances: StanceDef[] = [
   { id: 'bold', categories: { hunt: 3, food: 2, explore: 1.5, shelter: 1, hold: -2 }, hints: { risky: 2, unknown: 1, fair: 0.5, sure: -1 } },

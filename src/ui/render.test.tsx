@@ -114,9 +114,15 @@ describe('화면', () => {
     const h = html(<SituationScreen def={ch1} state={s} send={noop} />);
     expect(h).toContain('순록 떼가 내려오고, 늑대가 가까이 있다');
     expect(h).toContain('잿빛강 땅');
-    // 이름표: 역할말 + 이름 (2026-12-02 이름 체계)
-    expect(h).toContain('사냥꾼</span> <b>로칸</b>');
+    // 이름표: 이름을 크게, 그 아래 맡은 일 한 단어 (2026-12-02). 조언자 순서는 자리 순서: 어른 · 사냥 · 씨앗 · 손재주
+    expect(h).toMatch(/<b class="[^"]*">로칸<\/b><span class="[^"]*">사냥<\/span>/);
+    const order = ['케른', '로칸', '아샤', '모라'].map((n) => h.indexOf(`">${n}</b>`));
+    expect(order.every((x) => x >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    // 세 과제: 이야기 이름 + 과제 이름 + 다음 점
+    expect(h).toContain('굶지 않는 땅');
     expect(h).toContain('식량 안정');
+    expect(h).toContain('다음: 이웃을 만남');
     expect(h).toContain('잿빛강 사람들 34명이 첫 겨울을 앞두고 있었다');
     expect(h).toContain('1년차 11월');
     expect(h).toContain('전략 정하기');

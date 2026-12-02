@@ -2,7 +2,7 @@
 
 import { chapters, commonStrings } from '../src/data/registry';
 import { SCENE_IDS } from '../src/assets/sceneIds';
-import { validate } from './lib/validate';
+import { trialContent, validate } from './lib/validate';
 
 let errors = 0;
 let warns = 0;
@@ -12,6 +12,12 @@ for (const [id, entry] of Object.entries(chapters)) {
     console.log(`${i.level === 'error' ? 'ERROR' : 'warn '} [${id}] ${i.where}: ${i.msg}`);
     if (i.level === 'error') errors++;
     else warns++;
+  }
+  // 정보: S4a에서 바꿀 시험용 콘텐츠 (오류 · 경고 수에 넣지 않는다)
+  const trials = trialContent(entry.definition);
+  if (trials.length > 0) {
+    console.log(`\n정보 [${id}] S4a에서 바꿀 시험용 콘텐츠 ${trials.length}개:`);
+    for (const t of trials) console.log(`  info  ${t.kind}.${t.id}: ${t.note}`);
   }
 }
 console.log(`\n검증 끝: 오류 ${errors}, 경고 ${warns}`);

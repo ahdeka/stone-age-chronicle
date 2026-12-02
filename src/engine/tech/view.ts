@@ -73,9 +73,6 @@ export interface TechView {
   cells: CellView[];
   done: number;
   total: number;
-  /** 끝 칸이 켜진 갈래 수 / 신석기에 필요한 수 */
-  endsDone: number;
-  endsNeed: number;
   /** 턴 종류 */
   turnKind: 'month' | 'season';
   /** 기본 연구 무리로 이번 턴 쌓이는 일 (가속·넘긴 몫 빼고) */
@@ -205,14 +202,11 @@ export function techView(def: ChapterDefinition, state: GameState, hasNeedText: 
   }
   cells.sort((a, b) => def.tech.branches.indexOf(a.branch) - def.tech.branches.indexOf(b.branch) || a.order - b.order);
 
-  const endsDone = def.tech.branches.filter((b) => cells.some((c) => c.branch === b && c.isEnd && c.status === 'done')).length;
   return {
     branches: def.tech.branches,
     cells,
     done: cells.filter((c) => c.status === 'done').length,
     total: cells.length,
-    endsDone,
-    endsNeed: def.balance.tech.neolithicBranches,
     turnKind: kind,
     rate,
     research: { ...(r.target ? { target: r.target } : {}), path, ...(now ? { cell: now } : {}), carry: r.carry },

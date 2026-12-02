@@ -4,6 +4,7 @@ import type { ChapterDefinition, GameState } from '../types';
 import { SAVE_VERSION } from './version';
 import { turnEndStats } from '../month/month';
 import { personLabel } from '../people/names';
+import { refreshGoals } from '../goals/progress';
 
 export const SAVE_FORMAT = 'stone-age-chronicle-save';
 /** 재설계 이후의 세이브 구분자. 이전 설계(카드 방식)의 세이브를 확실히 거부하기 위해 둔다 */
@@ -203,7 +204,43 @@ export const migrations: Record<number, Migration> = {
    *  사람 · 사건 · 깃발 · 자리 id를 새 이름으로, 저장된 줄의 사람 이름(person.<옛 id>)을 새 이름 또는 설명으로,
    *  어른 자리를 옛 서리(seori)에서 케른(kern, 옛 neuti)으로, 나이를 설정표에 맞춘다. 관계 · 이웃 · 과제 점은 빈 채로 둔다 */
   9: (st, def) => migrateNames(st, def),
+  /** v10 → v11 (S2-b): 이웃 상태와 세 과제의 점. 1년차 갈대호수 깃발을 이웃 상태로 옮긴다 (옛 깃발은 여기서만 읽는다) */
+  10: (st, def) => migrateNeighbors(st, def),
 };
+
+// ── v10 → v11 이웃 상태 · 과제 점 ──
+
+/** 갈대호수의 옛 기록: reed_lake_met → met, 계수 reed_lake_relation → favor, turned_away_reed_lake(겨울 손님을 내쫓음) → grudge +1,
+ *  reed_lake_grudge(겨울 손님의 물고기를 빼앗음) → grudge +2. 옛 깃발 · 계수는 지운다. winter_fed_full(옛 목표 측정)도 지운다 */
+export const V11_OLD_REED_LAKE = { met: 'reed_lake_met', relation: 'reed_lake_relation', turnedAway: 'turned_away_reed_lake', grudge: 'reed_lake_grudge' } as const;
+
+function migrateNeighbors(st: Rec, def?: ChapterDefinition): Rec {
+  const flags = { ...((st['flags'] ?? {}) as Record<string, number>) };
+  const counters = { ...((st['counters'] ?? {}) as Record<string, number>) };
+  const neighbors = { ...((st['neighbors'] ?? {}) as Record<string, Rec>) };
+  const fresh = () => ({ met: false, stage: 'none', standing: 'none', grudge: 0, favor: 0 });
+  for (const n of def?.neighbors ?? []) neighbors[n.id] ??= fresh();
+  const o = V11_OLD_REED_LAKE;
+  const had = o.met in flags || o.relation in counters || o.turnedAway in flags || o.grudge in flags;
+  if (had || def === undefined) {
+    const reed = (neighbors['reed_lake'] ??= fresh()) as { met: boolean; favor: number; grudge: number };
+    if (o.met in flags) reed.met = true;
+    reed.favor += counters[o.relation] ?? 0;
+    if (o.turnedAway in flags) reed.grudge += 1;
+    if (o.grudge in flags) reed.grudge += 2;
+  }
+  delete flags[o.met];
+  delete flags[o.turnedAway];
+  delete flags[o.grudge];
+  delete flags['winter_fed_full'];
+  delete counters[o.relation];
+  const goals = { ...((st['goals'] ?? {}) as Record<string, Rec>) };
+  for (const g of def?.goals ?? []) goals[g.id] ??= { points: 0, at: [], reached: [false, false, false] };
+  const out: Rec = { ...st, flags, counters, neighbors, goals };
+  // 지금 상태로 이미 맞은 점 (예: 1년차에 갈대호수를 만난 판의 확장 ①). 지나간 겨울처럼 지금 상태로 알 수 없는 점은 다음 정산부터
+  if (def) refreshGoals(def, out as unknown as GameState);
+  return out;
+}
 
 // ── v9 → v10 이름 체계 ──
 

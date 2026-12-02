@@ -53,7 +53,7 @@ export const ch1Briefing: BriefingRules = {
     { when: [{ type: 'monthOfYear', in: ['frost'] }], key: 'news.river_ice', priority: 60 },
     { when: [{ type: 'animal', id: 'bear', state: ['denning'], known: true }], key: 'news.bear.denning', priority: 50 },
     { when: [{ type: 'goods', id: 'hide', min: 20 }], key: 'news.hides', priority: 40 },
-    { when: [{ type: 'flag', id: 'reed_lake_met' }, { type: 'month', max: 8 }], key: 'news.reed_lake.known', priority: 30 },
+    { when: [{ type: 'neighbor', id: 'reed_lake', met: true }, { type: 'month', max: 8 }], key: 'news.reed_lake.known', priority: 30 },
   ],
   chips: [],
   scenes: [

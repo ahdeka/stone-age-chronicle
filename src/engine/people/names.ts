@@ -126,6 +126,29 @@ export function personTitled(def: ChapterDefinition, state: GameState, p: Person
   return personLabel(def, state, p);
 }
 
+/** 상황 화면 이름표의 맡은 일 (2026-12-02): 자리에 앉은 사람은 자리의 맡은 일("사냥"), 자리 곁의 핵심 인물은 맡은 일 + 관계
+ *  ("사냥 · 로칸의 오른팔"). 맡은 일이 없는 사람은 undefined. 문자열은 자리 데이터(ChapterDefinition.seats)의 키 */
+export function personRole(def: ChapterDefinition, state: GameState, p: Person): { role: Label; note?: Label } | undefined {
+  const seat = p.advisor ? def.seats.find((s) => s.id === p.advisor!.seat) : undefined;
+  if (seat) return { role: key(seat.role) };
+  for (const s of def.seats) {
+    const m = s.members?.find((x) => x.person === p.id);
+    if (!m) continue;
+    const of = m.of ? state.people[m.of] : undefined;
+    return { role: key(m.role), ...(m.note ? { note: key(m.note, of ? { who: personLabel(def, state, of) } : {}) } : {}) };
+  }
+  return undefined;
+}
+
+/** 자리 정의 순서(어른 · 사냥 · 씨앗 · 손재주)로 정렬한 순위: 자리에 앉은 사람 먼저, 그다음 자리 곁의 핵심 인물, 나머지는 뒤.
+ *  화면이 조언자를 나열할 때 쓴다 (엔진의 사람 순서 = 프리셋 줄 순서는 바꾸지 않는다: 생일 난수 · 판정 순서가 그대로) */
+export function seatRank(def: ChapterDefinition, p: Person): number {
+  const seated = p.advisor ? def.seats.findIndex((s) => s.id === p.advisor!.seat) : -1;
+  if (seated >= 0) return seated;
+  const member = def.seats.findIndex((s) => s.members?.some((m) => m.person === p.id));
+  return member >= 0 ? def.seats.length + member : 2 * def.seats.length;
+}
+
 /** 설명(이름이 아닌 말)인가 — 묶거나 가를 수 있는 것 */
 export function isDescription(l: LineParamValue | undefined): l is Label {
   return typeof l === 'object' && l !== null && 'key' in l && l.key !== 'desc.chief' && !l.key.startsWith('person.') && !l.key.startsWith('desc.group') && !l.key.startsWith('desc.one') && !l.key.startsWith('desc.another');

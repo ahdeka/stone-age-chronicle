@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   crewSplit,
+  seatRank,
   currentEntry,
   currentPlace,
   eventText,
@@ -397,7 +398,9 @@ function researchStatus(tr: Translator, def: ChapterDefinition, s: GameState, id
 }
 
 function policyModel(tr: Translator, def: ChapterDefinition, s: GameState): DecisionModel {
-  const quotes: Quote[] = s.work.advice.map((a) => {
+  // 조언자 순서는 자리 정의 순서 (어른 · 사냥 · 씨앗 · 손재주, 2026-12-02). 엔진의 조언 순서는 그대로 둔다
+  const advice = s.work.advice.slice().sort((a, b) => seatRank(def, s.people[a.personId]!) - seatRank(def, s.people[b.personId]!));
+  const quotes: Quote[] = advice.map((a) => {
     const p = s.people[a.personId]!;
     return {
       key: a.personId,

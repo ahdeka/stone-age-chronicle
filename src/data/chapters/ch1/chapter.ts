@@ -1,7 +1,7 @@
 // 1장 정의 조립: 구석기 → 신석기 (잿빛강 사람들)
 
 import type { ChapterDefinition } from '../../../engine';
-import { ch1AdvisorLines, ch1Stances } from './advisors';
+import { ch1AdvisorLines, ch1Neighbors, ch1Seats, ch1Stances } from './advisors';
 import { ch1AgeBands, ch1Balance } from './balance';
 import { ch1Briefing } from './briefing';
 import { ch1Goals } from './goals';
@@ -14,6 +14,7 @@ import { ch1Theme } from './theme';
 import { ch1SeasonEvents, ch1SeasonNarratives, ch1SeasonPolicies } from './season';
 import { ch1Tech, ch1TechNarratives, ch1TechPolicies } from './tech';
 import { ch1VillageEvents, ch1VillageNarratives, ch1VillagePolicies } from './village';
+import { ch1TrialEvents, ch1TrialNarratives, ch1TrialPolicies } from './trial';
 import { researchPolicies } from '../../../engine';
 import {
   ch1Ailments,
@@ -50,15 +51,16 @@ export const ch1: ChapterDefinition = {
   tech: ch1Tech,
   clues: ch1Clues,
   content: {
-    policies: [...ch1Policies, ...ch1SeasonPolicies, ...ch1TechPolicies, ...ch1VillagePolicies, ...researchPolicies({ tech: ch1Tech, balance: ch1Balance })],
-    events: [...ch1Events, ...ch1SeasonEvents, ...ch1VillageEvents],
-    narratives: [...ch1Narratives, ...ch1SeasonNarratives, ...ch1TechNarratives, ...ch1VillageNarratives],
+    policies: [...ch1Policies, ...ch1SeasonPolicies, ...ch1TechPolicies, ...ch1VillagePolicies, ...ch1TrialPolicies, ...researchPolicies({ tech: ch1Tech, balance: ch1Balance })],
+    events: [...ch1Events, ...ch1SeasonEvents, ...ch1VillageEvents, ...ch1TrialEvents],
+    narratives: [...ch1Narratives, ...ch1SeasonNarratives, ...ch1TechNarratives, ...ch1VillageNarratives, ...ch1TrialNarratives],
     endings: [
       { id: 'ruin_extinct', kind: 'defeat', priority: 100, check: [{ type: 'population', max: 0 }] },
       { id: 'ruin_split', kind: 'defeat', priority: 90, check: [{ type: 'counter', id: 'low_cohesion_months', min: 3 }] },
-      // 신석기 (§B3.5): 갈래 둘의 끝. 전환 사건과 결말 문장은 R4
-      { id: 'neolithic', kind: 'victory', priority: 80, check: [{ type: 'techBranchesDone', min: ch1Balance.tech.neolithicBranches }] },
-      { id: 'survive_time', kind: 'survival', priority: 10, check: [{ type: 'month', min: ch1Balance.monthLimit }] },
+      // 신석기 (§C5.3): 세 과제가 모두 풀린 턴의 끝 (settleGoals가 깃발 neolithic을 세운다). 전환 장면 · 결말 변형은 S4b
+      { id: 'neolithic', kind: 'victory', priority: 80, check: [{ type: 'flag', id: 'neolithic' }] },
+      // 떠도는 사람들로 남다 (§C5.3): 5년차 겨울 끝(60달)까지 세 과제를 못 풂. 같은 턴에 신석기가 되면 신석기가 앞선다
+      { id: 'wanderers', kind: 'survival', priority: 10, check: [{ type: 'month', min: ch1Balance.monthLimit }] },
     ],
   },
   scenes: {
@@ -77,6 +79,8 @@ export const ch1: ChapterDefinition = {
     wordPhrases: ['서리가 내', '서리는 내', '노을이 지', '노을이 진', '이끼가 낀', '아침이 되', '아침이 오', '아침에', '새벽에', '별이 ', '구름이 ', '도토리가', '도토리를', '도토리는', '도토리와'],
   },
   advisors: { stances: ch1Stances, lines: ch1AdvisorLines },
+  seats: ch1Seats,
+  neighbors: ch1Neighbors,
   goals: ch1Goals,
   hooks: { villageNarrative: 'village_work' },
   globalMods: ch1GlobalMods,

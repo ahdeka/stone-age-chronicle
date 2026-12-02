@@ -2,7 +2,19 @@
 // 오류: 없는 id 참조, 중복 id, 없는 문자열, 고를 수 없는 구조 / 경고: 공짜 선택지, 문장 길이, 변형 부족, 도달 불가
 
 import type { ChapterDefinition, Condition, Effect, EventDef, Id, Narrative, PolicyStep, PolicyTemplate, SceneSpec } from '../../src/engine';
-import { MEASURES, PHASES } from '../../src/engine';
+import { GOAL_TESTS, PHASES } from '../../src/engine';
+
+/** 이웃과의 사이 (NeighborStanding) */
+const STANDINGS = new Set(['none', 'trade', 'debt', 'adopted', 'ally', 'vassal', 'subject', 'enemy']);
+
+/** S4a에서 본편으로 바꿀 시험용 콘텐츠 (trial 표시): 칸 · 전략 · 사건. 검증기의 오류 · 경고가 아니라 정보 목록이다 */
+export function trialContent(def: ChapterDefinition): { kind: 'tech' | 'policy' | 'event'; id: string; note: string }[] {
+  return [
+    ...def.tech.cells.filter((c) => c.trial).map((c) => ({ kind: 'tech' as const, id: c.id, note: c.trial! })),
+    ...def.content.policies.filter((p) => p.trial).map((p) => ({ kind: 'policy' as const, id: p.id, note: p.trial! })),
+    ...def.content.events.filter((e) => e.trial).map((e) => ({ kind: 'event' as const, id: e.id, note: e.trial! })),
+  ];
+}
 import { PLACEHOLDER } from '../../src/i18n';
 import { isJosaFormat } from '../../src/i18n/josa';
 import { FORMATTERS } from '../../src/i18n/numerals';
@@ -52,6 +64,13 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
     season: new Set(def.seasons),
     yield: ids(def.yields),
     tech: ids(def.tech.cells),
+    neighbor: ids(def.neighbors),
+    goal: ids(def.goals),
+  };
+  // 프리셋에 있는 사람 (칸의 열쇠 사람 id, 자리 데이터)
+  const presetPeople = new Set(def.presets.flatMap((pr) => pr.people.map((pp) => pp.id)));
+  const needPerson = (id: string, where: string) => {
+    if (!presetPeople.has(id)) err(where, `없는 사람 id: ${id}`);
   };
   const need = (kind: keyof typeof sets, id: string, where: string) => {
     if (!sets[kind].has(id)) err(where, `없는 ${kind} id: ${id}`);
@@ -134,7 +153,14 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
         return;
       case 'person':
         if (c.match.trait) need('trait', c.match.trait, where);
+        if (c.match.id) needPerson(c.match.id, where);
         return;
+      case 'neighbor':
+        need('neighbor', c.id, where);
+        for (const s of c.standing ?? []) if (!STANDINGS.has(s)) err(where, `없는 사이: ${s}`);
+        return;
+      case 'goal':
+        return need('goal', c.id, where);
       case 'all':
       case 'any':
         for (const x of c.of) checkCond(x, where);
@@ -188,6 +214,11 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
         return need('tech', e.id, where);
       case 'research':
         if (e.target !== 'rest') need('tech', e.target, where);
+        return;
+      case 'neighbor':
+        need('neighbor', e.id, where);
+        if (e.standing && !STANDINGS.has(e.standing)) err(where, `없는 사이: ${e.standing}`);
+        if (e.met === undefined && e.standing === undefined && e.stage === undefined && !e.favor && !e.grudge) err(where, `이웃 효과에 바꾸는 것이 없다: ${e.id}`);
         return;
       case 'facility':
         need('facility', e.id, where);
@@ -431,6 +462,7 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
       conds(m.when, w);
     }
     scene(cell.scene, w);
+    for (const q of [cell.crew.person, cell.crew.fallback]) if (q?.id) needPerson(q.id, w);
     // 숫자 보정만 있는 칸은 금지: 여는 것이 1개 이상, 있는 id, 그리고 그 행동이 이 칸의 켜짐을 조건으로 쓴다
     if (cell.unlocks.length === 0) err(w, '여는 것이 없다 (숫자 보정만 있는 칸은 금지, §B1)');
     const usesCell = (cs: readonly Condition[] | undefined) => JSON.stringify(cs ?? []).includes(`"type":"tech","id":"${cell.id}"`);
@@ -669,14 +701,47 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
     if (l.stance && !stanceIds.has(l.stance)) err('advisors.lines', `없는 입장: ${l.stance}`);
     conds(l.when, 'advisors.lines');
   }
-  // 시대 목표: 문자열과 측정기
+  // 세 과제 (§C5.1): 이름 · 점 이름 · 판정기와 그 변수가 가리키는 것
+  dupCheck('goals', def.goals);
   for (const g of def.goals) {
-    str(`goal.${g.id}`, `goal.${g.id}`);
-    for (const pth of g.paths) {
-      str(`goal.${g.id}.${pth.id}`, `goal.${g.id}`);
-      if (pth.measure && !MEASURES[pth.measure.id]) err(`goal.${g.id}.${pth.id}`, `없는 측정기: ${pth.measure.id}`);
+    const w = `goal.${g.id}`;
+    str(w, w);
+    if (g.points.length !== 3) err(w, `점은 셋이어야 한다: ${g.points.length}`);
+    g.points.forEach((pt, i) => {
+      str(`${w}.point.${i + 1}`, w);
+      if (!GOAL_TESTS[pt.test]) return err(w, `없는 판정기: ${pt.test}`);
+      const p = pt.params ?? {};
+      if (pt.test === 'branchCells' && !def.tech.branches.includes(String(p['branch']))) err(w, `없는 갈래: ${String(p['branch'])}`);
+      if ((pt.test === 'cellDone' || pt.test === 'fedWinterAfter') && !sets.tech.has(String(p['cell']))) err(w, `없는 tech id: ${String(p['cell'])}`);
+      if (pt.test === 'flag' && !flagsSet.has(String(p['flag']))) err(w, `어디서도 세우지 않는 깃발: ${String(p['flag'])}`);
+      if (pt.test === 'neighborStanding') for (const s of String(p['in'] ?? '').split(',')) if (!STANDINGS.has(s)) err(w, `없는 사이: ${s}`);
+    });
+  }
+  // 이웃 (§C7): 이름
+  dupCheck('neighbors', def.neighbors);
+  for (const n of def.neighbors) {
+    str(`neighbor.${n.id}`, `neighbor.${n.id}`);
+    if (n.place) need('place', n.place, `neighbor.${n.id}`);
+  }
+  // 조언자 자리 (§C6.1, 이름표의 맡은 일): 자리마다 맡은 일 문자열, 처음 사람과 곁의 사람은 프리셋에 있고 이름 있는 사람
+  dupCheck('seats', def.seats);
+  const namedPeople = new Set(def.presets.flatMap((pr) => pr.people.filter((p) => p.named !== undefined).map((p) => p.id)));
+  const seatIds = new Set(def.seats.map((s) => s.id));
+  for (const s of def.seats) {
+    const w = `seat.${s.id}`;
+    str(s.role, w);
+    if (!namedPeople.has(s.first)) err(w, `처음 사람이 이름 있는 사람이 아니다: ${s.first}`);
+    for (const m of s.members ?? []) {
+      str(m.role, w);
+      if (m.note) {
+        const t = str(m.note, w);
+        if (m.of === undefined && t.includes('{who')) err(w, `관계 문구에 {who}가 있는데 of가 없다: ${m.note}`);
+      }
+      if (!namedPeople.has(m.person)) err(w, `곁의 사람이 이름 있는 사람이 아니다: ${m.person}`);
+      if (m.of !== undefined && !namedPeople.has(m.of)) err(w, `없는 사람 id: ${m.of}`);
     }
   }
+  for (const pr of def.presets) for (const pp of pr.people) if (pp.advisor && !seatIds.has(pp.advisor.seat)) err(`preset.${pr.id}`, `자리 데이터에 없는 자리: ${pp.advisor.seat}`);
   // 진행 화면의 장부 행과 알림, 방침 카드의 대가
   for (const a of def.animals) if (a.meatKg > 0) str(`row.catch.${a.id}`, `animal.${a.id}`);
   for (const a of def.ailments) str(`ailment.${a.id}.effect`, `ailment.${a.id}`);

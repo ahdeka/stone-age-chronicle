@@ -6,7 +6,7 @@ import { ageYears, bandDef, countBand, dailyFoodTotal, laborUnits, living, popul
 import { totalKg } from '../stores/food';
 import { firewoodPerDay, stat } from '../stats/stats';
 import { currentEntry, currentPlace } from '../policy/current';
-import { branchesDone, cellWork, findCell, nextCell, peekCell } from '../tech/query';
+import { cellWork, findCell, nextCell, peekCell } from '../tech/query';
 
 export function inRange(value: number, r: NumRange): boolean {
   if (r.min !== undefined && value < r.min) return false;
@@ -21,6 +21,7 @@ export function matchPerson(def: ChapterDefinition, state: GameState, p: Person,
   if (q.trait !== undefined && !p.traits.includes(q.trait)) return false;
   if (q.skill && (p.skills[q.skill.id] ?? 0) < q.skill.min) return false;
   if (q.seat !== undefined && p.advisor?.seat !== q.seat) return false;
+  if (q.id !== undefined && p.id !== q.id) return false;
   if (q.isChief !== undefined && (p.isChief ?? false) !== q.isChief) return false;
   if (q.ailing !== undefined && p.ailments.length > 0 !== q.ailing) return false;
   if (q.diedMonthsAgo !== undefined && p.diedMonth !== state.month - q.diedMonthsAgo) return false;
@@ -154,8 +155,17 @@ export function evaluate(def: ChapterDefinition, state: GameState, c: Condition,
       if (c.next !== undefined && (nextCell(def, state, findCell(def, c.id).branch) === c.id) !== c.next) return false;
       return true;
     }
-    case 'techBranchesDone':
-      return inRange(branchesDone(def, state).length, c);
+    case 'neighbor': {
+      const n = state.neighbors[c.id];
+      if (!n) return false;
+      if (c.met !== undefined && n.met !== c.met) return false;
+      if (c.standing && !c.standing.includes(n.standing)) return false;
+      if (c.favor && !inRange(n.favor, c.favor)) return false;
+      if (c.grudge && !inRange(n.grudge, c.grudge)) return false;
+      return true;
+    }
+    case 'goal':
+      return inRange(state.goals[c.id]?.points ?? 0, c);
     case 'research': {
       const t = state.research?.target;
       const kind = t === undefined ? 'none' : t === 'rest' ? 'rest' : 'cell';

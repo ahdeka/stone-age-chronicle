@@ -9,6 +9,8 @@ import { addLot } from '../stores/food';
 import { population } from '../people/people';
 import { EMPTY_START } from '../display';
 import { presetCellsDone, presetResearch } from '../tech/tech';
+import { ensureNeighbors } from '../world/neighbors';
+import { ensureGoals, refreshGoals } from '../goals/progress';
 
 export interface NewGameOptions {
   presetId?: string;
@@ -106,8 +108,13 @@ export function createGame(def: ChapterDefinition, opts: NewGameOptions): GameSt
     seq: 0,
     commands: { complete: true, list: [] },
   };
+  ensureNeighbors(def, state);
+  for (const [id, n] of Object.entries(preset.neighbors ?? {})) Object.assign(state.neighbors[id]!, n);
+  ensureGoals(def, state);
   if (preset.techDone?.length) presetCellsDone(def, state, preset.techDone);
   if (preset.research) presetResearch(def, state, preset.research);
+  // 프리셋 상태로 이미 맞은 점 (개발용 프리셋)
+  refreshGoals(def, state);
   startTurn(def, state);
   // 연대기의 첫 문장 (기록자 시점)
   state.chronicle.push({ month: state.month, monthId: monthDef(def, state).id, key: preset.presentation.chronicleOpening, params: { pop: population(state) } });

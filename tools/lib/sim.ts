@@ -218,6 +218,8 @@ export interface GameRecord {
   years: Record<number, YearRecord>;
   /** 신석기 깃발이 선 턴 (없으면 undefined) */
   neolithicTurn?: number;
+  /** 과제마다 점이 켜진 턴 (S2-b): 과제 id → [①, ②, ③] (안 켜졌으면 null) */
+  goalTurns: Record<string, (number | null)[]>;
   /** 첫 겨울 전(봄 시작이면 3~10월) 사망 */
   preWinterDeaths: number;
   winters: Record<string, WinterRecord>;
@@ -346,6 +348,7 @@ export function playGame(
   const rec: GameRecord = {
     seed,
     ending: 'none',
+    goalTurns: {},
     months: 0,
     turns: 0,
     years: {},
@@ -450,6 +453,10 @@ export function playGame(
     y.cellsDone = Object.values(s.tech).filter((c) => c.status === 'done').length;
     y.cohesionEnd = s.cohesion;
     if (rec.neolithicTurn === undefined && s.flags['neolithic'] !== undefined) rec.neolithicTurn = s.turn;
+    for (const [g, st] of Object.entries(s.goals ?? {})) {
+      const row = (rec.goalTurns[g] ??= [null, null, null]);
+      for (let i = 0; i < st.points; i++) row[i] ??= s.turn;
+    }
     rec.months = s.month;
     rec.turns = s.turn;
     onTurnEnd?.(s);
@@ -575,7 +582,17 @@ export function summarize(def: ChapterDefinition, recs: GameRecord[]) {
     endings,
     turns: { p10: pct(recs.map((r) => r.turns), 0.1), p50: pct(recs.map((r) => r.turns), 0.5), p90: pct(recs.map((r) => r.turns), 0.9) },
     years,
-    neolithic: { rate: neo.length / Math.max(1, n), turnP50: pct(neo, 0.5) },
+    neolithic: { rate: neo.length / Math.max(1, n), turnP50: pct(neo, 0.5), turnP10: pct(neo, 0.1), turnP90: pct(neo, 0.9) },
+    // 과제마다 점이 켜진 턴 p50 (켜진 판만)과 켜진 판 비율 (S2-b)
+    goalPoints: Object.fromEntries(
+      def.goals.map((g) => [
+        g.id,
+        [0, 1, 2].map((i) => {
+          const ts = recs.map((r) => r.goalTurns[g.id]?.[i]).filter((x): x is number => typeof x === 'number');
+          return { rate: ts.length / Math.max(1, n), turnP50: ts.length ? pct(ts, 0.5) : null };
+        }),
+      ]),
+    ),
     months: { p10: pct(recs.map((r) => r.months), 0.1), p50: pct(recs.map((r) => r.months), 0.5), p90: pct(recs.map((r) => r.months), 0.9) },
     preWinterDeaths: { p50: pct(preWinter, 0.5), p90: pct(preWinter, 0.9), anyDeath: preWinter.filter((x) => x > 0).length / Math.max(1, n) },
     startFoodDaysP50,

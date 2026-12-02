@@ -33,7 +33,15 @@ const cell = (s: string, w = 6) => s.padStart(w);
 console.log(`${chapterId} · ${strategy} · ${games}판 · ${turns}턴 · ${((Date.now() - t0) / 1000).toFixed(1)}초`);
 console.log('결말:', report.endings);
 console.log(`진행 턴 p10/p50/p90: ${report.turns.p10}/${report.turns.p50}/${report.turns.p90} · 달 p50 ${report.months.p50} · 첫 겨울 멸족 ${f(report.firstWinterExtinct)}`);
-console.log(`신석기: ${f(report.neolithic.rate)} · 도달 턴 p50 ${report.neolithic.turnP50 ?? '-'}`);
+/** 턴 번호 → '1년차 n월' 또는 'n년차 철' (1년차는 달 턴 12개, 2년차부터 철 턴) */
+const turnLabel = (t: number | null | undefined) => {
+  if (t === null || t === undefined || !Number.isFinite(t)) return '-';
+  if (t <= 12) return `1년차 ${((t + 1) % 12) + 1}월`;
+  return `${2 + Math.floor((t - 13) / 4)}년차 ${['봄', '여름', '가을', '겨울'][(t - 13) % 4]}`;
+};
+console.log(`신석기: ${f(report.neolithic.rate)} · 도달 철 p10/p50/p90 ${turnLabel(report.neolithic.turnP10)} / ${turnLabel(report.neolithic.turnP50)} / ${turnLabel(report.neolithic.turnP90)}`);
+console.log('과제 점이 켜진 철 p50 (켜진 판 비율):');
+for (const [g, pts] of Object.entries(report.goalPoints)) console.log(`  ${g.padEnd(16)} ${pts.map((x, i) => `${'①②③'[i]} ${turnLabel(x.turnP50)} (${f(x.rate)})`).join(' · ')}`);
 console.log('\n해별 (그 해에 닿은 판 기준)');
 console.log(['해', '도달', '턴', '사망p50', '사망p90', '감축순', '굶주림순', '칸p10', '칸p50', '칸p90', '결속p50'].map((x, i) => (i === 0 ? x.padEnd(4) : cell(x, 8))).join(''));
 for (const [yr, v] of Object.entries(report.years)) {

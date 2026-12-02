@@ -23,6 +23,7 @@ import { addLot } from '../stores/food';
 import { currentHaul, currentPlace } from '../policy/current';
 import { addTechProgress, setResearchTarget } from '../tech/tech';
 import { cellWork, findCell } from '../tech/query';
+import { applyNeighbor } from '../world/neighbors';
 
 export interface RunCtx {
   def: ChapterDefinition;
@@ -342,6 +343,9 @@ export function applyEffect(ctx: RunCtx, e: Effect): void {
     }
     case 'research':
       setResearchTarget(ctx.def, state, e.target);
+      return;
+    case 'neighbor':
+      applyNeighbor(state, e);
       return;
     case 'clue': {
       state.clues = state.clues.filter((c) => c.id !== e.id);

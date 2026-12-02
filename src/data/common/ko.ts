@@ -124,7 +124,6 @@ export const commonKo: Record<string, string> = {
   'ui.result.tree.work': '{cell} {from}% → {pct}%',
   'ui.result.tree.workPct': '{cell} {pct}%',
   'ui.result.tree.drift': '{cell} {pct}% · 저절로',
-  'ui.result.tree.neolithic': '두 갈래 끝 · 신석기',
   'ui.result.tree.open': '나무에서 보기',
   'line.season.leftBehind': '다 메고 오지 못해 약 {kg}kg을 두고 왔다.',
   'ui.status.basis.season': '철 초 기준',
@@ -268,7 +267,9 @@ export const commonKo: Record<string, string> = {
   'ui.state.healthy': '건강',
   'ui.state.elder': '노인',
   'ui.memory.empty': '아직 없다. 이번 달의 선택이 기억될 것이다.',
-  'ui.goal.unmeasured': '아직 알 수 없음',
+  'ui.goal.points': '점 {n}/3 켜짐',
+  'ui.goal.next': '다음: {what}',
+  'ui.goal.done': '풀림',
   'ui.chronicle.month': '{date}.',
 
   // ── 하단 결정 바와 결정 팝업 ──
@@ -503,6 +504,7 @@ export const commonKo: Record<string, string> = {
   'ui.tree.kind.food': '식량',
   'ui.tree.kind.major': '큰 일',
   'ui.tree.kind.growth': '발전',
+  'ui.tree.kind.village': '마을 일',
   'ui.tree.kind.event': '사건',
   'ui.tree.kind.option': '선택지',
   'ui.tree.kind.extra': '덧붙음',

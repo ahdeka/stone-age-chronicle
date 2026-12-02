@@ -27,7 +27,7 @@ export const commonBalance = {
   },
   events: { villageChancePerMonth: 0.35, maxPerMonth: 2, maxPerPhase: 1 },
   cohesion: { max: 100, deathCost: 4, lowThreshold: 10, lowWeight: { month: 1, season: 1.5 } },
-  chronicle: { deathImportance: 50, builtImportance: 20 },
+  chronicle: { deathImportance: 50, builtImportance: 20, goalImportance: 45 },
   /** 화면 기준값 (시안: 식량 16일분 미만이면 경고) */
   ui: {
     foodWarnDays: 16,

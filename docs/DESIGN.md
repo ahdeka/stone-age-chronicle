@@ -135,6 +135,10 @@ interface ResearchState {
 - 점이 켜지면 짧은 알림(상황 화면의 그 칸, 결과 화면 한 줄, 연대기). **세 점이 다 켜지면 그 과제의 이야기 장면**(§C5.2).
 - **사냥·물가 갈래는 어느 과제의 점도 아니다 (확정, §C12 Q4).** 식량 전략(들소 몰이, 물새 사냥, 어살, 먼 사냥)을 열고, 맞서는 이웃 사건(투창기 "멀리서 겁주기")과 이주·귀환(끌개)을 돕는 **수단 갈래**다.
 - 1년차에 갈대호수를 만나면(1년차 사건) 확장 ①이 1년차에 켜질 수 있다 (안).
+- **판정 (S2-b 정의, 2026-12-02)**: 점마다 조건이 한 번이라도 맞으면 남고(`GoalState.reached`), 켜진 점 = 앞에서부터 이어지는 데까지. 턴 정산에서 판정한다.
+  - 식량 ③ "굶주림 없음" = 겨울 달(계절 턴은 단계마다) 그 달의 가장 깊은 굶주림 단계 < 2(굶주림 순 0, 배급 감축은 괜찮다). 이어진 겨울 달 수(`winter_fed_streak`)가 겨울 달 수(3)에 닿고, 이어짐이 시작된 달(`winter_fed_from`)이 첫 수확이 켜진 달보다 뒤면 맞음.
+  - 확장 ① = 만난 이웃(`met`, 사이가 생긴 이웃 포함). ② "오가는 사이" = 사이(`standing`)가 교역 · 빚 · 받아들임 · 동맹 · 산하 · 복종 중 하나. ③ = 동맹 · 산하 · 복종. 은혜 · 원한(`favor` · `grudge`) 수치는 점에 쓰지 않는다(사이를 바꾸는 줄기 사건이 쓴다, S2-e). "받아들여 섞임"을 ③으로 셀지(받아들임 → 동맹으로 바꿀지)는 S2-e 너울 일행 줄기에서 정한다.
+  - 거처 ③ = 마을 결정 사건이 세우는 깃발 `village_founded`(길 = `village_site.<자리>`).
 - 화면의 시대 목표 세 칸은 이야기 이름 + 점 셋. §13의 목표 · 길 · 흐린 길 표시와 `goals.ts` · `engine/goals/progress.ts`는 이 판정으로 바뀐다.
 
 #### C5.2 과제 장면 (확정, 문장 초안)
@@ -381,14 +385,14 @@ interface ResearchState {
 | 시뮬레이터 | sure는 "거의 확실하다" 발전이 있으면 늘 발전, 지표 `칸 p50` 등 | sure · random에 연구 목표 고르기(점수 순)와 마을 일 고르기를 넣는다. "발전하지 않는다 선택률" 지표 → "아무것도 하지 않음 · 쉰다 선택률" | S1 |
 | 1년차 결과 비교 시험 | R1-a에서 "1년차는 바뀌기 전과 같은 결과"(시드 5개 × 12달 값 비교) | 안 A면 1년차 결과가 바뀐다. 비교 시험은 S1 끝 값으로 새로 찍는다 | S1 |
 | 개발용 프리셋 `year2_spring` | `techDone` 갈돌, 끌개 절반 선물 | 연구 목표 없음(⓪단계가 뜸)으로 시작, 선물은 일 단위 비율 그대로 | S1 |
-| 신석기 판정 | `settleTech`: 갈래 끝 둘(`neolithicBranches: 2`) → 깃발 `neolithic` · 결말 `neolithic` | 세 과제 판정으로. `neolithicBranches` 폐기, 깃발 이름은 유지 | S2 |
-| 시대 목표 | `goals.ts`(목표 · 길 · 잴 수 있는 길만 진행도, 흐린 길), `engine/goals/progress.ts` 측정기 | 과제 셋 × 점 셋 판정으로 교체. 측정기 구조(이름 → 함수)는 재사용 | S2 |
-| 시간 끝 결말 | `survive_time`(`monthLimit: 60`, 생존 결말) | 같은 60달, 결말 이름 "떠도는 사람들로 남다"(끝나 버리는 결말) | S2 |
+| 신석기 판정 | `settleTech`: 갈래 끝 둘(`neolithicBranches: 2`) → 깃발 `neolithic` · 결말 `neolithic` | 세 과제 판정으로. `neolithicBranches` 폐기, 깃발 이름은 유지. **끝남 (S2-b)**: `settleGoals`(턴 정산) → 깃발 `neolithic` → 결말 조건 `flag neolithic`. 조건 `techBranchesDone` · 나무 판 `endsDone/endsNeed` 없앰 | S2-b |
+| 시대 목표 | `goals.ts`(목표 · 길 · 잴 수 있는 길만 진행도, 흐린 길), `engine/goals/progress.ts` 측정기 | 과제 셋 × 점 셋 판정으로 교체. 측정기 구조(이름 → 함수)는 재사용. **끝남 (S2-b)**: `GOAL_TESTS`(branchCells · cellDone · fedWinterAfter · flag · neighborMet · neighborStanding), `GoalState.reached`(한 번 맞으면 남음) · `path`, 상황 화면 세 칸(이야기 이름 + 과제 이름 + 점 셋 + 다음 점) | S2-b |
+| 시간 끝 결말 | `survive_time`(`monthLimit: 60`, 생존 결말) | 같은 60달, 결말 이름 "떠도는 사람들로 남다"(끝나 버리는 결말). **끝남 (S2-b)**: 결말 id `wanderers`(kind survival, 같은 턴이면 신석기가 앞섬), `ChapterResult`(`engine/goals/result.ts`) | S2-b |
 | 조언자 데이터 | 프리셋 `seori` 66세 여 = 어른 자리(`elder`, `cautious`), `noeul` 22세 · `ikki` 20세, 자리 `healer`(노을), 문장 `advice.seori.*` · 서리를 노인 이야기꾼으로 쓴 1년차 문장(ko.content 35곳 · events 13곳 · narratives 6곳 · policies 2곳) | 어른 자리 = `neuti`(지금 68세 남 일반 부족원을 올린다), `seori`는 20대 여 · 매의 짝 · 어른 자리 다음 사람, 노을 30대 · 이끼 40대, 자리 id `seed`(노을)로 바꾸고 마이그레이션. 이야기꾼 서리 문장은 느티로 옮겨 쓴다(조사 서식 확인). **끝남 (S2-a, 2026-12-02 이름 체계)**: 어른 자리 = 케른(옛 `neuti`), 옛 `seori`는 이름 없는 노인, 아샤 35 · 모라 45, 자리 `seed`, 문장 키 `advice.kern.*` 등 | S2-a |
 | 사람 이름 겹침 | `galdae`(갈대) 사냥꾼, `yeoul`(여울)은 이미 다른 일반 부족원, `ssari` · `beodeul` 일반 부족원, 매 없음 | 갈대 → 여울(바위의 오른팔)로 하고 지금 `yeoul`은 다른 이름으로 바꾼다. 싸리(9살 남) · 버들(10대 후반 여)은 나이 · 성별을 설정표에 맞춘다. 매(20대 남, 서리의 짝) 추가. 이름은 사람 이름처럼 들리는 자연물 규칙(`dotori` · `kong` 같은 먹을 것 이름은 S4b에서 바꿀지 본다). **끝남 (S2-a)**: 이름은 핵심 인물 10명만(§C6.1), 34명 구성은 바꿔 맞춤 | S2-a |
 | 관계 | 엔진에 관계 상태 없음(입장 점수 `StanceDef`로 조언만 고름) | `GameState.bonds`(자리마다 단계 · 머문 철 · 경고 셈 · `seatedSince`), 조건 · 효과 `bond`. 입장 점수는 조언 문장 고르기에 유지 | S2 |
 | 줄기 | `GameState.arcs`(R1-a 빈 값), 시험 사건 `season_fireside` 하나 | §C6.3 스키마로 채운다. 한가운데 사건 고르기를 우선순위 규칙으로 | S2 |
-| 이웃 | 이웃 상태 없음. 1년차 갈대호수 사건은 깃발 · 메모로 돈다 | `GameState.neighbors` 셋, 1년차 깃발을 `met` · `favor`로 옮긴다 | S2 |
+| 이웃 | 이웃 상태 없음. 1년차 갈대호수 사건은 깃발 · 메모로 돈다 | `GameState.neighbors` 셋, 1년차 깃발을 `met` · `favor`로 옮긴다. **뼈대 끝남 (S2-b)**: `ChapterDefinition.neighbors`(reed_lake · marsh_folk · drifters), 조건 · 효과 `neighbor`, 1년차 갈대호수 깃발 → `met` · `favor` · `grudge`(내쫓음 +1 · 빼앗음 +2), 세이브 v11. 넘침 방문 · 힘 계산 · 줄기는 S2-e | S2-b · S2-e |
 | 4월 첫 갈래 | 아직 없음(§B2.2 설계만) | S1에서 엔진과 시험 문장, S4b에서 조언자 대사 본편(느티 · 노을 · 바위 · 이끼) | S1 · S4b |
 | 세이브 버전 | v7(R1-b) | **v8**(S1: `research`, 진척 단위, `lastProgress` 제거, 계획의 칸 전략 → 연구 목표로 · 진행 중 달이면 그 달의 칸 일은 연구 일로 셈), v9는 S1 ⚑ 1차의 명령 기록, **v10**(S2-a: 이름 체계 · 사람 · 자리 · 사건 id 새 이름 · `bonds` · `neighbors` · `goals` 빈 자리). 단계마다 마이그레이션 시험 | S1 · S2 |
 | 검증기 | 칸마다 여는 것 1개 이상, 1년차 첫 칸 경고, 마을 서술 `.season` | 더함: 마을 일 공짜 금지, 칸 일의 양 > 0, 좋아함/싫어함이 가리키는 id 존재, 줄기 단계 · 깃발 연결, 줄기마다 되돌릴 길(등 돌림 줄기), 계절 단계 글 길이 | S1 · S2 · S4 |

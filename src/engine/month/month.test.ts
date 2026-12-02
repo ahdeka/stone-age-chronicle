@@ -340,13 +340,13 @@ describe('결말', () => {
     expect(done.ending?.id).toBe('ruin_split');
   });
 
-  it('제한 달에 이르면 생존 결말', () => {
+  it('제한 달에 이르면 "떠도는 사람들로 남다" 결말', () => {
     const def = calm((d) => {
-      d.content.endings = d.content.endings.map((e) => (e.id === 'survive_time' ? { ...e, check: [{ type: 'month', min: 2 }] } : e));
+      d.content.endings = d.content.endings.map((e) => (e.id === 'wanderers' ? { ...e, check: [{ type: 'month', min: 2 }] } : e));
     });
     const s = plenty(newGame('end', def));
     playMonths(def, s, firstChoice, 5);
-    expect(s.ending).toEqual({ id: 'survive_time', kind: 'survival', month: 2 });
+    expect(s.ending).toEqual({ id: 'wanderers', kind: 'survival', month: 2 });
     expect(applyCommand(def, s, { type: 'nextMonth' })).toBe('error.gameEnded');
   });
 });

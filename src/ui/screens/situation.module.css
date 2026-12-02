@@ -290,33 +290,46 @@
 .goalHead {
   display: flex;
   justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
   font-size: var(--fs-md);
 }
 
-.bar {
-  height: 6px;
-  border-radius: 3px;
-  background: var(--border);
-  overflow: hidden;
-}
-
-.barFill {
-  height: 6px;
-  background: var(--accent);
-  transition: width calc(0.8s * var(--motion-scale)) ease-out;
-}
-
-.paths {
+/* 과제의 점 셋 (§C5.1): 켜진 점은 채운 원, 아직은 빈 원 */
+.goalPoints {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-size: var(--fs-xs);
   line-height: 1.5;
   color: var(--text-muted);
 }
 
-/* 아직 잴 수 없는 길: 흐리게 (투명도 대신 흐린 글자색과 점선 밑줄) */
-.unmeasured {
-  color: var(--text-faint);
-  text-decoration: underline dotted;
-  text-underline-offset: 3px;
+.dots {
+  display: flex;
+  gap: 5px;
+  flex: none;
+}
+
+.dot,
+.dotOn {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid var(--text-muted);
+  box-sizing: border-box;
+}
+
+.dotOn {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+/* 맡은 일 (이름 아래 작게, 2026-12-02) */
+.personWho {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
 }
 
 .memory {

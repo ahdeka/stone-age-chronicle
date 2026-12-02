@@ -348,21 +348,31 @@ export interface BondState {
   seatedSince: number;
 }
 
-/** 이웃 집단의 상태 (DESIGN.md §C7, 세이브 v10 자리만 — S2-b · S2-e에서 채운다) */
+/** 이웃과의 사이 (DESIGN.md §C7): 없음 · 교역 · 빚 · 받아들임 · 동맹 · 산하 · 복종 · 적 */
+export type NeighborStanding = 'none' | 'trade' | 'debt' | 'adopted' | 'ally' | 'vassal' | 'subject' | 'enemy';
+
+/** 이웃 집단의 상태 (DESIGN.md §C7, 세이브 v11). 장 정의의 이웃마다 하나 (createGame · 마이그레이션이 채운다) */
 export interface NeighborState {
   met: boolean;
+  /** 이웃 줄기의 단계 (S2-e). 처음은 'none' */
   stage: Id;
-  standing: 'none' | 'trade' | 'debt' | 'adopted' | 'ally' | 'vassal' | 'subject' | 'enemy';
+  standing: NeighborStanding;
+  /** 원한: 빼앗고 내쫓은 것 */
   grudge: number;
+  /** 은혜: 주고 나눈 것 (1년차 갈대호수와 오간 일) */
   favor: number;
 }
 
-/** 세 과제의 진척 점 (DESIGN.md §C5.1, 세이브 v10 자리만 — S2-b에서 채운다) */
+/** 세 과제의 진척 점 (DESIGN.md §C5.1, 세이브 v11) */
 export interface GoalState {
-  /** 켜진 점 수 0~3 (앞에서부터 켜진다) */
+  /** 켜진 점 수 0~3 (앞에서부터: 앞 점이 모두 맞은 점까지) */
   points: number;
   /** 점마다 켜진 달 */
   at: number[];
+  /** 점마다 조건이 한 번이라도 맞았는가 (한 번 맞으면 남는다: 지나간 겨울 · 나중에 바뀐 사이도 맞은 것으로 센다) */
+  reached: boolean[];
+  /** 과제의 길: 가장 나중에 맞은 점의 판정이 돌려준 것 (세 점이 다 켜지면 푼 길: 식량 'first_harvest' · 거처 마을 자리 · 확장 '<이웃>.<사이>') */
+  path?: Id;
 }
 
 export interface GameState {
@@ -403,9 +413,9 @@ export interface GameState {
   arcs: Record<Id, ArcState>;
   /** 조언자 자리마다 관계 (세이브 v10, S2-c에서 채운다) */
   bonds: Record<Id, BondState>;
-  /** 이웃 집단마다 상태 (세이브 v10, S2-b에서 채운다) */
+  /** 이웃 집단마다 상태 (세이브 v11, 장 정의의 neighbors) */
   neighbors: Record<Id, NeighborState>;
-  /** 세 과제의 진척 점 (세이브 v10, S2-b에서 채운다) */
+  /** 세 과제의 진척 점 (세이브 v11, 장 정의의 goals) */
   goals: Record<Id, GoalState>;
   clues: { id: Id; until?: number }[];
   caches: Cache[];

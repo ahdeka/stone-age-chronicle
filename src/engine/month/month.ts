@@ -10,6 +10,8 @@
 
 import type { ChapterDefinition, EventSlot, FoodLot, GameState, Id, LedgerLine, Line, LineGroup, MonthWork, Phase, PhaseReport, PlanEntry, PolicyStep, SceneSpec, TurnInfo } from '../types';
 import { isSeasonTurn, turnAt } from './turn';
+import { ensureGoals, settleGoals } from '../goals/progress';
+import { ensureNeighbors } from '../world/neighbors';
 import { ensureTech, payCellCost, settleResearch } from '../tech/tech';
 import { PHASES } from '../types';
 import { allTrue, firewoodDays, foodDays, matchPerson } from '../conditions/evaluate';
@@ -144,6 +146,8 @@ export function startTurn(def: ChapterDefinition, state: GameState): void {
   worldMonth(def, state);
   // 발전 나무: 칸 상태를 만들고 맞춘다 (새 칸, 바위굴로 옮겨 열린 칸 등)
   ensureTech(def, state);
+  ensureNeighbors(def, state);
+  ensureGoals(def, state);
 
   const brief = buildBriefing(def, state);
   state.work.brief = brief;
@@ -552,16 +556,16 @@ function bringHome(state: GameState, lots: FoodLot[], source: string): void {
 
 // ── 정산 ──
 
-/** 달마다의 기록 (계절 턴은 단계마다): 거처에서 지낸 달, 굶주림 없이 지낸 겨울 달 (시대 목표 측정용).
- *  maxHunger는 그 달에 겪은 가장 깊은 굶주림 단계 */
+/** 달마다의 기록 (계절 턴은 단계마다): 거처에서 지낸 달, 굶주림 없이 지낸 겨울 달 (과제 판정 fedWinterAfter).
+ *  maxHunger는 그 달에 겪은 가장 깊은 굶주림 단계. "굶주림 없음" = 2단계(굶주림) 순이 하나도 없음 — 배급 감축(1단계)은 괜찮다 (§C5.1).
+ *  winter_fed_streak: 이번 겨울에 굶주림 없이 이어진 달 수 (겨울이 아니면 0), winter_fed_from: 그 이어짐이 시작된 달 */
 function monthEnd(def: ChapterDefinition, state: GameState, maxHunger: number): void {
   const shelterKey = `shelter_months.${state.shelter.kind}`;
   state.counters[shelterKey] = (state.counters[shelterKey] ?? 0) + 1;
-  if (monthDef(def, state).season === 'winter') {
-    const streak = maxHunger === 0 ? (state.counters['winter_fed_streak'] ?? 0) + 1 : 0;
-    state.counters['winter_fed_streak'] = streak;
-    if (streak >= 3 && state.flags['winter_fed_full'] === undefined) state.flags['winter_fed_full'] = state.month;
-  } else state.counters['winter_fed_streak'] = 0;
+  const prev = state.counters['winter_fed_streak'] ?? 0;
+  const streak = monthDef(def, state).season === 'winter' && maxHunger < 2 ? prev + 1 : 0;
+  state.counters['winter_fed_streak'] = streak;
+  if (streak === 1) state.counters['winter_fed_from'] = state.month;
 }
 
 function settle(def: ChapterDefinition, state: GameState): void {
@@ -597,6 +601,8 @@ function settle(def: ChapterDefinition, state: GameState): void {
   }
   // 연구: 이번 턴 칸의 진척, 켜짐과 넘긴 몫, 신석기 (§C3)
   settleResearch({ ...ctx, group: 'growth' });
+  // 세 과제의 점과 신석기 (§C5): 연구 · 사건이 바꾼 상태로
+  settleGoals(def, state, (key, params) => report.lines.push({ key, params, group: 'growth' }));
 
   // 결속이 낮은 채 넘긴 턴 (분열 판정): 달 턴 1, 계절 턴 1.5 — 결말 계수 3 = 석 달 또는 철 둘 (§B6.4)
   const low = state.cohesion < def.balance.cohesion.lowThreshold;
