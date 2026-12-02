@@ -174,7 +174,9 @@ describe('계절 턴의 결정론과 저장', () => {
     // 옮긴 판의 명령 기록은 빈 채로 시작한다 (v9, 다시 넣기 불가)
     expect(m.commands.complete).toBe(false);
     // 이웃 · 과제 점은 v9 → v10이 비우고 v10 → v11이 옛 깃발에서 채운다 (이 가짜 옛 세이브에는 옛 깃발이 없다)
-    expect({ ...m, tech: s.tech, research: s.research, commands: s.commands, neighbors: s.neighbors, goals: s.goals }).toEqual(s);
+    // 관계는 v11 → v12가 자리마다 보통 · 셈 0 · 게임 시작부터 앉음으로 새로 채운다 (v12 전에는 판정이 없었다)
+    expect(Object.values(m.bonds).map((b) => [b.level, b.tally, b.seatedSince])).toEqual(ch1.seats.map(() => ['normal', 0, 1]));
+    expect({ ...m, tech: s.tech, research: s.research, commands: s.commands, neighbors: s.neighbors, goals: s.goals, bonds: s.bonds }).toEqual(s);
     const y2 = toFirstSeason(ch1, m);
     expect(y2.work.turn.kind).toBe('season');
   });

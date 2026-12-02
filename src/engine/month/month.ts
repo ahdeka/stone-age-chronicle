@@ -12,6 +12,7 @@ import type { ChapterDefinition, EventSlot, FoodLot, GameState, Id, LedgerLine, 
 import { isSeasonTurn, turnAt } from './turn';
 import { ensureGoals, settleGoals } from '../goals/progress';
 import { ensureNeighbors } from '../world/neighbors';
+import { bondMonthEnd, countChoice, ensureBonds, policyItem, researchItem, settleBonds, type BondItem } from '../people/bonds';
 import { ensureTech, payCellCost, settleResearch } from '../tech/tech';
 import { PHASES } from '../types';
 import { allTrue, firewoodDays, foodDays, matchPerson } from '../conditions/evaluate';
@@ -148,6 +149,7 @@ export function startTurn(def: ChapterDefinition, state: GameState): void {
   ensureTech(def, state);
   ensureNeighbors(def, state);
   ensureGoals(def, state);
+  ensureBonds(def, state);
 
   const brief = buildBriefing(def, state);
   state.work.brief = brief;
@@ -201,6 +203,11 @@ export function choosePlan(def: ChapterDefinition, state: GameState, uids: reado
   const preview = previewPlan(def, state, uids);
   if (preview.error) return preview.error;
   state.work.plan = preview.entries;
+  // 관계 셈 (§C6.2): 식량 · 마을 일 · 큰 일은 전략마다 한 항목, 연구는 연구 목표 한 항목
+  const items: BondItem[] = preview.entries.filter((e) => e.slot !== 'research').map((e) => policyItem(def, e.bound.policyId, e.bound.hint));
+  const research = researchItem(def, state);
+  if (research) items.push(research);
+  countChoice(def, state, items);
   for (const e of preview.entries) {
     const p = findPolicy(def, e.bound.policyId);
     if (p.cooldown > 0) state.cooldowns[p.id] = state.turn + p.cooldown;
@@ -385,6 +392,8 @@ export function chooseOption(def: ChapterDefinition, state: GameState, uid: Id, 
   if (!st) return 'error.unknownOption';
   if (!st.available) return 'error.optionLocked';
   delete state.work.decision;
+  // 관계 셈 (§C6.2): 고른 선택지 한 항목 (태그 · 고를 때의 위험 단서)
+  countChoice(def, state, [{ ...(st.option.tags ? { tags: st.option.tags } : {}), hint: st.hint }]);
   const ctx = runCtx(def, state, d.actors, `event.${ev.id}`, 'event');
   currentReport(state).lines.push({ key: 'line.chose', params: { option: { key: `event.${ev.id}.opt.${optionId}` } }, group: 'event' });
   if (st.option.narrative) applyNarrative(ctx, st.option.narrative);
@@ -566,6 +575,8 @@ function monthEnd(def: ChapterDefinition, state: GameState, maxHunger: number): 
   const streak = monthDef(def, state).season === 'winter' && maxHunger < 2 ? prev + 1 : 0;
   state.counters['winter_fed_streak'] = streak;
   if (streak === 1) state.counters['winter_fed_from'] = state.month;
+  // 어른 자리의 경고할 일 (장작 부족 · 아프거나 다친 사람, §C6.4)
+  bondMonthEnd(def, state, firewoodDays(def, state));
 }
 
 function settle(def: ChapterDefinition, state: GameState): void {
@@ -603,6 +614,8 @@ function settle(def: ChapterDefinition, state: GameState): void {
   settleResearch({ ...ctx, group: 'growth' });
   // 세 과제의 점과 신석기 (§C5): 연구 · 사건이 바꾼 상태로
   settleGoals(def, state, (key, params) => report.lines.push({ key, params, group: 'growth' }));
+  // 조언자 관계 판정 (§C6.2): 판정 턴(1년차 철 끝 달, 계절 턴은 늘)에만. 바뀐 자리는 사람 한 줄과 연대기 한 줄
+  const bondChron = settleBonds(def, state, report.lines);
 
   // 결속이 낮은 채 넘긴 턴 (분열 판정): 달 턴 1, 계절 턴 1.5 — 결말 계수 3 = 석 달 또는 철 둘 (§B6.4)
   const low = state.cohesion < def.balance.cohesion.lowThreshold;
@@ -627,6 +640,7 @@ function settle(def: ChapterDefinition, state: GameState): void {
   const m = monthDef(def, state);
   const entry = w.chronicle ?? (policy ? { key: 'chron.policy', importance: 0, params: { policy: { key: `policy.${policy.id}.name` } } } : undefined);
   if (entry) state.chronicle.push({ month: state.month, monthId: m.id, key: entry.key, ...(entry.params ? { params: entry.params } : {}) });
+  state.chronicle.push(...bondChron);
 
   // 평온한 달 판정은 1년차만 (§B8: 계절 턴에는 인물 사건이 늘 있다)
   const quiet = !isSeasonTurn(state) && !w.notable && w.events.length === 0 && w.deaths.length === 0 && w.tiers.every((t) => t === 'success' || t === 'triumph');

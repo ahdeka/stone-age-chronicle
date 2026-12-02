@@ -25,7 +25,7 @@ function applyDebug(def: ChapterDefinition, s: GameState, d: DebugOp): string | 
     case 'kill': {
       const p = s.people[d.personId];
       if (!p || !p.alive) return 'error.unknownPerson';
-      killPerson(runCtx(def, s, {}, 'debug'), p, 'debug');
+      killPerson(runCtx(def, s, {}, 'debug'), p, 'debug', true);
       return undefined;
     }
     case 'forceEvent':

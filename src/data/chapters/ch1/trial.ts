@@ -72,6 +72,7 @@ export const ch1TrialPolicies: PolicyTemplate[] = [
   {
     // 이삭 풀밭 → 풀밭 지키기: 2명이 새와 짐승을 쫓아 풀밭의 새순 · 이삭을 더 거둔다 (봄 · 여름)
     id: 'trial_meadow_watch',
+    tags: ['sow'],
     trial: '이삭 풀밭이 연 마을 일',
     slot: 'village',
     turn: 'season',
@@ -87,6 +88,7 @@ export const ch1TrialPolicies: PolicyTemplate[] = [
   {
     // 농기구 → 씨 뿌리기 (봄 철): 마을 가까이에서 땅을 일구며 거둔다
     id: 'trial_sowing',
+    tags: ['sow'],
     trial: '농기구가 연 식량 전략',
     slot: 'food',
     turn: 'season',
@@ -104,6 +106,7 @@ export const ch1TrialPolicies: PolicyTemplate[] = [
   {
     // 첫 수확 → 밭 넓히기 (여름 · 가을 철): §C2.1 "밭 넓히기 → 첫 수확이 여는 식량 전략"
     id: 'trial_field_expand',
+    tags: ['sow'],
     trial: '첫 수확이 연 식량 전략 (밭 넓히기)',
     slot: 'food',
     turn: 'season',

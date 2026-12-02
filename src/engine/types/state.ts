@@ -337,15 +337,24 @@ export interface ArcState {
 /** 조언자 관계 5단계 (DESIGN.md §C6.2): 믿음 · 따름 · 보통 · 서운함 · 등 돌림 */
 export type BondLevel = 'trust' | 'follow' | 'normal' | 'hurt' | 'turned';
 
-/** 조언자 자리의 관계 (DESIGN.md §C6, 세이브 v10 자리만 — S2-c에서 채운다). 자리 id로 찾는다 */
+/** 조언자 자리의 관계 (DESIGN.md §C6.2, 세이브 v12). 자리 id로 찾는다. 자리가 비면 지운다 */
 export interface BondState {
   level: BondLevel;
   /** 지금 단계에 들어선 턴 */
   since: number;
+  /** 지금 단계에 머문 판정 수 (단계가 바뀐 판정은 0, 그 뒤 판정마다 +1. 조건 bond의 since) */
+  stayed: number;
   /** 경고를 무시한 횟수 (어른 자리, §C6.4 · arcs.md 4-B) */
   warnings: number;
   /** 지금 사람이 이 자리에 앉은 달 (1년 규칙) */
   seatedSince: number;
+  /** 이번 판정 창(1년차 석 달, 계절 턴 한 철)의 셈: 좋아함 +1 · 싫어함 −1 · 작은 부탁 */
+  tally: number;
+  /** 이번 판정 창에 경고할 일이 있었는가 / 돌보기를 골랐는가 (warns 자리) */
+  warnSeen?: boolean;
+  cared?: boolean;
+  /** 마지막으로 판정한 턴 */
+  judgedAt?: number;
 }
 
 /** 이웃과의 사이 (DESIGN.md §C7): 없음 · 교역 · 빚 · 받아들임 · 동맹 · 산하 · 복종 · 적 */

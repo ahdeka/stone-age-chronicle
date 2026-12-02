@@ -60,6 +60,19 @@ export const ch1Balance: ChapterBalance = {
       { stat: 'yield.winter_fish', op: 'mul', value: 1.1 },
     ],
   },
+  /** 조언자 관계 (§C6.2 · §C6.4, S2-c) */
+  bonds: {
+    // 셈의 합이 ±1이면 한 단계 (문서대로). sim에서 2로 바꿔 잰다 (--bond-threshold)
+    stepThreshold: 1,
+    // 1년 규칙: 1년차 12달 = 2년차부터 4철
+    protectMonths: 12,
+    // 1년 안의 죽음 → 다침: 추위는 동상, 그 밖(짐승 · 사고)은 골절. 앓던 병이면 고비만 넘긴다
+    protectInjury: { default: 'fracture', byCause: { cold: 'frostbite' } },
+    // 등 돌림에 한 번 더 머물면(두 판정째) 대사 대신 행동 한 줄
+    turnedSilentAfter: 1,
+    // 경고: 가을 · 겨울에 장작 7일치 이하로 달을 넘김(소식 "장작이 모자라다"와 같은 선), 돌보기(care)로 하나 지움
+    warn: { firewoodDays: 7, firewoodSeasons: ['autumn', 'winter'], careCategories: ['care'] },
+  },
   stats: {
     'firewood.burnMul': 1,
     'yield.wood': 1,

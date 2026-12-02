@@ -323,7 +323,18 @@ export interface SeatDef {
   role: string;
   first: Id;
   members?: SeatMemberDef[];
+  /** 자리가 비면 잇는 사람 (앞에서부터, 살아 있는 첫 사람. DESIGN.md §C6.4) */
+  next?: Id[];
+  /** 좋아함 · 싫어함 (DESIGN.md §C6.2): 고른 것이 걸리면 그 판정 창의 관계 셈 +1 / −1 */
+  likes?: BondRef[];
+  dislikes?: BondRef[];
+  /** 경고를 세는 자리 (어른 자리, §C6.4 · S2-c): 장작 부족 · 아프거나 다친 사람 · 위험한 카드를 고름 → 한 판정 창 최대 +1, 돌보기로 하나 지움 */
+  warns?: boolean;
 }
+
+/** 좋아함 · 싫어함이 가리키는 것 (DESIGN.md §C6.2). policy: 전략 id · category: 전략 범주 · branch: 연구 목표의 갈래 ·
+ *  research 'rest': 연구를 쉰다 · tag: 전략 · 사건 선택지의 태그(장 정의 bondTags) · hint: 고를 때의 위험 단서 */
+export type BondRef = { policy: Id } | { category: Id } | { branch: Id } | { research: 'rest' } | { tag: Id } | { hint: Hint };
 
 /** 장의 결과 (DESIGN.md §C5.3): 다음 장의 시작 재료. 지금은 기록만 (2장 이후에 읽는다) */
 export interface ChapterResult {
@@ -495,6 +506,19 @@ export interface ChapterBalance {
      *  달 턴 1, 계절 턴 1.5 → 분열 결말(계수기 3)은 "석 달" 또는 "철 둘"이 이어질 때 (§B6.4) */
     lowWeight: Record<TurnKind, number>;
   };
+  /** 관계 (DESIGN.md §C6.2 · §C6.4, S2-c) */
+  bonds: {
+    /** 판정: 그 창 셈의 합 ≥ 문턱이면 한 단계 위, ≤ −문턱이면 한 단계 아래 (한 번에 최대 한 단계) */
+    stepThreshold: number;
+    /** 조언자 1년 규칙: 자리에 앉은 지 이 달 수가 지나기 전에는 죽지 않는다 (1년차 12달 = 2년차부터 4철) */
+    protectMonths: number;
+    /** 1년 안의 죽음 효과가 바꾸는 다침 (죽음 까닭 → 다침 id, 없으면 default). 앓던 병으로 죽을 고비는 다침 없이 넘긴다 */
+    protectInjury: { default: Id; byCause: Record<Id, Id> };
+    /** 등 돌림에 이만큼 판정을 머물면 대사 대신 행동 한 줄 */
+    turnedSilentAfter: number;
+    /** 경고 셈 (warns 자리): 이 철들에 장작이 firewoodDays 이하로 달을 넘기면 경고. careCategories 전략을 고르면 경고 하나를 지움 */
+    warn: { firewoodDays: number; firewoodSeasons: Id[]; careCategories: Id[] };
+  };
   /** 기록용 연대기 기본 중요도 */
   /** goalImportance: 과제 점이 켜진 턴 (그 턴에 더 큰 일이 없으면 연대기 줄) */
   chronicle: { deathImportance: number; builtImportance: number; goalImportance: number };
@@ -550,6 +574,8 @@ export interface ChapterDefinition {
   advisors: { stances: StanceDef[]; lines: AdvisorLine[] };
   /** 조언자 자리 (화면 순서, 이름표의 맡은 일) */
   seats: SeatDef[];
+  /** 관계 태그 목록 (전략 · 사건 선택지의 tags, 좋아함 · 싫어함의 tag). note: 무엇인가 한 줄. 쓰는 곳이 없는 태그는 검증기 정보 목록 */
+  bondTags?: { id: Id; note: string }[];
   /** 이웃 집단 (DESIGN.md §C7) */
   neighbors: NeighborDef[];
   /** 이름 체계 (2026-12-02): 이름 있는 사람 상한과, 글에 사람으로 나오면 안 되는 옛 이름 (검증기).

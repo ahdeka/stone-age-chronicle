@@ -1,12 +1,15 @@
-// 조언자들의 엇갈린 조언 (DESIGN.md §7.3)
-// 조언자마다 입장에 따라 방침 후보에 점수를 매기고, 가장 높게 친 후보에 대한 대사를 말한다.
-// 다른 조언자가 이미 고른 후보는 피해서 조언이 엇갈리게 한다. 난수를 쓰지 않는다.
+// 조언자들의 엇갈린 조언 (DESIGN.md §7.3 · §C6.2, S2-c Q2)
+// 자리 정의 순서(어른 · 사냥 · 씨앗 · 손재주)로 조언자마다 미는 카드를 고른다:
+//   ① 후보 중 그 사람이 좋아하는 카드(좋아함 셈 +1)를 입장 점수 순으로, 앞사람이 이미 민 카드는 건너뛴다
+//   ② 좋아하는 카드가 없으면(또는 다 앞사람이 가져갔으면) 입장 점수 순 (앞사람 카드는 건너뜀)
+// 대사: 관계가 보통이면 미는 카드의 대사, 그 밖의 단계는 관계 대사(bond.<자리>.<단계>), 등 돌림이 길면 행동 한 줄.
+// 난수를 쓰지 않는다.
 
 import type { Advice, AdvisorLine, BoundPolicy, ChapterDefinition, GameState, Line, Person } from '../types';
 import { allTrue } from '../conditions/evaluate';
 import { byId, findPolicy } from '../core/lookup';
-import { living } from '../people/people';
 import { personLabel } from '../people/names';
+import { itemScore, policyItem, seatHolder } from '../people/bonds';
 
 function score(def: ChapterDefinition, stanceId: string, c: BoundPolicy): number {
   const st = byId(def.advisors.stances, stanceId, 'stance');
@@ -21,9 +24,19 @@ function specificity(l: AdvisorLine): number {
   return what * 3 + who + (l.when ? 0.5 : 0);
 }
 
+/** 관계 대사 키 (보통이 아니면). 보통이면 undefined → 미는 카드의 대사 */
+function bondLineKey(def: ChapterDefinition, state: GameState, seat: string): string | undefined {
+  const b = state.bonds[seat];
+  if (!b || b.level === 'normal') return undefined;
+  if (b.level === 'turned' && b.stayed >= def.balance.bonds.turnedSilentAfter) return `bond.${seat}.turned.act`;
+  return `bond.${seat}.${b.level}`;
+}
+
 function lineFor(def: ChapterDefinition, state: GameState, p: Person, c: BoundPolicy | undefined): Line {
   const seat = p.advisor!.seat;
   const stance = p.advisor!.stance;
+  const bondKey = bondLineKey(def, state, seat);
+  if (bondKey) return { key: bondKey, params: {}, group: 'info' };
   const policy = c ? findPolicy(def, c.policyId) : undefined;
   const fits = def.advisors.lines.filter(
     (l) =>
@@ -36,6 +49,8 @@ function lineFor(def: ChapterDefinition, state: GameState, p: Person, c: BoundPo
   );
   let best: AdvisorLine | undefined;
   for (const l of fits) if (!best || specificity(l) > specificity(best)) best = l;
+  // 미는 카드가 없으면 그 자리의 보통 대사
+  if (!c && !best) return { key: `bond.${seat}.normal`, params: {}, group: 'info' };
   const leader = c?.leaderId ? state.people[c.leaderId] : undefined;
   return {
     key: best ? best.text : `advice.generic.${stance}`,
@@ -45,14 +60,16 @@ function lineFor(def: ChapterDefinition, state: GameState, p: Person, c: BoundPo
 }
 
 export function buildAdvice(def: ChapterDefinition, state: GameState): Advice[] {
-  const advisors = living(state).filter((p) => p.advisor);
   const taken = new Set<string>();
   const out: Advice[] = [];
-  for (const p of advisors) {
+  for (const seat of def.seats) {
+    const p = seatHolder(state, seat.id);
+    if (!p?.advisor) continue;
     const ranked = state.work.candidates
-      .map((c, i) => ({ c, s: score(def, p.advisor!.stance, c) - i * 1e-3 }))
+      .map((c, i) => ({ c, s: score(def, p.advisor!.stance, c) - i * 1e-3, like: itemScore(seat, policyItem(def, c.policyId, c.hint)) > 0 }))
       .sort((a, b) => b.s - a.s);
-    const pick = ranked.find((x) => !taken.has(x.c.uid)) ?? ranked[0];
+    const free = ranked.filter((x) => !taken.has(x.c.uid));
+    const pick = free.find((x) => x.like) ?? free[0] ?? ranked[0];
     if (pick) taken.add(pick.c.uid);
     out.push({ personId: p.id, ...(pick ? { policyUid: pick.c.uid } : {}), line: lineFor(def, state, p, pick?.c) });
   }

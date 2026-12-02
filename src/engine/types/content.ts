@@ -100,6 +100,8 @@ export interface PolicyTemplate {
   /** 위험 단서를 조건으로 정한다 (판정이 없는 전략. 처음 맞는 것) */
   hintWhen?: { when: Condition[]; hint: Hint }[];
   category: Id;
+  /** 관계 태그 (DESIGN.md §C6.2, 장 정의 bondTags) */
+  tags?: Id[];
   appearsWhen: Condition[];
   relevance?: { when: Condition[]; add: number }[];
   priority: number;
@@ -136,6 +138,8 @@ export interface EventOption {
   requires?: Condition[];
   /** 판정(activity)이 없는 선택지의 위험 단서 (작가가 정한다). 판정이 있으면 엔진이 계산한다 */
   hint?: Hint;
+  /** 관계 태그 (DESIGN.md §C6.2, 장 정의 bondTags): 조언자의 좋아함 · 싫어함이 tag로 가리킨다 */
+  tags?: Id[];
   activity?: ActivityDef;
   effects: Effect[];
   narrative?: Id;

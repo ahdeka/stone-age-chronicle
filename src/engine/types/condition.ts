@@ -1,7 +1,7 @@
 // 조건 언어 (DESIGN.md §5.1). 조건 평가에는 난수를 쓰지 않는다.
 
 import type { AgeBand, Id, NumRange, Sex } from './common';
-import type { NeighborStanding } from './state';
+import type { BondLevel, NeighborStanding } from './state';
 
 export interface PersonQuery {
   band?: AgeBand[];
@@ -68,6 +68,8 @@ export type Condition =
   | { type: 'research'; state: ('none' | 'rest' | 'cell')[]; target?: Id }
   /** 이웃 집단 (DESIGN.md §C7, S2-b): 만났는가 · 사이(standing) · 은혜(favor) · 원한(grudge) */
   | { type: 'neighbor'; id: Id; met?: boolean; standing?: NeighborStanding[]; favor?: NumRange; grudge?: NumRange }
+  /** 조언자 관계 (§C6.2): 그 자리의 단계, since = 그 단계에 머문 판정 수. 자리가 비었으면 거짓 */
+  | { type: 'bond'; seat: Id; level?: BondLevel[]; since?: NumRange }
   /** 세 과제 (§C5.1): 켜진 점 수 */
   | ({ type: 'goal'; id: Id } & NumRange)
   /** 지금 턴 종류 (달 / 철). 두 턴에 다 나오는 전략(turn 'any')이 걸음을 가를 때 */

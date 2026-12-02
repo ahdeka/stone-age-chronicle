@@ -1,7 +1,7 @@
 // 1장 정의 조립: 구석기 → 신석기 (잿빛강 사람들)
 
 import type { ChapterDefinition } from '../../../engine';
-import { ch1AdvisorLines, ch1Neighbors, ch1Seats, ch1Stances } from './advisors';
+import { ch1AdvisorLines, ch1BondTags, ch1Neighbors, ch1Seats, ch1Stances } from './advisors';
 import { ch1AgeBands, ch1Balance } from './balance';
 import { ch1Briefing } from './briefing';
 import { ch1Goals } from './goals';
@@ -80,6 +80,7 @@ export const ch1: ChapterDefinition = {
   },
   advisors: { stances: ch1Stances, lines: ch1AdvisorLines },
   seats: ch1Seats,
+  bondTags: ch1BondTags,
   neighbors: ch1Neighbors,
   goals: ch1Goals,
   hooks: { villageNarrative: 'village_work' },

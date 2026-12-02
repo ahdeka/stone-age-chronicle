@@ -206,7 +206,29 @@ export const migrations: Record<number, Migration> = {
   9: (st, def) => migrateNames(st, def),
   /** v10 → v11 (S2-b): 이웃 상태와 세 과제의 점. 1년차 갈대호수 깃발을 이웃 상태로 옮긴다 (옛 깃발은 여기서만 읽는다) */
   10: (st, def) => migrateNeighbors(st, def),
+  11: (st, def) => migrateBonds(st, def),
 };
+
+// ── v11 → v12 조언자 관계 ──
+
+/** 자리마다 관계를 채운다: 살아 있는 사람이 앉은 자리는 보통, 빈 자리는 없음.
+ *  seatedSince = 1(게임 시작 달): v12 전에는 자리 잇기가 없었으므로 자리에 앉은 사람은 모두 처음 넷이고, 처음 넷은 게임 시작부터 앉아 있었다
+ *  (숨은 프리셋 year1_feb · year2_spring도 이야기상 1년차 3월부터 앉아 있던 사람들). 단계는 보통, 셈 0 (v11까지 관계 판정이 없었다) */
+function migrateBonds(st: Rec, def?: ChapterDefinition): Rec {
+  const bonds = { ...((st['bonds'] ?? {}) as Record<string, Rec>) };
+  const people = (st['people'] ?? {}) as Record<string, { alive?: boolean; advisor?: { seat: string } }>;
+  const seats = def ? def.seats.map((s) => s.id) : [...new Set(Object.values(people).flatMap((p) => (p.advisor ? [p.advisor.seat] : [])))];
+  const turn = typeof st['turn'] === 'number' ? st['turn'] : 0;
+  for (const seat of seats) {
+    const seated = Object.values(people).some((p) => p.alive && p.advisor?.seat === seat);
+    if (!seated) {
+      delete bonds[seat];
+      continue;
+    }
+    bonds[seat] = { level: 'normal', since: turn, stayed: 0, warnings: 0, seatedSince: 1, tally: 0, ...(bonds[seat] ?? {}) };
+  }
+  return { ...st, bonds };
+}
 
 // ── v10 → v11 이웃 상태 · 과제 점 ──
 

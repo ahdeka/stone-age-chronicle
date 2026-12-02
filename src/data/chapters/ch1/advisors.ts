@@ -3,9 +3,41 @@
 import type { AdvisorLine, NeighborDef, SeatDef, StanceDef } from '../../../engine';
 
 /** 조언자 자리 (DESIGN.md §C6.1). 순서가 화면 순서다: 어른 · 사냥 · 씨앗 · 손재주.
- *  이름표: 이름을 크게, 그 아래 맡은 일을 작게 한 단어(role). 자리에 앉지 않은 핵심 인물은 맡은 일 뒤에 관계(note, {who} = of) (2026-12-02 결정) */
+ *  이름표: 이름을 크게, 그 아래 맡은 일을 작게 한 단어(role). 자리에 앉지 않은 핵심 인물은 맡은 일 뒤에 관계(note, {who} = of) (2026-12-02 결정)
+ *  next: 자리가 비면 잇는 사람 (§C6.4). likes / dislikes: 관계 셈 (§C6.2, 2026-12-02 S2-c 확정 — 연결표는 DESIGN §C6.2.1).
+ *  [문서] = characters.md §1 · DESIGN §C4.1, [안] = S2-c에서 더해 승인받은 것 */
 export const ch1Seats: SeatDef[] = [
-  { id: 'elder', role: 'role.elder', first: 'kern', members: [{ person: 'eru', role: 'role.herb', note: 'role.note.successor', of: 'kern' }] },
+  {
+    id: 'elder',
+    role: 'role.elder',
+    first: 'kern',
+    members: [{ person: 'eru', role: 'role.herb', note: 'role.note.successor', of: 'kern' }],
+    next: ['eru'],
+    warns: true,
+    likes: [
+      // [문서] 겨울 준비(장작) · 돌보기 · 의례 · 애도 · 나누기 · 떠돌이 받아들이기
+      { category: 'firewood' },
+      { category: 'care' },
+      { tag: 'care' },
+      { policy: 'village_rite' },
+      { tag: 'mourn' },
+      { tag: 'share' },
+      { tag: 'adopt' },
+      // [안] 버티기(신중) · 조언 대사가 근거인 것(고기 말리기 · 굴 다지기)
+      { category: 'hold' },
+      { policy: 'drying_racks' },
+      { policy: 'cave_fortify' },
+    ],
+    dislikes: [
+      // [문서] 위험한 도박 · 의례 건너뛰기 · 다친 사람 내버려 두기
+      { hint: 'risky' },
+      { hint: 'unknown' },
+      { tag: 'skip_mourn' },
+      { tag: 'neglect' },
+      // [안] 서두르기 ("얘야, 서두르지 마라")
+      { policy: 'village_boost' },
+    ],
+  },
   {
     id: 'hunt_leader',
     role: 'role.hunt',
@@ -14,9 +46,118 @@ export const ch1Seats: SeatDef[] = [
       { person: 'tir', role: 'role.hunt', note: 'role.note.right_hand', of: 'rokan' },
       { person: 'bar', role: 'role.hunt' },
     ],
+    next: ['tir'],
+    likes: [
+      // [문서] 원정과 큰 사냥 · 무기 연구 · 맞서기 · 망보기(§C4.1)
+      { category: 'hunt' },
+      { category: 'explore' },
+      { branch: 'hunt_water' },
+      { tag: 'confront' },
+      { tag: 'weapon' },
+      { policy: 'village_watch' },
+      // [안] 조언 대사가 근거인 것 (묻어 둔 고기 찾기)
+      { policy: 'recover_cache' },
+    ],
+    dislikes: [
+      // [문서] 굴복 · 나눠 주기 · 기술 가르치기 · 사냥꾼을 씨 뿌리기에 빼기 · 약속 어기기 · 교역(§C4.1)
+      { tag: 'yield' },
+      { tag: 'share' },
+      { tag: 'teach' },
+      { tag: 'sow' },
+      { tag: 'break_promise' },
+      { policy: 'reed_lake_visit' },
+      // [안] 가만히 버티기 (약해 보이는 것)
+      { category: 'hold' },
+    ],
   },
-  { id: 'seed', role: 'role.seed', first: 'asha', members: [{ person: 'ruma', role: 'role.seed', note: 'role.note.pupil', of: 'asha' }] },
-  { id: 'artisan', role: 'role.craft', first: 'mora', members: [{ person: 'jeka', role: 'role.craft', note: 'role.note.pupil', of: 'mora' }] },
+  {
+    id: 'seed',
+    role: 'role.seed',
+    first: 'asha',
+    members: [{ person: 'ruma', role: 'role.seed', note: 'role.note.pupil', of: 'asha' }],
+    next: ['ruma'],
+    likes: [
+      // [문서] 먹을 것 · 씨앗 연구 · 씨 뿌리기 · 돌보기 · 나누기 · 교역(§C4.1)
+      { policy: 'river_gather' },
+      { policy: 'nut_gather' },
+      { policy: 'acorn_grind' },
+      { policy: 'season_camp_work' },
+      { tag: 'sow' },
+      { branch: 'seed' },
+      { category: 'care' },
+      { tag: 'care' },
+      { tag: 'share' },
+      { tag: 'adopt' },
+      { policy: 'reed_lake_visit' },
+      // [안] 머무르기 = 집 연구 · 조언 대사가 근거인 것(물가)
+      { branch: 'home' },
+      { policy: 'fish_run_weirs' },
+      { policy: 'waterside_camp' },
+    ],
+    dislikes: [
+      // [문서] 이주 · 사람을 멀리 빼는 원정 · 배급 줄이기(§C4.1) · 씨앗까지 먹기
+      { tag: 'move' },
+      { policy: 'reindeer_big_hunt' },
+      { policy: 'far_hunt' },
+      { policy: 'bison_drive' },
+      { policy: 'village_ration' },
+      { policy: 'hold_and_ration' },
+      { tag: 'ration' },
+      { tag: 'eat_seed' },
+    ],
+  },
+  {
+    id: 'artisan',
+    role: 'role.craft',
+    first: 'mora',
+    members: [{ person: 'jeka', role: 'role.craft', note: 'role.note.pupil', of: 'mora' }],
+    next: ['jeka'],
+    likes: [
+      // [문서] 연구에 박차 · 만들기 · 이웃과 기술 바꾸기 · 새것 · 교역(§C4.1). 연구 목표 갈래에는 반응하지 않는다 (박차 · 쉰다로만)
+      { policy: 'village_boost' },
+      { category: 'craft' },
+      { tag: 'learn' },
+      { tag: 'invent' },
+      { policy: 'reed_lake_visit' },
+      // [안] 조언 대사가 근거인 것 (올가미 · 얼음 낚시 · 말림 틀)
+      { policy: 'snare_hunt' },
+      { policy: 'ice_hole_fishing' },
+      { policy: 'drying_racks' },
+    ],
+    dislikes: [
+      // [문서] 연구 멈추기 · 미루기 · 기술 숨기기 · 금기
+      { research: 'rest' },
+      { tag: 'postpone_craft' },
+      { tag: 'hide_skill' },
+      { tag: 'taboo' },
+      // [안] 아무것도 하지 않음 ("만들 게 없으면 손이 운다")
+      { policy: 'village_idle' },
+    ],
+  },
+];
+
+/** 관계 태그 (§C6.2): 전략 · 사건 선택지의 tags. 쓰는 곳이 없는 것은 "태그만 정의" (검증기 정보 목록) */
+export const ch1BondTags: { id: string; note: string }[] = [
+  { id: 'confront', note: '맞서기 · 짐승이나 남과 힘으로 부딪침' },
+  { id: 'yield', note: '굴복 · 물러남' },
+  { id: 'share', note: '나눠 주기' },
+  { id: 'care', note: '아픈 사람 돌보기 (사건 선택지)' },
+  { id: 'neglect', note: '다친 · 아픈 사람 내버려 두기' },
+  { id: 'move', note: '이주 · 사는 곳 옮기기' },
+  { id: 'ration', note: '배급 줄이기 (사건 선택지)' },
+  { id: 'sow', note: '씨 뿌리기 · 밭일' },
+  { id: 'learn', note: '이웃에게 배우기 · 기술 바꾸기' },
+  { id: 'invent', note: '새것 만들기 시도' },
+  { id: 'postpone_craft', note: '만들기를 미룸' },
+  { id: 'mourn', note: '애도 · 장례' },
+  { id: 'skip_mourn', note: '의례 건너뛰기' },
+  { id: 'weapon', note: '무기 연구 (투창기, S4)' },
+  { id: 'teach', note: '우리 기술을 남에게 가르치기 (이웃 줄기, S2-e · S4)' },
+  { id: 'hide_skill', note: '기술 숨기기 (이웃 줄기, S2-e · S4)' },
+  { id: 'break_promise', note: '약속 어기기 (로칸 등 돌림 줄기, S2-d)' },
+  { id: 'adopt', note: '떠돌이 받아들이기 (너울 일행, S2-e)' },
+  { id: 'eat_seed', note: '배급 위기에 씨앗까지 먹기 (S4)' },
+  { id: 'taboo', note: '금기라며 새것을 막기 (S4)' },
 ];
 
 /** 이웃 셋 (DESIGN.md §C7): 갈대호수(강 아래, 같은 말) · 늪가(북동쪽 늪, 다른 말) · 너울 일행(남쪽 떠돌이) */

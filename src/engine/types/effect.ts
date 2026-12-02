@@ -54,6 +54,8 @@ export type Effect =
   | { type: 'tech'; id: Id; progress?: number; gift?: number; by?: Id }
   /** 이웃 집단 (DESIGN.md §C7, S2-b): 만남 · 사이 · 단계를 정하고, 은혜(favor) · 원한(grudge)을 더한다 */
   | { type: 'neighbor'; id: Id; met?: boolean; standing?: NeighborStanding; stage?: Id; favor?: number; grudge?: number }
+  /** 조언자 관계 (§C6.2): step = 단계를 곧바로 옮김(+ 위, − 아래), tally = 이번 판정 창 셈에 더함 (작은 부탁 +1, 콘텐츠는 S4b) */
+  | { type: 'bond'; seat: Id; step?: number; tally?: number }
   /** 연구 목표를 정한다 (4월 첫 갈래 사건 등, §C3.3) */
   | { type: 'research'; target: Id | 'rest' }
   /** 은닉물: recover = 남은 것을 짐으로 꺼낸다 / check = 상태만 확인한다 */

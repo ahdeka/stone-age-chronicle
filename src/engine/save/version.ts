@@ -10,5 +10,6 @@
  *  8: S1 — 연구(state.research), 칸 진척 단위 철 → 일, 칸 전략 → 연구 항목, 발전 칸 → 마을 일 칸
  *  9: S1 ⚑ 1차 — 명령 기록(state.commands), 턴 기록의 결속 · 굶은 날(history의 cohesion · hunger)
  *  10: S2-a — 이름 체계(이름은 핵심 인물 10명만: Person.named, Person.name 없앰, 사람 · 자리 · 사건 id 새 이름), 관계(bonds) · 이웃(neighbors) · 과제 점(goals) 자리
- *  11: S2-b — 이웃 상태(neighbors: 만남 · 사이 · 은혜 · 원한, 1년차 갈대호수 깃발을 옮김) · 세 과제의 점(goals: points · at · reached · path) */
-export const SAVE_VERSION = 11;
+ *  11: S2-b — 이웃 상태(neighbors: 만남 · 사이 · 은혜 · 원한, 1년차 갈대호수 깃발을 옮김) · 세 과제의 점(goals: points · at · reached · path)
+ *  12: S2-c — 조언자 관계(bonds: 단계 · 머문 판정 · 경고 · 자리에 앉은 달 · 판정 창 셈), 자리 잇기 */
+export const SAVE_VERSION = 12;

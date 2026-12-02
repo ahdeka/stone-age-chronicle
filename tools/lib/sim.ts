@@ -34,6 +34,7 @@ import {
   nextInt,
   playMonth,
   population,
+  living,
   countBand,
   ailingCount,
   seedToState,
@@ -237,6 +238,24 @@ export interface GameRecord {
   seasons: SeasonRow[];
   /** --at-month: 그 게임 달 월초 상태 (S1-c, 개발용 프리셋 year1_feb의 근거) */
   snapshot?: Snapshot;
+  /** 조언자 관계 (S2-c) */
+  bonds: BondRecord;
+}
+
+/** 조언자 관계 기록 (S2-c): 끝 단계, 판정 · 움직인 수, 처음 믿음 · 등 돌림에 닿은 턴, 조언자 죽음 (1년 안 죽음은 0이어야 한다) */
+export interface BondRecord {
+  /** 자리 → 끝 단계 ('empty' = 빈 자리) */
+  end: Record<string, string>;
+  everTurned: boolean;
+  /** 어느 판정 뒤에든 넷(모든 자리)이 함께 믿음이었던 첫 턴 */
+  allTrustTurn: number | null;
+  judged: Record<string, number>;
+  moved: Record<string, number>;
+  firstTrust: Record<string, number | null>;
+  firstTurned: Record<string, number | null>;
+  advisorDeaths: number;
+  /** 자리에 앉은 지 protectMonths 안에 죽은 조언자 */
+  protectedDeaths: number;
 }
 
 /** 게임 달 월초 상태 (월초 보고 직후, 사건 · 전략 고르기 전) */
@@ -364,6 +383,17 @@ export function playGame(
     quietMonths: 0,
     villagePicks: {},
     seasons: [],
+    bonds: {
+      end: {},
+      everTurned: false,
+      allTrustTurn: null,
+      judged: Object.fromEntries(def.seats.map((x) => [x.id, 0])),
+      moved: Object.fromEntries(def.seats.map((x) => [x.id, 0])),
+      firstTrust: Object.fromEntries(def.seats.map((x) => [x.id, null])),
+      firstTurned: Object.fromEntries(def.seats.map((x) => [x.id, null])),
+      advisorDeaths: 0,
+      protectedDeaths: 0,
+    },
   };
   let winterNo = 0;
   let inWinter = false;
@@ -385,6 +415,8 @@ export function playGame(
     const startPop = population(s);
     const startNeed = dailyFoodTotal(def, s) * def.balance.daysPerPhase * 9;
     const startWorkers = workingAdults(def, s);
+    // 관계: 턴 전 자리마다 앉은 사람 · 단계 · 앉은 달
+    const seatedBefore = def.seats.map((x) => ({ seat: x.id, who: living(s).find((p) => p.advisor?.seat === x.id)?.id, level: s.bonds[x.id]?.level, since: s.bonds[x.id]?.seatedSince ?? 1 }));
     for (let guard = 0; guard < 50 && (s.step === 'policy' || s.step === 'decision'); guard++) {
       if (s.step === 'decision') {
         const d = s.work.decision!;
@@ -459,9 +491,29 @@ export function playGame(
     }
     rec.months = s.month;
     rec.turns = s.turn;
+    for (const b0 of seatedBefore) {
+      const b = s.bonds[b0.seat];
+      const p = b0.who ? s.people[b0.who] : undefined;
+      if (p && !p.alive) {
+        rec.bonds.advisorDeaths += 1;
+        if ((p.diedMonth ?? s.month) - b0.since < def.balance.bonds.protectMonths) rec.bonds.protectedDeaths += 1;
+      }
+      if (!b) continue;
+      if (b.judgedAt === s.turn) {
+        rec.bonds.judged[b0.seat] = (rec.bonds.judged[b0.seat] ?? 0) + 1;
+        if (b0.level !== undefined && b.level !== b0.level && b.since === s.turn) rec.bonds.moved[b0.seat] = (rec.bonds.moved[b0.seat] ?? 0) + 1;
+      }
+      if (b.level === 'trust') rec.bonds.firstTrust[b0.seat] ??= s.turn;
+      if (b.level === 'turned') {
+        rec.bonds.firstTurned[b0.seat] ??= s.turn;
+        rec.bonds.everTurned = true;
+      }
+    }
+    if (def.seats.every((x) => s.bonds[x.id]?.level === 'trust')) rec.bonds.allTrustTurn ??= s.turn;
     onTurnEnd?.(s);
   }
   rec.ending = s.ending?.id ?? (population(s) === 0 ? 'extinct?' : 'running');
+  for (const x of def.seats) rec.bonds.end[x.id] = s.bonds[x.id]?.level ?? 'empty';
   return rec;
 }
 
@@ -605,5 +657,36 @@ export function summarize(def: ChapterDefinition, recs: GameRecord[]) {
     quietMonthRate: recs.reduce((a, r) => a + r.quietMonths, 0) / Math.max(1, totalMonths),
     villagePickRate,
     economy,
+    bonds: bondSummary(def, recs),
+  };
+}
+
+/** 관계 요약 (S2-c): 자리별 끝 단계 분포(판 수), 넷 모두 믿음 · 등 돌림이 한 번이라도 나온 판 비율,
+ *  자리별 움직인 판정 / 판정한 수, 처음 믿음 · 등 돌림에 닿은 턴 p50(닿은 판 비율), 조언자 죽음 · 1년 안 죽음 */
+export function bondSummary(def: ChapterDefinition, recs: GameRecord[]) {
+  const n = Math.max(1, recs.length);
+  const seats = def.seats.map((x) => x.id);
+  const first = (k: 'firstTrust' | 'firstTurned', seat: string) => {
+    const ts = recs.map((r) => r.bonds[k][seat]).filter((x): x is number => typeof x === 'number');
+    return { rate: ts.length / n, turnP50: ts.length ? pct(ts, 0.5) : null };
+  };
+  return {
+    end: Object.fromEntries(seats.map((seat) => {
+      const m: Record<string, number> = {};
+      for (const r of recs) m[r.bonds.end[seat] ?? 'empty'] = (m[r.bonds.end[seat] ?? 'empty'] ?? 0) + 1;
+      return [seat, m];
+    })),
+    allTrust: recs.filter((r) => seats.every((seat) => r.bonds.end[seat] === 'trust')).length / n,
+    everTurned: recs.filter((r) => r.bonds.everTurned).length / n,
+    allTrustEver: recs.filter((r) => r.bonds.allTrustTurn !== null).length / n,
+    allTrustEverTurnP50: (() => { const ts = recs.map((r) => r.bonds.allTrustTurn).filter((x): x is number => x !== null); return ts.length ? pct(ts, 0.5) : null; })(),
+    movedRate: Object.fromEntries(seats.map((seat) => {
+      const j = recs.reduce((a, r) => a + (r.bonds.judged[seat] ?? 0), 0);
+      return [seat, j ? recs.reduce((a, r) => a + (r.bonds.moved[seat] ?? 0), 0) / j : NaN];
+    })),
+    firstTrust: Object.fromEntries(seats.map((seat) => [seat, first('firstTrust', seat)])),
+    firstTurned: Object.fromEntries(seats.map((seat) => [seat, first('firstTurned', seat)])),
+    advisorDeaths: recs.reduce((a, r) => a + r.bonds.advisorDeaths, 0),
+    protectedDeaths: recs.reduce((a, r) => a + r.bonds.protectedDeaths, 0),
   };
 }

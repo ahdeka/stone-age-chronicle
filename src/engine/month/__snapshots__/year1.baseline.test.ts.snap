@@ -1,86 +1,86 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`1년차 비교 (S2-a 끝 값) > 시드 base-1: 12달 값이 찍어 둔 것과 같다 1`] = `
+exports[`1년차 비교 (S2-c 끝 값) > 시드 base-1: 12달 값이 찍어 둔 것과 같다 1`] = `
 [
   "m1 food:fish_run_weirs,village:marsh_scouting r=- pop=34 dead=0 food=309 wood=26 coh=55 hunger=0 cells=- chron=2",
   "m2 food:river_gather,village:nurse_sick,research:research_grinding_stone r=grinding_stone pop=34 dead=0 food=203 wood=156 coh=55 hunger=0 cells=- chron=3",
-  "m3 food:river_gather,village:find_rock_cave,research:research_grinding_stone r=grinding_stone pop=34 dead=0 food=186 wood=276 coh=55 hunger=0 cells=- chron=4",
-  "m4 food:river_gather,village:firewood_stockpile,research:research_grinding_stone r=grinding_stone pop=34 dead=0 food=215 wood=1298 coh=55 hunger=0 cells=- chron=5",
-  "m5 food:river_gather,village:cave_fortify,research:research_grinding_stone r=- pop=34 dead=0 food=381 wood=1283 coh=57 hunger=0 cells=grinding_stone chron=6",
-  "m6 food:river_gather,village:firewood_stockpile,research:research_stone_spear r=stone_spear pop=34 dead=0 food=537 wood=1268 coh=57 hunger=0 cells=grinding_stone chron=7",
-  "m7 food:river_gather,village:ice_tools,research:research_stone_spear r=stone_spear pop=34 dead=0 food=444 wood=1238 coh=56 hunger=0 cells=grinding_stone chron=8",
-  "m8 food:river_gather,village:winter_prep,research:research_stone_spear r=stone_spear pop=34 dead=0 food=391 wood=1193 coh=56 hunger=0 cells=grinding_stone chron=9",
-  "m9 food:river_gather,village:cave_fortify,research:research_stone_spear r=stone_spear pop=34 dead=0 food=0 wood=1131 coh=52 hunger=2 cells=grinding_stone chron=10",
-  "m10 food:ice_hole_fishing,village:make_sled,research:research_stone_spear r=stone_spear pop=31 dead=3 food=0 wood=855 coh=33 hunger=2 cells=grinding_stone chron=11",
-  "m11 food:ice_hole_fishing,village:winter_prep,research:research_stone_spear r=stone_spear pop=27 dead=7 food=0 wood=505 coh=14 hunger=2 cells=grinding_stone chron=12",
-  "m12 food:ice_hole_fishing,village:nurse_sick,research:research_stone_spear r=stone_spear pop=24 dead=10 food=0 wood=196 coh=0 hunger=2 cells=grinding_stone chron=13",
+  "m3 food:river_gather,village:find_rock_cave,research:research_grinding_stone r=grinding_stone pop=34 dead=0 food=186 wood=276 coh=55 hunger=0 cells=- chron=7",
+  "m4 food:river_gather,village:firewood_stockpile,research:research_grinding_stone r=grinding_stone pop=34 dead=0 food=215 wood=1298 coh=55 hunger=0 cells=- chron=8",
+  "m5 food:river_gather,village:cave_fortify,research:research_grinding_stone r=- pop=34 dead=0 food=381 wood=1283 coh=57 hunger=0 cells=grinding_stone chron=9",
+  "m6 food:river_gather,village:firewood_stockpile,research:research_stone_spear r=stone_spear pop=34 dead=0 food=537 wood=1268 coh=57 hunger=0 cells=grinding_stone chron=13",
+  "m7 food:river_gather,village:ice_tools,research:research_stone_spear r=stone_spear pop=34 dead=0 food=444 wood=1238 coh=56 hunger=0 cells=grinding_stone chron=14",
+  "m8 food:river_gather,village:winter_prep,research:research_stone_spear r=stone_spear pop=34 dead=0 food=391 wood=1193 coh=56 hunger=0 cells=grinding_stone chron=15",
+  "m9 food:river_gather,village:cave_fortify,research:research_stone_spear r=stone_spear pop=34 dead=0 food=0 wood=1131 coh=52 hunger=2 cells=grinding_stone chron=18",
+  "m10 food:ice_hole_fishing,village:make_sled,research:research_stone_spear r=stone_spear pop=30 dead=4 food=0 wood=855 coh=29 hunger=2 cells=grinding_stone chron=19",
+  "m11 food:snare_hunt,village:nurse_sick,research:research_stone_spear r=stone_spear pop=25 dead=9 food=0 wood=502 coh=6 hunger=2 cells=grinding_stone chron=20",
+  "m12 food:deer_hunt_snow,village:winter_prep,research:research_stone_spear r=stone_spear pop=24 dead=10 food=338 wood=271 coh=3 hunger=0 cells=grinding_stone chron=23",
 ]
 `;
 
-exports[`1년차 비교 (S2-a 끝 값) > 시드 base-2: 12달 값이 찍어 둔 것과 같다 1`] = `
+exports[`1년차 비교 (S2-c 끝 값) > 시드 base-2: 12달 값이 찍어 둔 것과 같다 1`] = `
 [
   "m1 food:fish_run_weirs,village:marsh_scouting r=- pop=34 dead=0 food=309 wood=26 coh=55 hunger=0 cells=- chron=2",
   "m2 food:river_gather,village:nurse_sick,research:research_grinding_stone r=grinding_stone pop=34 dead=0 food=203 wood=156 coh=55 hunger=0 cells=- chron=3",
-  "m3 food:river_gather,village:find_rock_cave,research:research_grinding_stone r=grinding_stone pop=34 dead=0 food=186 wood=276 coh=55 hunger=0 cells=- chron=4",
-  "m4 food:river_gather,village:firewood_stockpile,research:research_grinding_stone r=grinding_stone pop=34 dead=0 food=235 wood=1355 coh=55 hunger=0 cells=- chron=5",
-  "m5 food:river_gather,village:cave_fortify,research:research_grinding_stone r=- pop=34 dead=0 food=466 wood=1330 coh=57 hunger=0 cells=grinding_stone chron=6",
-  "m6 food:river_gather,village:firewood_stockpile,research:research_stone_spear r=stone_spear pop=34 dead=0 food=588 wood=1315 coh=57 hunger=0 cells=grinding_stone chron=7",
-  "m7 food:acorn_grind,village:net_making,research:research_stone_spear r=stone_spear pop=34 dead=0 food=995 wood=1285 coh=56 hunger=0 cells=grinding_stone chron=8",
-  "m8 food:nut_gather,village:cave_fortify,research:research_stone_spear r=stone_spear pop=34 dead=0 food=1002 wood=1239 coh=56 hunger=0 cells=grinding_stone chron=9",
-  "m9 food:small_hunt_prep,village:make_sled,research:research_stone_spear r=stone_spear pop=34 dead=0 food=262 wood=1179 coh=56 hunger=0 cells=grinding_stone chron=10",
-  "m10 food:deer_hunt_snow,village:ice_tools r=stone_spear pop=34 dead=0 food=382 wood=900 coh=56 hunger=0 cells=grinding_stone chron=11",
-  "m11 food:deer_hunt_snow,village:nurse_sick,research:research_stone_spear r=stone_spear pop=34 dead=0 food=8 wood=541 coh=54 hunger=1 cells=grinding_stone chron=12",
-  "m12 food:deer_hunt_snow,village:tan_hides,research:research_stone_spear r=stone_spear pop=32 dead=2 food=747 wood=247 coh=46 hunger=0 cells=grinding_stone chron=13",
+  "m3 food:river_gather,village:find_rock_cave,research:research_grinding_stone r=grinding_stone pop=34 dead=0 food=186 wood=276 coh=55 hunger=0 cells=- chron=7",
+  "m4 food:river_gather,village:firewood_stockpile,research:research_grinding_stone r=grinding_stone pop=34 dead=0 food=235 wood=1355 coh=55 hunger=0 cells=- chron=8",
+  "m5 food:river_gather,village:cave_fortify,research:research_grinding_stone r=- pop=34 dead=0 food=466 wood=1330 coh=57 hunger=0 cells=grinding_stone chron=9",
+  "m6 food:river_gather,village:firewood_stockpile,research:research_stone_spear r=stone_spear pop=34 dead=0 food=588 wood=1315 coh=57 hunger=0 cells=grinding_stone chron=13",
+  "m7 food:acorn_grind,village:net_making,research:research_stone_spear r=stone_spear pop=34 dead=0 food=995 wood=1285 coh=56 hunger=0 cells=grinding_stone chron=14",
+  "m8 food:nut_gather,village:cave_fortify,research:research_stone_spear r=stone_spear pop=34 dead=0 food=1002 wood=1239 coh=56 hunger=0 cells=grinding_stone chron=15",
+  "m9 food:small_hunt_prep,village:make_sled,research:research_stone_spear r=stone_spear pop=34 dead=0 food=262 wood=1179 coh=56 hunger=0 cells=grinding_stone chron=18",
+  "m10 food:deer_hunt_snow,village:ice_tools r=stone_spear pop=34 dead=0 food=382 wood=900 coh=56 hunger=0 cells=grinding_stone chron=19",
+  "m11 food:deer_hunt_snow,village:nurse_sick,research:research_stone_spear r=stone_spear pop=34 dead=0 food=8 wood=541 coh=54 hunger=1 cells=grinding_stone chron=20",
+  "m12 food:deer_hunt_snow,village:tan_hides,research:research_stone_spear r=stone_spear pop=33 dead=1 food=472 wood=187 coh=48 hunger=0 cells=grinding_stone chron=23",
 ]
 `;
 
-exports[`1년차 비교 (S2-a 끝 값) > 시드 base-3: 12달 값이 찍어 둔 것과 같다 1`] = `
+exports[`1년차 비교 (S2-c 끝 값) > 시드 base-3: 12달 값이 찍어 둔 것과 같다 1`] = `
 [
   "m1 food:fish_run_weirs,village:marsh_scouting r=- pop=34 dead=0 food=309 wood=2 coh=55 hunger=0 cells=- chron=2",
   "m2 food:river_gather,village:net_making,research:research_grinding_stone r=grinding_stone pop=34 dead=0 food=213 wood=104 coh=55 hunger=0 cells=- chron=3",
-  "m3 food:river_gather,village:find_rock_cave,research:research_grinding_stone r=grinding_stone pop=34 dead=0 food=190 wood=247 coh=55 hunger=0 cells=- chron=4",
-  "m4 food:river_gather,village:firewood_stockpile,research:research_grinding_stone r=grinding_stone pop=34 dead=0 food=235 wood=998 coh=55 hunger=0 cells=- chron=5",
-  "m5 food:river_gather,village:net_making,research:research_grinding_stone r=- pop=34 dead=0 food=470 wood=973 coh=57 hunger=0 cells=grinding_stone chron=6",
-  "m6 food:river_gather,village:firewood_stockpile,research:research_stone_spear r=stone_spear pop=34 dead=0 food=607 wood=958 coh=57 hunger=0 cells=grinding_stone chron=7",
-  "m7 food:acorn_grind,village:cave_fortify,research:research_stone_spear r=stone_spear pop=34 dead=0 food=1001 wood=928 coh=56 hunger=0 cells=grinding_stone chron=8",
-  "m8 food:nut_gather,village:cave_fortify,research:research_stone_spear r=stone_spear pop=34 dead=0 food=980 wood=959 coh=56 hunger=0 cells=grinding_stone chron=9",
-  "m9 food:small_hunt_prep,village:ice_tools,research:research_stone_spear r=stone_spear pop=34 dead=0 food=336 wood=899 coh=56 hunger=0 cells=grinding_stone chron=10",
-  "m10 food:deer_hunt_snow,village:nurse_sick,research:research_stone_spear r=stone_spear pop=34 dead=0 food=474 wood=662 coh=58 hunger=0 cells=grinding_stone chron=11",
-  "m11 food:ice_hole_fishing,village:winter_prep,research:research_stone_spear r=stone_spear pop=34 dead=0 food=70 wood=845 coh=58 hunger=0 cells=grinding_stone chron=12",
-  "m12 food:deer_hunt_snow,village:tan_hides,research:research_stone_spear r=stone_spear pop=33 dead=1 food=562 wood=415 coh=55 hunger=0 cells=grinding_stone chron=13",
+  "m3 food:river_gather,village:find_rock_cave,research:research_grinding_stone r=grinding_stone pop=34 dead=0 food=190 wood=247 coh=55 hunger=0 cells=- chron=8",
+  "m4 food:river_gather,village:firewood_stockpile,research:research_grinding_stone r=grinding_stone pop=34 dead=0 food=235 wood=998 coh=55 hunger=0 cells=- chron=9",
+  "m5 food:river_gather,village:net_making,research:research_grinding_stone r=- pop=34 dead=0 food=470 wood=973 coh=57 hunger=0 cells=grinding_stone chron=10",
+  "m6 food:river_gather,village:firewood_stockpile,research:research_stone_spear r=stone_spear pop=34 dead=0 food=607 wood=958 coh=57 hunger=0 cells=grinding_stone chron=15",
+  "m7 food:acorn_grind,village:cave_fortify,research:research_stone_spear r=stone_spear pop=34 dead=0 food=1001 wood=928 coh=56 hunger=0 cells=grinding_stone chron=16",
+  "m8 food:nut_gather,village:cave_fortify,research:research_stone_spear r=stone_spear pop=34 dead=0 food=980 wood=959 coh=56 hunger=0 cells=grinding_stone chron=17",
+  "m9 food:small_hunt_prep,village:ice_tools,research:research_stone_spear r=stone_spear pop=34 dead=0 food=336 wood=899 coh=56 hunger=0 cells=grinding_stone chron=19",
+  "m10 food:deer_hunt_snow,village:nurse_sick,research:research_stone_spear r=stone_spear pop=34 dead=0 food=474 wood=662 coh=58 hunger=0 cells=grinding_stone chron=20",
+  "m11 food:ice_hole_fishing,village:winter_prep,research:research_stone_spear r=stone_spear pop=34 dead=0 food=70 wood=845 coh=58 hunger=0 cells=grinding_stone chron=21",
+  "m12 food:deer_hunt_snow,village:tan_hides,research:research_stone_spear r=stone_spear pop=33 dead=1 food=562 wood=415 coh=55 hunger=0 cells=grinding_stone chron=23",
 ]
 `;
 
-exports[`1년차 비교 (S2-a 끝 값) > 시드 base-4: 12달 값이 찍어 둔 것과 같다 1`] = `
+exports[`1년차 비교 (S2-c 끝 값) > 시드 base-4: 12달 값이 찍어 둔 것과 같다 1`] = `
 [
   "m1 food:fish_run_weirs,village:marsh_scouting r=- pop=34 dead=0 food=309 wood=0 coh=54 hunger=0 cells=- chron=2",
   "m2 food:river_gather,village:nurse_sick,research:research_grinding_stone r=grinding_stone pop=34 dead=0 food=193 wood=98 coh=55 hunger=0 cells=- chron=3",
-  "m3 food:river_gather,village:find_rock_cave,research:research_grinding_stone r=grinding_stone pop=34 dead=0 food=179 wood=263 coh=55 hunger=0 cells=- chron=4",
-  "m4 food:river_gather,village:firewood_stockpile,research:research_grinding_stone r=grinding_stone pop=34 dead=0 food=230 wood=1342 coh=55 hunger=0 cells=- chron=5",
-  "m5 food:river_gather,village:cave_fortify,research:research_grinding_stone r=- pop=34 dead=0 food=308 wood=1327 coh=57 hunger=0 cells=grinding_stone chron=6",
-  "m6 food:river_gather,village:net_making,research:research_stone_spear r=stone_spear pop=34 dead=0 food=487 wood=1312 coh=57 hunger=0 cells=grinding_stone chron=7",
-  "m7 food:river_gather,village:cave_fortify,research:research_stone_spear r=stone_spear pop=34 dead=0 food=399 wood=1282 coh=56 hunger=0 cells=grinding_stone chron=8",
-  "m8 food:river_gather,village:net_making,research:research_stone_spear r=stone_spear pop=34 dead=0 food=344 wood=1234 coh=56 hunger=0 cells=grinding_stone chron=9",
-  "m9 food:river_gather,village:make_sled,research:research_stone_spear r=stone_spear pop=34 dead=0 food=0 wood=1168 coh=52 hunger=2 cells=grinding_stone chron=10",
-  "m10 food:snare_hunt,village:ice_tools,research:research_stone_spear r=stone_spear pop=32 dead=2 food=0 wood=857 coh=35 hunger=2 cells=grinding_stone chron=11",
-  "m11 food:ice_hole_fishing,village:nurse_sick,research:research_stone_spear r=stone_spear pop=29 dead=5 food=0 wood=537 coh=20 hunger=2 cells=grinding_stone chron=12",
-  "m12 food:deer_hunt_snow,village:nurse_sick,research:research_stone_spear r=stone_spear pop=28 dead=6 food=765 wood=163 coh=22 hunger=0 cells=grinding_stone chron=13",
+  "m3 food:river_gather,village:find_rock_cave,research:research_grinding_stone r=grinding_stone pop=34 dead=0 food=179 wood=263 coh=55 hunger=0 cells=- chron=7",
+  "m4 food:river_gather,village:firewood_stockpile,research:research_grinding_stone r=grinding_stone pop=34 dead=0 food=230 wood=1342 coh=55 hunger=0 cells=- chron=8",
+  "m5 food:river_gather,village:cave_fortify,research:research_grinding_stone r=- pop=34 dead=0 food=308 wood=1327 coh=57 hunger=0 cells=grinding_stone chron=9",
+  "m6 food:river_gather,village:net_making,research:research_stone_spear r=stone_spear pop=34 dead=0 food=487 wood=1312 coh=57 hunger=0 cells=grinding_stone chron=14",
+  "m7 food:river_gather,village:cave_fortify,research:research_stone_spear r=stone_spear pop=34 dead=0 food=399 wood=1282 coh=56 hunger=0 cells=grinding_stone chron=15",
+  "m8 food:river_gather,village:net_making,research:research_stone_spear r=stone_spear pop=34 dead=0 food=344 wood=1234 coh=56 hunger=0 cells=grinding_stone chron=16",
+  "m9 food:river_gather,village:make_sled,research:research_stone_spear r=stone_spear pop=34 dead=0 food=0 wood=1168 coh=52 hunger=2 cells=grinding_stone chron=19",
+  "m10 food:snare_hunt,village:ice_tools,research:research_stone_spear r=stone_spear pop=32 dead=2 food=0 wood=857 coh=35 hunger=2 cells=grinding_stone chron=20",
+  "m11 food:ice_hole_fishing,village:nurse_sick,research:research_stone_spear r=stone_spear pop=29 dead=5 food=0 wood=522 coh=20 hunger=2 cells=grinding_stone chron=21",
+  "m12 food:deer_hunt_snow,village:nurse_sick,research:research_stone_spear r=stone_spear pop=28 dead=6 food=774 wood=202 coh=22 hunger=0 cells=grinding_stone chron=23",
 ]
 `;
 
-exports[`1년차 비교 (S2-a 끝 값) > 시드 base-5: 12달 값이 찍어 둔 것과 같다 1`] = `
+exports[`1년차 비교 (S2-c 끝 값) > 시드 base-5: 12달 값이 찍어 둔 것과 같다 1`] = `
 [
   "m1 food:fish_run_weirs,village:marsh_scouting r=- pop=34 dead=0 food=240 wood=0 coh=54 hunger=0 cells=- chron=2",
   "m2 food:fish_run_weirs,village:net_making,research:research_grinding_stone r=grinding_stone pop=34 dead=0 food=281 wood=74 coh=55 hunger=0 cells=- chron=3",
-  "m3 food:river_gather,village:marsh_scouting,research:research_grinding_stone r=grinding_stone pop=34 dead=0 food=440 wood=186 coh=55 hunger=0 cells=- chron=4",
-  "m4 food:river_gather,village:find_rock_cave,research:research_grinding_stone r=grinding_stone pop=34 dead=0 food=345 wood=409 coh=55 hunger=0 cells=- chron=5",
-  "m5 food:river_gather,village:firewood_stockpile,research:research_grinding_stone r=- pop=34 dead=0 food=353 wood=1276 coh=57 hunger=0 cells=grinding_stone chron=6",
-  "m6 food:river_gather,village:cave_fortify,research:research_stone_spear r=stone_spear pop=34 dead=0 food=566 wood=1261 coh=57 hunger=0 cells=grinding_stone chron=7",
-  "m7 food:river_gather,village:cave_fortify,research:research_stone_spear r=stone_spear pop=34 dead=0 food=491 wood=1231 coh=56 hunger=0 cells=grinding_stone chron=8",
-  "m8 food:river_gather,village:winter_prep,research:research_stone_spear r=stone_spear pop=34 dead=0 food=451 wood=1184 coh=56 hunger=0 cells=grinding_stone chron=9",
-  "m9 food:river_gather,village:make_sled,research:research_stone_spear r=stone_spear pop=34 dead=0 food=0 wood=1120 coh=53 hunger=2 cells=grinding_stone chron=10",
-  "m10 food:snare_hunt,village:ice_tools,research:research_stone_spear r=stone_spear pop=30 dead=4 food=0 wood=816 coh=28 hunger=2 cells=grinding_stone chron=11",
-  "m11 food:ice_hole_fishing,village:nurse_sick,research:research_stone_spear r=stone_spear pop=27 dead=7 food=0 wood=541 coh=13 hunger=2 cells=grinding_stone chron=12",
-  "m12 food:ice_hole_fishing,village:nurse_sick,research:research_stone_spear r=stone_spear pop=26 dead=8 food=0 wood=170 coh=6 hunger=2 cells=grinding_stone chron=13",
+  "m3 food:river_gather,village:marsh_scouting,research:research_grinding_stone r=grinding_stone pop=34 dead=0 food=440 wood=186 coh=55 hunger=0 cells=- chron=8",
+  "m4 food:river_gather,village:find_rock_cave,research:research_grinding_stone r=grinding_stone pop=34 dead=0 food=345 wood=409 coh=55 hunger=0 cells=- chron=9",
+  "m5 food:river_gather,village:firewood_stockpile,research:research_grinding_stone r=- pop=34 dead=0 food=353 wood=1276 coh=57 hunger=0 cells=grinding_stone chron=10",
+  "m6 food:river_gather,village:cave_fortify,research:research_stone_spear r=stone_spear pop=34 dead=0 food=566 wood=1261 coh=57 hunger=0 cells=grinding_stone chron=14",
+  "m7 food:river_gather,village:cave_fortify,research:research_stone_spear r=stone_spear pop=34 dead=0 food=491 wood=1231 coh=56 hunger=0 cells=grinding_stone chron=15",
+  "m8 food:river_gather,village:winter_prep,research:research_stone_spear r=stone_spear pop=34 dead=0 food=451 wood=1184 coh=56 hunger=0 cells=grinding_stone chron=16",
+  "m9 food:river_gather,village:make_sled,research:research_stone_spear r=stone_spear pop=34 dead=0 food=0 wood=1120 coh=53 hunger=2 cells=grinding_stone chron=19",
+  "m10 food:snare_hunt,village:ice_tools,research:research_stone_spear r=stone_spear pop=32 dead=2 food=0 wood=816 coh=36 hunger=2 cells=grinding_stone chron=20",
+  "m11 food:ice_hole_fishing,village:nurse_sick,research:research_stone_spear r=stone_spear pop=28 dead=6 food=0 wood=543 coh=17 hunger=2 cells=grinding_stone chron=21",
+  "m12 food:ice_hole_fishing,village:nurse_sick,research:research_stone_spear r=stone_spear pop=25 dead=9 food=0 wood=173 coh=2 hunger=2 cells=grinding_stone chron=23",
 ]
 `;

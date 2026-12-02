@@ -1,11 +1,19 @@
 // 콘텐츠 검증 (npm run validate:content). DESIGN.md §12, §18, CLAUDE.md "재미 검증 도구"
 // 오류: 없는 id 참조, 중복 id, 없는 문자열, 고를 수 없는 구조 / 경고: 공짜 선택지, 문장 길이, 변형 부족, 도달 불가
 
-import type { ChapterDefinition, Condition, Effect, EventDef, Id, Narrative, PolicyStep, PolicyTemplate, SceneSpec } from '../../src/engine';
+import type { BondRef, ChapterDefinition, Condition, Effect, EventDef, Id, Narrative, PolicyStep, PolicyTemplate, SceneSpec } from '../../src/engine';
 import { GOAL_TESTS, PHASES } from '../../src/engine';
 
 /** 이웃과의 사이 (NeighborStanding) */
 const STANDINGS = new Set(['none', 'trade', 'debt', 'adopted', 'ally', 'vassal', 'subject', 'enemy']);
+
+const BOND_LEVEL_SET = new Set(['trust', 'follow', 'normal', 'hurt', 'turned']);
+
+/** 관계 태그 중 아직 어떤 전략 · 사건 선택지에도 붙지 않은 것 ("태그만 정의", 정보 목록 — 오류 · 경고가 아니다) */
+export function unusedBondTags(def: ChapterDefinition): { id: string; note: string }[] {
+  const used = new Set([...def.content.policies.flatMap((p) => p.tags ?? []), ...def.content.events.flatMap((e) => e.options.flatMap((o) => o.tags ?? []))]);
+  return (def.bondTags ?? []).filter((t) => !used.has(t.id));
+}
 
 /** S4a에서 본편으로 바꿀 시험용 콘텐츠 (trial 표시): 칸 · 전략 · 사건. 검증기의 오류 · 경고가 아니라 정보 목록이다 */
 export function trialContent(def: ChapterDefinition): { kind: 'tech' | 'policy' | 'event'; id: string; note: string }[] {
@@ -67,6 +75,7 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
     neighbor: ids(def.neighbors),
     goal: ids(def.goals),
   };
+  const seatSet = new Set(def.seats.map((s) => s.id));
   // 프리셋에 있는 사람 (칸의 열쇠 사람 id, 자리 데이터)
   const presetPeople = new Set(def.presets.flatMap((pr) => pr.people.map((pp) => pp.id)));
   const needPerson = (id: string, where: string) => {
@@ -161,6 +170,10 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
         return;
       case 'goal':
         return need('goal', c.id, where);
+      case 'bond':
+        if (!seatSet.has(c.seat)) err(where, `없는 자리: ${c.seat}`);
+        for (const l of c.level ?? []) if (!BOND_LEVEL_SET.has(l)) err(where, `없는 관계 단계: ${l}`);
+        return;
       case 'all':
       case 'any':
         for (const x of c.of) checkCond(x, where);
@@ -219,6 +232,10 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
         need('neighbor', e.id, where);
         if (e.standing && !STANDINGS.has(e.standing)) err(where, `없는 사이: ${e.standing}`);
         if (e.met === undefined && e.standing === undefined && e.stage === undefined && !e.favor && !e.grudge) err(where, `이웃 효과에 바꾸는 것이 없다: ${e.id}`);
+        return;
+      case 'bond':
+        if (!seatSet.has(e.seat)) err(where, `없는 자리: ${e.seat}`);
+        if (!e.step && !e.tally) err(where, `관계 효과에 step이나 tally가 없다: ${e.seat}`);
         return;
       case 'facility':
         need('facility', e.id, where);
@@ -741,6 +758,33 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
       if (m.of !== undefined && !namedPeople.has(m.of)) err(w, `없는 사람 id: ${m.of}`);
     }
   }
+  // 관계 (§C6.2, S2-c): 좋아함 · 싫어함이 가리키는 것이 있다, 같은 것을 좋아하고 싫어하지 않는다, 다음 사람, 관계 대사
+  const bondTagIds = new Set((def.bondTags ?? []).map((t) => t.id));
+  const categories = new Set(def.content.policies.map((p) => p.category));
+  const hints = new Set(['sure', 'fair', 'risky', 'unknown']);
+  const refKey = (r: BondRef) => JSON.stringify(r);
+  for (const s of def.seats) {
+    const w = `seat.${s.id}`;
+    for (const r of [...(s.likes ?? []), ...(s.dislikes ?? [])]) {
+      if ('policy' in r) need('policy', r.policy, w);
+      else if ('category' in r) {
+        if (!categories.has(r.category)) err(w, `없는 전략 범주: ${r.category}`);
+      } else if ('branch' in r) {
+        if (!def.tech.branches.includes(r.branch)) err(w, `없는 연구 갈래: ${r.branch}`);
+      } else if ('tag' in r) {
+        if (!bondTagIds.has(r.tag)) err(w, `bondTags에 없는 태그: ${r.tag}`);
+      } else if ('hint' in r) {
+        if (!hints.has(r.hint)) err(w, `없는 위험 단서: ${r.hint}`);
+      }
+    }
+    const likes = new Set((s.likes ?? []).map(refKey));
+    for (const r of s.dislikes ?? []) if (likes.has(refKey(r))) err(w, `같은 것을 좋아하고 싫어한다: ${refKey(r)}`);
+    for (const id of s.next ?? []) if (!namedPeople.has(id)) err(w, `다음 사람이 이름 있는 사람이 아니다: ${id}`);
+    for (const l of ['trust', 'follow', 'normal', 'hurt', 'turned', 'turned.act']) str(`bond.${s.id}.${l}`, w);
+  }
+  dupCheck('bondTags', def.bondTags ?? []);
+  for (const p of def.content.policies) for (const t of p.tags ?? []) if (!bondTagIds.has(t)) err(`policy.${p.id}`, `bondTags에 없는 태그: ${t}`);
+  for (const ev of def.content.events) for (const o of ev.options) for (const t of o.tags ?? []) if (!bondTagIds.has(t)) err(`event.${ev.id}.${o.id}`, `bondTags에 없는 태그: ${t}`);
   for (const pr of def.presets) for (const pp of pr.people) if (pp.advisor && !seatIds.has(pp.advisor.seat)) err(`preset.${pr.id}`, `자리 데이터에 없는 자리: ${pp.advisor.seat}`);
   // 진행 화면의 장부 행과 알림, 방침 카드의 대가
   for (const a of def.animals) if (a.meatKg > 0) str(`row.catch.${a.id}`, `animal.${a.id}`);

@@ -24,6 +24,7 @@ import { currentHaul, currentPlace } from '../policy/current';
 import { addTechProgress, setResearchTarget } from '../tech/tech';
 import { cellWork, findCell } from '../tech/query';
 import { applyNeighbor } from '../world/neighbors';
+import { applyBondEffect, isProtectedAdvisor, protectInjury, succeedSeat } from '../people/bonds';
 
 export interface RunCtx {
   def: ChapterDefinition;
@@ -130,9 +131,18 @@ export function resolveWho(ctx: RunCtx, who: WhoRef): Person | undefined {
   return pool.slice().sort((a, b) => b.hungerDays - a.hungerDays || b.ailments.length - a.ailments.length || (a.id < b.id ? -1 : 1))[0];
 }
 
-export function killPerson(ctx: RunCtx, p: Person, cause: Id): void {
+/** force: 1년 규칙을 넘는다 (디버그). 조언자가 죽으면 자리의 다음 사람이 잇는다 (§C6.4) */
+export function killPerson(ctx: RunCtx, p: Person, cause: Id, force = false): void {
   const { def, state } = ctx;
   if (!p.alive) return;
+  // 1년 규칙 (§C6.4): 자리에 앉은 지 1년이 안 된 조언자는 죽지 않고 다친다 (앓던 병이면 고비만 넘긴다)
+  if (!force && isProtectedAdvisor(def, state, p)) {
+    const injury = protectInjury(def, p, cause);
+    pushPeopleLine(currentReport(state).lines, { key: 'line.spared', params: { name: personLabel(def, state, p) }, group: 'people' });
+    if (injury) injurePerson(ctx, p, injury, 2);
+    state.work.notable = true;
+    return;
+  }
   p.alive = false;
   p.diedMonth = state.month;
   p.cause = cause;
@@ -143,6 +153,10 @@ export function killPerson(ctx: RunCtx, p: Person, cause: Id): void {
   pushPeopleLine(currentReport(state).lines, { key: 'line.death', params: { name: personLabel(def, state, p), cause: { key: `cause.${cause}` } }, group: 'people' });
   alert(state, { kind: 'death', personId: p.id, what: cause });
   offerChronicle(state, 'chron.death', def.balance.chronicle.deathImportance, { name: personLabel(def, state, p), cause: { key: `cause.${cause}` } });
+  if (p.advisor) {
+    succeedSeat(def, state, p, currentReport(state).lines);
+    delete p.advisor;
+  }
 }
 
 export function injurePerson(ctx: RunCtx, p: Person, ailment: Id, severity: 1 | 2 | 3): void {
@@ -346,6 +360,9 @@ export function applyEffect(ctx: RunCtx, e: Effect): void {
       return;
     case 'neighbor':
       applyNeighbor(state, e);
+      return;
+    case 'bond':
+      applyBondEffect(def, state, e.seat, e.step, e.tally, currentReport(state).lines);
       return;
     case 'clue': {
       state.clues = state.clues.filter((c) => c.id !== e.id);

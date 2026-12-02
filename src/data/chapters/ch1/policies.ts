@@ -253,7 +253,7 @@ export const ch1Policies: PolicyTemplate[] = [
   },
   {
     // 찾아 둔 굴로 옮긴다 (P3): 겨울 전에 옮기면 서리달에 곰이 돌아온다
-    id: 'move_to_cave',
+    id: 'move_to_cave', tags: ['move'],
     slot: 'major',
     category: 'shelter',
     appearsWhen: [

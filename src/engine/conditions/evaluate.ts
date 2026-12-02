@@ -166,6 +166,13 @@ export function evaluate(def: ChapterDefinition, state: GameState, c: Condition,
     }
     case 'goal':
       return inRange(state.goals[c.id]?.points ?? 0, c);
+    case 'bond': {
+      const b = state.bonds[c.seat];
+      if (!b) return false;
+      if (c.level && !c.level.includes(b.level)) return false;
+      if (c.since && !inRange(b.stayed, c.since)) return false;
+      return true;
+    }
     case 'research': {
       const t = state.research?.target;
       const kind = t === undefined ? 'none' : t === 'rest' ? 'rest' : 'cell';

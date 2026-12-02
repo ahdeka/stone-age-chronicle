@@ -32,7 +32,8 @@ describe('조언', () => {
   it('조언자 넷이 서로 다른 방침을 민다 (조언이 엇갈린다)', () => {
     const s = newGame('advice');
     const a = s.work.advice;
-    expect(a.map((x) => x.personId)).toEqual(['rokan', 'asha', 'mora', 'kern']);
+    // 자리 정의 순서 (어른 · 사냥 · 씨앗 · 손재주, S2-c)
+    expect(a.map((x) => x.personId)).toEqual(['kern', 'rokan', 'asha', 'mora']);
     const backed = a.map((x) => x.policyUid);
     expect(new Set(backed).size).toBe(Math.min(a.length, s.work.candidates.length));
     const byPolicy = (pid: string) => s.work.candidates.find((c) => c.policyId === pid)?.uid;
@@ -44,7 +45,7 @@ describe('조언', () => {
     const s = newGame('advice');
     s.people['rokan']!.alive = false;
     const a = buildAdvice(ch1, s);
-    expect(a.map((x) => x.personId)).toEqual(['asha', 'mora', 'kern']);
+    expect(a.map((x) => x.personId)).toEqual(['kern', 'asha', 'mora']);
   });
 });
 

@@ -149,6 +149,24 @@ export const ch1Ko: Record<string, string> = {
   'line.goal.neolithic': '세 과제가 모두 풀렸다. 새 시대가 왔다.',
   'chron.goal.point': '{tribe:은} 옛이야기의 한 대목, {goal}에 한 걸음 다가섰다.',
 
+  // ── 조언자 관계 (§C6.2 · §C6.4, S2-c 시험 문장) ──
+  'line.bond.trust': '{name:은} 이제 족장을 깊이 믿는다.',
+  'line.bond.follow': '{name:은} 족장의 뜻을 따르기로 했다.',
+  'line.bond.normal.up': '{name:와} 족장 사이의 서먹함이 풀렸다.',
+  'line.bond.normal.down': '{name:은} 예전만큼 족장을 따르지 않는다.',
+  'line.bond.hurt': '{name:은} 족장에게 서운한 기색을 감추지 않는다.',
+  'line.bond.turned': '{name:은} 족장에게서 등을 돌렸다.',
+  'chron.bond.trust': '{name:은} 족장을 깊이 믿게 되었다.',
+  'chron.bond.follow': '{name:은} 족장의 뜻을 따르기로 했다.',
+  'chron.bond.normal.up': '{name:와} 족장 사이의 서먹함이 풀렸다.',
+  'chron.bond.normal.down': '{name:은} 예전만큼 족장을 따르지 않게 되었다.',
+  'chron.bond.hurt': '{name:은} 족장에게 서운함을 품었다.',
+  'chron.bond.turned': '{name:은} 족장에게서 등을 돌렸다.',
+  'line.spared': '{name:은} 죽을 고비를 넘겼다.',
+  'line.seat.succeed': '{prev}의 자리를 {name:이} 잇는다.',
+  'line.seat.succeed.hurt': '{prev}의 자리를 {name:이} 잇는다. 그러나 {name}의 눈에는 원망이 남았다.',
+  'chron.seat.succeed': '{prev}의 자리를 {name:이} 이었다.',
+
   // ── 이웃 (DESIGN.md §C7) ──
   'neighbor.reed_lake': '갈대호수 사람들',
   'neighbor.marsh_folk': '늪가 사람들',

@@ -66,11 +66,12 @@ describe('세이브 v9 → v10 (이름 체계)', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.state.saveVersion).toBe(SAVE_VERSION);
-    expect(r.state.bonds).toEqual({});
+    // 관계: v9 → v10이 비우고 v11 → v12가 자리마다 보통으로 채운다
+    expect(Object.keys(r.state.bonds).sort()).toEqual(ch1.seats.map((x) => x.id).sort());
     // 이웃 · 과제 점은 이어서 v10 → v11 (S2-b)이 채운다. 점이 켜진 달(at)은 옮긴 때의 달이라 따로 본다
     expect(r.state.neighbors).toEqual(s.neighbors);
     for (const [id, g] of Object.entries(s.goals)) expect({ ...r.state.goals[id]!, at: [] }).toEqual({ ...g, at: [] });
-    expect({ ...r.state, goals: s.goals }).toEqual(s);
+    expect({ ...r.state, goals: s.goals, bonds: s.bonds }).toEqual(s);
   });
 
   it('저장된 줄의 옛 사람 이름은 새 이름(핵심 인물) 또는 설명(이름 없는 사람)으로 바뀐다', () => {

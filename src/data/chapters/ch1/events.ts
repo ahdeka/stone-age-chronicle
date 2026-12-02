@@ -149,7 +149,7 @@ export const ch1Events: EventDef[] = [
         ],
       },
       {
-        id: 'hunt',
+        id: 'hunt', tags: ['confront'],
         requires: [{ type: 'person', match: { seat: 'hunt_leader', ailing: false } }],
         effects: [],
         activity: {
@@ -244,7 +244,7 @@ export const ch1Events: EventDef[] = [
         ],
       },
       {
-        id: 'learn',
+        id: 'learn', tags: ['learn'],
         hint: 'sure',
         requires: [{ type: 'goods', id: 'hide', min: 2 }],
         effects: [
@@ -256,7 +256,7 @@ export const ch1Events: EventDef[] = [
         ],
       },
       {
-        id: 'gift',
+        id: 'gift', tags: ['share'],
         hint: 'fair',
         effects: [
           { type: 'food', kind: 'dried_meat', kg: -20 },
@@ -268,7 +268,7 @@ export const ch1Events: EventDef[] = [
         ],
       },
       {
-        id: 'withdraw',
+        id: 'withdraw', tags: ['yield'],
         hint: 'unknown',
         effects: [{ type: 'cohesion', delta: -1 }, { type: 'line', key: 'event.reed_lake_first_meeting.res.withdraw' }],
       },
@@ -292,7 +292,7 @@ export const ch1Events: EventDef[] = [
         effects: [{ type: 'goods', id: 'hide', delta: -3 }, { type: 'food', kind: 'dried_fish', kg: 90, haul: true }, { type: 'neighbor', id: 'reed_lake', favor: 1 }],
       },
       {
-        id: 'learn_drying',
+        id: 'learn_drying', tags: ['learn'],
         hint: 'sure',
         requires: [{ type: 'knowledge', id: 'meat_drying', has: false }],
         effects: [{ type: 'goods', id: 'hide', delta: -1 }, { type: 'knowledge', id: 'meat_drying', progress: 2 }, { type: 'line', key: 'event.reed_lake_trade.res.learn' }],
@@ -359,7 +359,7 @@ export const ch1Events: EventDef[] = [
         effects: [{ type: 'goods', id: 'hide', delta: -5 }, { type: 'food', kind: 'dried_fish', kg: 100 }, { type: 'neighbor', id: 'reed_lake', met: true }],
       },
       {
-        id: 'learn',
+        id: 'learn', tags: ['learn'],
         hint: 'sure',
         effects: [{ type: 'goods', id: 'hide', delta: -2 }, { type: 'knowledge', id: 'meat_drying', progress: 2 }, { type: 'neighbor', id: 'reed_lake', met: true }],
       },
@@ -383,7 +383,7 @@ export const ch1Events: EventDef[] = [
     ],
     options: [
       {
-        id: 'claim_now',
+        id: 'claim_now', tags: ['move'],
         hint: 'fair',
         effects: [
           { type: 'shelter', kind: 'rock_cave', place: 'north_cave', units: 1 },
@@ -607,7 +607,7 @@ export const ch1Events: EventDef[] = [
     speakers: [{ who: 'leader', line: 'event.herd_vs_wolves.say.leader' }],
     options: [
       {
-        id: 'stay_all',
+        id: 'stay_all', tags: ['confront'],
         hint: 'risky',
         effects: [
           { type: 'modifier', mod: { stat: 'hunt.bonus', op: 'add', value: 1 }, months: 1 },
@@ -642,7 +642,7 @@ export const ch1Events: EventDef[] = [
         ],
       },
       {
-        id: 'call_off',
+        id: 'call_off', tags: ['yield'],
         hint: 'sure',
         effects: [
           { type: 'flag', id: 'hunt_called_off', set: true },
@@ -709,13 +709,13 @@ export const ch1Events: EventDef[] = [
     ],
     options: [
       {
-        id: 'sled',
+        id: 'sled', tags: ['invent'],
         hint: 'sure',
         // 1년차 끌개 엮기를 앞당기고(R1-a 그대로), 모라의 생각이 끌개 칸을 절반까지 채운다 (사람이 가져오는 진척, §B3.4)
         effects: [{ type: 'goods', id: 'hide', delta: -1 }, { type: 'knowledge', id: 'sled', progress: 1 }, { type: 'tech', id: 'sled', gift: 0.5, by: 'mora' }, { type: 'flag', id: 'mora_idea_sled', set: true }],
       },
       {
-        id: 'harpoon',
+        id: 'harpoon', tags: ['invent'],
         hint: 'sure',
         effects: [
           { type: 'modifier', mod: { stat: 'yield.gather', op: 'mul', value: 0.9 }, months: 1 },
@@ -724,7 +724,7 @@ export const ch1Events: EventDef[] = [
         ],
       },
       {
-        id: 'later',
+        id: 'later', tags: ['postpone_craft'],
         hint: 'sure',
         effects: [{ type: 'cohesion', delta: -1 }, { type: 'line', key: 'event.mora_proposal.res.later' }],
       },
@@ -813,7 +813,7 @@ export const ch1Events: EventDef[] = [
         ],
       },
       {
-        id: 'spear_it',
+        id: 'spear_it', tags: ['confront'],
         requires: [{ type: 'person', match: { seat: 'hunt_leader', ailing: false } }],
         effects: [],
         activity: {
@@ -844,7 +844,7 @@ export const ch1Events: EventDef[] = [
         },
       },
       {
-        id: 'give_up',
+        id: 'give_up', tags: ['yield'],
         hint: 'sure',
         effects: [{ type: 'shelter', kind: 'tent', place: 'river_bend', units: 5 }, { type: 'cohesion', delta: -3 }, { type: 'line', key: 'event.bear_returns.res.gave_up' }],
       },
@@ -869,7 +869,7 @@ export const ch1Events: EventDef[] = [
     ],
     options: [
       {
-        id: 'hunt_bear',
+        id: 'hunt_bear', tags: ['confront'],
         effects: [],
         activity: bearHunt(4.2, [
           { type: 'shelter', kind: 'rock_cave', place: 'north_cave', units: 1 },
@@ -901,7 +901,7 @@ export const ch1Events: EventDef[] = [
         ],
       },
       {
-        id: 'ration',
+        id: 'ration', tags: ['ration'],
         hint: 'sure',
         effects: [{ type: 'modifier', mod: { stat: 'ration.cap', op: 'mul', value: 0.75 }, months: 1 }, { type: 'cohesion', delta: -2 }],
       },
@@ -925,7 +925,7 @@ export const ch1Events: EventDef[] = [
         effects: [{ type: 'shelter', kind: 'tent', place: 'river_bend', units: 5 }, { type: 'goods', id: 'hide', delta: -2 }, { type: 'animal', id: 'bear', state: 'active', at: 'north_forest' }],
       },
       {
-        id: 'spear_wake',
+        id: 'spear_wake', tags: ['confront'],
         effects: [],
         activity: {
           power: [{ src: 'const', value: 2 }, { src: 'goods', id: 'spear', weight: 0.15, cap: 14 }],
@@ -998,7 +998,7 @@ export const ch1Events: EventDef[] = [
         effects: [{ type: 'neighbor', id: 'reed_lake', grudge: 1 }, { type: 'cohesion', delta: -1 }],
       },
       {
-        id: 'rob',
+        id: 'rob', tags: ['confront'],
         hint: 'risky',
         effects: [
           { type: 'food', kind: 'dried_fish', kg: 300 },
@@ -1048,7 +1048,7 @@ export const ch1Events: EventDef[] = [
         ],
       },
       {
-        id: 'share_fire',
+        id: 'share_fire', tags: ['share'],
         hint: 'sure',
         effects: [{ type: 'firewood', kg: -40 }, { type: 'food', kind: 'dried_fish', kg: 50 }, { type: 'neighbor', id: 'reed_lake', favor: 1 }],
       },
@@ -1069,13 +1069,13 @@ export const ch1Events: EventDef[] = [
     ],
     options: [
       {
-        id: 'willow_tea',
+        id: 'willow_tea', tags: ['care'],
         hint: 'sure',
         requires: [{ type: 'goods', id: 'willow_bark', min: 1 }],
         effects: [{ type: 'goods', id: 'willow_bark', delta: -1 }, { type: 'heal', who: { anyone: { band: ['elder'], ailing: true }, pick: 'weakest' } }, { type: 'line', key: 'line.willow_healed' }],
       },
       {
-        id: 'warm_corner',
+        id: 'warm_corner', tags: ['care'],
         hint: 'fair',
         effects: [
           { type: 'firewood', kg: -40 },
@@ -1089,7 +1089,7 @@ export const ch1Events: EventDef[] = [
         ],
       },
       {
-        id: 'children_first',
+        id: 'children_first', tags: ['neglect'],
         hint: 'risky',
         effects: [{ type: 'cohesion', delta: -2 }, { type: 'line', key: 'event.elder_cough.res.children' }, { type: 'modifier', mod: { stat: 'ration.cap', op: 'mul', value: 0.95 }, months: 1 }],
       },
@@ -1276,7 +1276,7 @@ export const ch1Events: EventDef[] = [
     options: [
       {
         // 장례: 장작 약 20kg + 이번 달 마을 일손 조금 (한 순의 3할쯤), 결속 +3 (둘 이상이면 +6)
-        id: 'rite',
+        id: 'rite', tags: ['mourn'],
         hint: 'sure',
         narrative: 'mourning_rite',
         effects: [
@@ -1290,7 +1290,7 @@ export const ch1Events: EventDef[] = [
       },
       {
         // 슬픔을 미룬다: 대가는 없지만 결속도 돌아오지 않는다 (기회비용)
-        id: 'work_on',
+        id: 'work_on', tags: ['skip_mourn'],
         hint: 'sure',
         narrative: 'mourning_postponed',
         effects: [{ type: 'flag', id: 'opportunity.grief_postponed', set: true }],
