@@ -19,7 +19,13 @@ const presetId = arg('preset', '') || undefined;
 const baseDef = chapters[chapterId]!.definition;
 /** --bond-threshold n: 관계 판정 문턱을 이 판에서만 바꾼다 (S2-c 측정, 기본값은 balance) */
 const bondThreshold = arg('bond-threshold', '');
-const def = bondThreshold ? { ...baseDef, balance: { ...baseDef.balance, bonds: { ...baseDef.balance.bonds, stepThreshold: Number(bondThreshold) } } } : baseDef;
+/** --bond-max-rise n | none: 한 판정에 오르는 사람 상한을 이 판에서만 바꾼다 (S2-c2 격자 측정) */
+const bondMaxRise = arg('bond-max-rise', '');
+const bonds = { ...baseDef.balance.bonds };
+if (bondThreshold) bonds.stepThreshold = Number(bondThreshold);
+if (bondMaxRise === 'none') delete bonds.maxRisePerJudgment;
+else if (bondMaxRise) bonds.maxRisePerJudgment = Number(bondMaxRise);
+const def = { ...baseDef, balance: { ...baseDef.balance, bonds } };
 const turns = Number(arg('turns', arg('months', '20')));
 /** 시드 앞말: 판 i의 시드는 `${seedPrefix}-${i}` (기본 sim, 시드 묶음을 바꿔 잴 때 --seed b) */
 const seedPrefix = arg('seed', 'sim');
@@ -84,7 +90,7 @@ for (const [k, v] of Object.entries(report.economy)) {
 }
 const bs = report.bonds;
 console.log(`
-조언자 관계 (문턱 ${def.balance.bonds.stepThreshold}) — 넷 모두 믿음 끝 ${f(bs.allTrust)} · 한 번이라도 ${f(bs.allTrustEver)} (첫 턴 p50 ${turnLabel(bs.allTrustEverTurnP50)}) · 등 돌림이 한 번이라도 ${f(bs.everTurned)} · 조언자 죽음 ${bs.advisorDeaths} (1년 안 ${bs.protectedDeaths})`);
+조언자 관계 (문턱 ${def.balance.bonds.stepThreshold} · 오르는 사람 상한 ${def.balance.bonds.maxRisePerJudgment ?? '없음'}) — 넷 모두 믿음 끝 ${f(bs.allTrust)} · 한 번이라도 ${f(bs.allTrustEver)} (첫 턴 p50 ${turnLabel(bs.allTrustEverTurnP50)}) · 등 돌림이 한 번이라도 ${f(bs.everTurned)} · 조언자 죽음 ${bs.advisorDeaths} (1년 안 ${bs.protectedDeaths})`);
 for (const seat of Object.keys(bs.end)) {
   const order = ['trust', 'follow', 'normal', 'hurt', 'turned', 'empty'];
   const dist = order.filter((k) => bs.end[seat]![k]).map((k) => `${k} ${bs.end[seat]![k]}`).join(' · ');

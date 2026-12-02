@@ -12,7 +12,7 @@ import type { ChapterDefinition, EventSlot, FoodLot, GameState, Id, LedgerLine, 
 import { isSeasonTurn, turnAt } from './turn';
 import { ensureGoals, settleGoals } from '../goals/progress';
 import { ensureNeighbors } from '../world/neighbors';
-import { bondMonthEnd, countChoice, ensureBonds, policyItem, researchItem, settleBonds, type BondItem } from '../people/bonds';
+import { bondMonthEnd, countChoice, countPushTaken, ensureBonds, policyItem, researchItem, settleBonds, type BondItem } from '../people/bonds';
 import { ensureTech, payCellCost, settleResearch } from '../tech/tech';
 import { PHASES } from '../types';
 import { allTrue, firewoodDays, foodDays, matchPerson } from '../conditions/evaluate';
@@ -208,6 +208,7 @@ export function choosePlan(def: ChapterDefinition, state: GameState, uids: reado
   const research = researchItem(def, state);
   if (research) items.push(research);
   countChoice(def, state, items);
+  countPushTaken(state, uids);
   for (const e of preview.entries) {
     const p = findPolicy(def, e.bound.policyId);
     if (p.cooldown > 0) state.cooldowns[p.id] = state.turn + p.cooldown;

@@ -62,8 +62,10 @@ export const ch1Balance: ChapterBalance = {
   },
   /** 조언자 관계 (§C6.2 · §C6.4, S2-c) */
   bonds: {
-    // 셈의 합이 ±1이면 한 단계 (문서대로). sim에서 2로 바꿔 잰다 (--bond-threshold)
-    stepThreshold: 1,
+    // S2-c2 격자(문턱 {1, 2} × 상한 {없음, 2}, sure · random 100판 × 시드 셋)에서 목표에 가장 가까운 조합: 문턱 2 · 상한 2.
+    // 못 맞춘 것: sure 등 돌림 0%, 움직인 판정 0.12~0.20 (DESIGN §C6.2 "S2-c2"). sim --bond-threshold · --bond-max-rise로 바꿔 잰다
+    stepThreshold: 2,
+    maxRisePerJudgment: 2,
     // 1년 규칙: 1년차 12달 = 2년차부터 4철
     protectMonths: 12,
     // 1년 안의 죽음 → 다침: 추위는 동상, 그 밖(짐승 · 사고)은 골절. 앓던 병이면 고비만 넘긴다

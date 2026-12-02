@@ -1,7 +1,8 @@
 // 조언자 관계 (DESIGN.md §C6.2 · §C6.4, S2-c): 셈 · 판정 · 경고 · 1년 규칙 · 자리 잇기 · 미는 카드 · 세이브
 
 import { describe, expect, it } from 'vitest';
-import { ch1, choose, pick, springGame, toFirstSeason, tweakDef } from '../../test/fixtures';
+import { ch1, choose, foodCandidate, idleUid, pick, run, springGame, toFirstSeason, tweakDef } from '../../test/fixtures';
+import { findPolicy } from '../core/lookup';
 import { applyCommand } from '../core/reduce';
 import { applyEffects, killPerson } from '../effects/apply';
 import { allTrue } from '../conditions/evaluate';
@@ -37,16 +38,18 @@ describe('셈', () => {
 
   it('전략을 고르면 자리마다 셈이 쌓인다 (식량 · 마을 일 각 한 항목)', () => {
     const s = pick(ch1, springGame('bond-count'), 'river_gather');
-    expect(s.bonds['seed']!.tally).toBe(1); // 강가 채집
-    expect(s.bonds['artisan']!.tally).toBe(-1); // 아무것도 하지 않음
+    // 턴 셈(정산 전) 또는 창 셈(정산 뒤, 1년차는 부호)
+    const total = (id: string) => s.bonds[id]!.tally + s.bonds[id]!.turnTally;
+    expect(total('seed')).toBe(1); // 강가 채집
+    expect(total('artisan')).toBe(-1); // 아무것도 하지 않음
   });
 
   it('사건 선택지도 한 항목: 모라의 제안을 미루면 모라 −1', () => {
     let s = springGame('bond-event');
     expect(applyCommand(ch1, s, { type: 'debug', debug: { op: 'forceEvent', eventId: 'mora_proposal' } })).toBeUndefined();
-    const before = s.bonds['artisan']!.tally;
+    const before = s.bonds['artisan']!.turnTally;
     s = choose(ch1, s, 'later');
-    expect(s.bonds['artisan']!.tally).toBe(before - 1);
+    expect(s.bonds['artisan']!.turnTally).toBe(before - 1);
   });
 });
 
@@ -82,6 +85,58 @@ describe('판정', () => {
     expect(s.bonds['seed']).toMatchObject({ level: 'normal', tally: 2 });
   });
 
+  it('1년차 달 턴은 그 달 셈의 부호만 창 셈에 넣고, 계절 턴은 셈 그대로 (S2-c2)', () => {
+    const s = springGame('bond-sign');
+    s.bonds['seed']!.turnTally = 3;
+    s.bonds['hunt_leader']!.turnTally = -2;
+    judge(s); // 3월: 판정 달이 아니다 — 창 셈만 쌓인다
+    expect(s.bonds['seed']).toMatchObject({ tally: 1, turnTally: 0 });
+    expect(s.bonds['hunt_leader']!.tally).toBe(-1);
+    const y2 = toFirstSeason();
+    y2.bonds['seed']!.turnTally = 3;
+    y2.bonds['seed']!.level = 'hurt';
+    settleBonds(ch1, y2, []);
+    expect(y2.bonds['seed']!.level).toBe('normal');
+    const y2b = toFirstSeason();
+    y2b.bonds['seed']!.level = 'normal';
+    y2b.bonds['seed']!.turnTally = 3;
+    const th3 = tweakDef((d) => (d.balance.bonds.stepThreshold = 3));
+    settleBonds(th3, y2b, []);
+    expect(y2b.bonds['seed']!.level).toBe('follow');
+  });
+
+  it('한 판정에 오르는 사람 상한: 창 셈 큰 순 → 받아들여진 횟수 순, 걸치는 동점은 모두 그대로, 내려가는 쪽은 상한 없음 (S2-c2)', () => {
+    // 문턱 1 · 상한 1로 둔다 (기본값과 무관하게)
+    const cap1 = tweakDef((d) => { d.balance.bonds.maxRisePerJudgment = 1; d.balance.bonds.stepThreshold = 1; });
+    const at = (f: (s: GameState) => void) => {
+      const s = atMay(springGame('bond-cap'));
+      f(s);
+      settleBonds(cap1, s, []);
+      return Object.fromEntries(Object.entries(s.bonds).map(([k, b]) => [k, b.level]));
+    };
+    // 셈이 큰 쪽만 오른다. 내려가는 쪽은 둘 다
+    expect(at((s) => { s.bonds['seed']!.tally = 3; s.bonds['elder']!.tally = 2; s.bonds['hunt_leader']!.tally = -1; s.bonds['artisan']!.tally = -2; }))
+      .toEqual({ elder: 'normal', hunt_leader: 'hurt', seed: 'follow', artisan: 'hurt' });
+    // 셈이 같으면 미는 카드가 더 받아들여진 쪽
+    expect(at((s) => { s.bonds['seed']!.tally = 2; s.bonds['elder']!.tally = 2; s.bonds['elder']!.pushTaken = 3; s.bonds['seed']!.pushTaken = 1; }).elder).toBe('follow');
+    // 그래도 같으면 둘 다 그대로
+    const tie = at((s) => { s.bonds['seed']!.tally = 2; s.bonds['elder']!.tally = 2; });
+    expect([tie['seed'], tie['elder']]).toEqual(['normal', 'normal']);
+    // 이미 믿음인 자리는 자리를 차지하지 않는다
+    expect(at((s) => { s.bonds['seed']!.level = 'trust'; s.bonds['seed']!.tally = 5; s.bonds['elder']!.tally = 1; }).elder).toBe('follow');
+  });
+
+  it('미는 카드를 고르면 그 자리의 받아들여진 횟수가 오르고, 판정 뒤 0', () => {
+    let s = springGame('bond-push-taken');
+    const uid = s.work.advice.find((x) => x.personId === 'asha')!.policyUid!;
+    const slot = findPolicy(ch1, s.work.candidates.find((x) => x.uid === uid)!.policyId).slot;
+    const uids = slot === 'food' ? [uid, idleUid(ch1, s)] : slot === 'village' ? [foodCandidate(ch1, s).uid, uid] : [uid];
+    s = run(ch1, s, { type: 'choosePlan', uids });
+    expect(s.bonds['seed']!.pushTaken).toBe(1);
+    // 아샤 말고 다른 자리는 그대로 (미는 카드가 서로 다르다)
+    expect(s.bonds['artisan']!.pushTaken).toBe(0);
+  });
+
   it('계절 턴은 철 정산마다 판정한다', () => {
     const s = toFirstSeason();
     expect(isJudgeTurn(ch1, s)).toBe(true);
@@ -104,7 +159,7 @@ describe('판정', () => {
     const s = springGame('bond-effect');
     applyEffects(runCtx(ch1, s), [{ type: 'bond', seat: 'elder', step: 1 }, { type: 'bond', seat: 'seed', tally: 1 }]);
     expect(s.bonds['elder']!.level).toBe('follow');
-    expect(s.bonds['seed']!.tally).toBe(1);
+    expect(s.bonds['seed']!.turnTally).toBe(1);
     expect(allTrue(ch1, s, [{ type: 'bond', seat: 'elder', level: ['follow', 'trust'], since: { max: 0 } }])).toBe(true);
     expect(allTrue(ch1, s, [{ type: 'bond', seat: 'elder', level: ['trust'] }])).toBe(false);
   });
@@ -203,15 +258,37 @@ describe('미는 카드 (Q2)', () => {
     expect(new Set(advice.map((a) => a.policyUid)).size).toBe(advice.length);
   });
 
-  it('관계가 보통이 아니면 관계 대사, 등 돌림이 길면 행동 한 줄', () => {
+  it('어느 단계든 카드 조언이 기본, 관계 대사는 단계가 바뀐 바로 다음 턴에만, 등 돌림이 길면 행동 한 줄 (S2-c2)', () => {
     const s = springGame('bond-line2');
+    const line = (id: string) => buildAdvice(ch1, s).find((x) => x.personId === id)!.line.key;
+    // 믿음이어도 바뀐 지 오래면 카드 조언
     s.bonds['hunt_leader']!.level = 'trust';
+    expect(line('rokan').startsWith('advice.')).toBe(true);
+    // 지난 턴에 바뀌었으면 관계 대사
+    s.bonds['hunt_leader']!.changedAt = s.turn - 1;
+    expect(line('rokan')).toBe('bond.hunt_leader.trust');
+    // 그 다음 턴부터는 다시 카드 조언
+    s.bonds['hunt_leader']!.changedAt = s.turn - 2;
+    expect(line('rokan').startsWith('advice.')).toBe(true);
+    // 등 돌림에 한 판정 더 머물면 늘 행동 한 줄
     s.bonds['elder']!.level = 'turned';
     s.bonds['elder']!.stayed = 1;
-    const a = buildAdvice(ch1, s);
-    expect(a.find((x) => x.personId === 'rokan')!.line.key).toBe('bond.hunt_leader.trust');
-    expect(a.find((x) => x.personId === 'kern')!.line.key).toBe('bond.elder.turned.act');
-    expect(a.find((x) => x.personId === 'asha')!.line.key.startsWith('advice.')).toBe(true);
+    s.bonds['elder']!.changedAt = s.turn - 5;
+    expect(line('kern')).toBe('bond.elder.turned.act');
+    s.bonds['elder']!.stayed = 0;
+    expect(line('kern').startsWith('advice.')).toBe(true);
+  });
+
+  it('판정으로 단계가 바뀌면 다음 턴 조언 칸에 관계 대사가 나온다', () => {
+    let s = springGame('bond-next');
+    playTurns(ch1, s, firstChoice, 2);
+    applyCommand(ch1, s, { type: 'nextMonth' });
+    s.bonds['seed']!.tally = 5;
+    s = pick(ch1, s, 'river_gather');
+    while (s.step === 'decision') s = choose(ch1, s, s.work.decision!.kind === 'leftover' ? 'abandon' : ch1.content.events.find((e) => e.id === (s.work.decision as { eventId: string }).eventId)!.options[0]!.id);
+    expect(s.bonds['seed']!.changedAt).toBe(s.turn);
+    applyCommand(ch1, s, { type: 'nextMonth' });
+    if (s.step === 'policy') expect(s.work.advice.find((x) => x.personId === 'asha')!.line.key).toBe('bond.seed.follow');
   });
 });
 
@@ -230,7 +307,25 @@ describe('세이브 · 재현', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.state.saveVersion).toBe(SAVE_VERSION);
-    for (const st of ch1.seats) expect(r.state.bonds[st.id]).toMatchObject({ level: 'normal', tally: 0, seatedSince: 1, warnings: 0, stayed: 0 });
+    for (const st of ch1.seats) expect(r.state.bonds[st.id]).toMatchObject({ level: 'normal', tally: 0, turnTally: 0, pushTaken: 0, seatedSince: 1, warnings: 0, stayed: 0 });
+  });
+
+  it('v12 세이브 → v13: 턴 셈 · 받아들여진 횟수 0, 창 셈은 부호만', () => {
+    const s = springGame('bond-v13');
+    playTurns(ch1, s, firstChoice, 1);
+    const file = JSON.parse(serialize(s)) as { saveVersion: number; state: { saveVersion: number; bonds: Record<string, Record<string, unknown>> } };
+    file.saveVersion = 12;
+    file.state.saveVersion = 12;
+    for (const b of Object.values(file.state.bonds)) {
+      delete b['turnTally'];
+      delete b['pushTaken'];
+      delete b['changedAt'];
+    }
+    file.state.bonds['seed']!['tally'] = 4;
+    const r = deserialize(JSON.stringify(file), ch1);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.state.bonds['seed']).toMatchObject({ tally: 1, turnTally: 0, pushTaken: 0 });
   });
 
   it('같은 시드 · 같은 선택이면 관계도 같다', () => {

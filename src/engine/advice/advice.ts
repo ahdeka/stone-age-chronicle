@@ -2,7 +2,8 @@
 // 자리 정의 순서(어른 · 사냥 · 씨앗 · 손재주)로 조언자마다 미는 카드를 고른다:
 //   ① 후보 중 그 사람이 좋아하는 카드(좋아함 셈 +1)를 입장 점수 순으로, 앞사람이 이미 민 카드는 건너뛴다
 //   ② 좋아하는 카드가 없으면(또는 다 앞사람이 가져갔으면) 입장 점수 순 (앞사람 카드는 건너뜀)
-// 대사: 관계가 보통이면 미는 카드의 대사, 그 밖의 단계는 관계 대사(bond.<자리>.<단계>), 등 돌림이 길면 행동 한 줄.
+// 대사 (S2-c2): 어느 단계든 미는 카드의 조언 대사가 기본. 관계 대사(bond.<자리>.<단계>)는 단계가 바뀐 판정 바로 다음 턴에만
+// 조언 대사를 대신한다. 등 돌림이 길면(turnedSilentAfter) 행동 한 줄이 늘 대신한다 (조언을 하지 않는 것이 대가).
 // 난수를 쓰지 않는다.
 
 import type { Advice, AdvisorLine, BoundPolicy, ChapterDefinition, GameState, Line, Person } from '../types';
@@ -24,12 +25,13 @@ function specificity(l: AdvisorLine): number {
   return what * 3 + who + (l.when ? 0.5 : 0);
 }
 
-/** 관계 대사 키 (보통이 아니면). 보통이면 undefined → 미는 카드의 대사 */
-function bondLineKey(def: ChapterDefinition, state: GameState, seat: string): string | undefined {
+/** 관계 대사 키: 등 돌림이 길면 행동 한 줄, 단계가 바뀐 바로 다음 턴이면 그 단계의 대사. 그 밖은 undefined → 미는 카드의 대사 */
+export function bondLineKey(def: ChapterDefinition, state: GameState, seat: string): string | undefined {
   const b = state.bonds[seat];
-  if (!b || b.level === 'normal') return undefined;
+  if (!b) return undefined;
   if (b.level === 'turned' && b.stayed >= def.balance.bonds.turnedSilentAfter) return `bond.${seat}.turned.act`;
-  return `bond.${seat}.${b.level}`;
+  if (b.changedAt !== undefined && b.changedAt === state.turn - 1) return `bond.${seat}.${b.level}`;
+  return undefined;
 }
 
 function lineFor(def: ChapterDefinition, state: GameState, p: Person, c: BoundPolicy | undefined): Line {

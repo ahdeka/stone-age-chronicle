@@ -207,7 +207,18 @@ export const migrations: Record<number, Migration> = {
   /** v10 → v11 (S2-b): 이웃 상태와 세 과제의 점. 1년차 갈대호수 깃발을 이웃 상태로 옮긴다 (옛 깃발은 여기서만 읽는다) */
   10: (st, def) => migrateNeighbors(st, def),
   11: (st, def) => migrateBonds(st, def),
+  12: (st) => migrateBondTurn(st),
 };
+
+// ── v12 → v13 관계 셈 나누기 (S2-c2) ──
+
+/** turnTally · pushTaken = 0. 창 셈은 부호만 남긴다: v12의 1년차 창 셈은 항목 합이었고 달마다의 부호로 되살릴 수 없어서
+ *  (한 판정에 한 단계라 방향만 남기면 판정 결과는 같다. 크기는 오르는 사람 상한의 순서에만 쓰인다) */
+function migrateBondTurn(st: Rec): Rec {
+  const bonds = { ...((st['bonds'] ?? {}) as Record<string, Rec>) };
+  for (const [k, b] of Object.entries(bonds)) bonds[k] = { ...b, tally: Math.sign(Number(b['tally'] ?? 0)), turnTally: 0, pushTaken: 0 };
+  return { ...st, bonds };
+}
 
 // ── v11 → v12 조언자 관계 ──
 

@@ -2,8 +2,10 @@
 //
 // 셈: 고를 때마다(전략 · 연구 목표 · 사건 선택지) 자리의 좋아함이면 +1, 싫어함이면 −1 (한 항목에 한 사람 ±1까지,
 //     좋아함과 싫어함에 함께 걸리면 0). 큰 일은 한 항목.
-// 판정: 판정 창의 끝에 셈의 합이 문턱 이상이면 한 단계 위, −문턱 이하면 한 단계 아래 (한 번에 한 단계).
+// 판정: 판정 창의 끝에 창 셈이 문턱 이상이면 한 단계 위, −문턱 이하면 한 단계 아래 (한 번에 한 단계).
 //     판정 창 = 1년차 철의 석 달(철 끝 달 5 · 8 · 11 · 2월 정산), 계절 턴은 한 철(철 정산마다).
+//     창 셈 (S2-c2): 1년차 달 턴은 달마다 그 달 셈의 부호(+1 · 0 · −1)만 더하고, 계절 턴은 셈 그대로.
+//     한 판정에 오르는 사람은 balance.bonds.maxRisePerJudgment까지 (창 셈 → 미는 카드가 받아들여진 횟수 순, 걸치는 동점은 모두 그대로).
 // 경고 (warns 자리 = 어른): 창 안에 장작 부족 · 아프거나 다친 사람 · 위험한 카드를 고름 → 판정 때 +1 (창마다 최대 1),
 //     돌보기를 고르면 하나 지움. S2-c는 세기만 한다 (경고 뒤 죽음은 S2-d).
 // 1년 규칙: 자리에 앉은 지 1년이 안 된 조언자는 죽지 않는다 (죽음 효과 → 다침, 굶주림 쓰러짐에서 빠짐).
@@ -29,7 +31,7 @@ export interface BondItem {
 }
 
 export function freshBond(state: GameState, seatedSince: number, level: BondLevel = 'normal'): BondState {
-  return { level, since: state.turn, stayed: 0, warnings: 0, seatedSince, tally: 0 };
+  return { level, since: state.turn, stayed: 0, warnings: 0, seatedSince, tally: 0, turnTally: 0, pushTaken: 0 };
 }
 
 /** 그 자리에 앉은 살아 있는 사람 */
@@ -85,11 +87,30 @@ export function countChoice(def: ChapterDefinition, state: GameState, items: rea
     const b = state.bonds[seat.id];
     if (!b) continue;
     for (const it of items) {
-      b.tally += itemScore(seat, it);
+      b.turnTally += itemScore(seat, it);
       if (!seat.warns) continue;
       if (it.hint && RISKY.includes(it.hint)) b.warnSeen = true;
       if (it.category && def.balance.bonds.warn.careCategories.includes(it.category)) b.cared = true;
     }
+  }
+}
+
+/** 이번 턴 전략에 자리마다 민 카드가 들었으면 그 자리의 받아들여진 횟수 +1 (오르는 사람 상한의 같은 값 가르기) */
+export function countPushTaken(state: GameState, chosenUids: readonly Id[]): void {
+  for (const a of state.work.advice) {
+    if (!a.policyUid || !chosenUids.includes(a.policyUid)) continue;
+    const seat = state.people[a.personId]?.advisor?.seat;
+    const b = seat ? state.bonds[seat] : undefined;
+    if (b) b.pushTaken += 1;
+  }
+}
+
+/** 턴 정산: 이번 턴 셈을 창 셈에 넣는다 (1년차 달 턴은 부호만, 계절 턴은 그대로) */
+function closeTurnTally(state: GameState): void {
+  const month = state.work.turn.kind === 'month';
+  for (const b of Object.values(state.bonds)) {
+    b.tally += month ? Math.sign(b.turnTally) : b.turnTally;
+    b.turnTally = 0;
   }
 }
 
@@ -131,6 +152,7 @@ function setLevel(def: ChapterDefinition, state: GameState, seatId: Id, to: Bond
   b.level = to;
   b.since = state.turn;
   b.stayed = 0;
+  b.changedAt = state.turn;
   const name = personLabel(def, state, p);
   if (lines) pushPeopleLine(lines, { key: changeKey('line.bond', from, to), params: { name }, group: 'people' });
   return { month: state.month, monthId: monthDef(def, state).id, key: changeKey('chron.bond', from, to), params: { name } };
@@ -139,13 +161,15 @@ function setLevel(def: ChapterDefinition, state: GameState, seatId: Id, to: Bond
 /** 판정 (§C6.2): 판정 턴의 정산에서. 단계가 바뀐 자리의 연대기 줄을 돌려준다 */
 export function settleBonds(def: ChapterDefinition, state: GameState, lines: Line[]): ChronicleEntry[] {
   ensureBonds(def, state);
+  closeTurnTally(state);
   if (!isJudgeTurn(def, state)) return [];
   const th = def.balance.bonds.stepThreshold;
+  const rising = risers(def, state, th);
   const out: ChronicleEntry[] = [];
   for (const seat of def.seats) {
     const b = state.bonds[seat.id];
     if (!b) continue;
-    const step = b.tally >= th ? 1 : b.tally <= -th ? -1 : 0;
+    const step = b.tally >= th ? (rising.has(seat.id) ? 1 : 0) : b.tally <= -th ? -1 : 0;
     const to = moveLevel(b.level, step);
     if (to !== b.level) {
       const c = setLevel(def, state, seat.id, to, lines);
@@ -156,9 +180,30 @@ export function settleBonds(def: ChapterDefinition, state: GameState, lines: Lin
       if (b.cared) b.warnings = Math.max(0, b.warnings - 1);
     }
     b.tally = 0;
+    b.pushTaken = 0;
     delete b.warnSeen;
     delete b.cared;
     b.judgedAt = state.turn;
+  }
+  return out;
+}
+
+/** 이번 판정에 오르는 자리 (S2-c2): 문턱을 넘고 위 칸이 있는 자리 중 상한까지. 창 셈 큰 순 → 받아들여진 횟수 많은 순,
+ *  같은 무리가 상한에 걸치면 그 무리와 그 아래는 모두 그대로 */
+function risers(def: ChapterDefinition, state: GameState, th: number): Set<Id> {
+  const want = def.seats
+    .map((s) => ({ id: s.id, b: state.bonds[s.id] }))
+    .filter((x): x is { id: Id; b: BondState } => !!x.b && x.b.tally >= th && x.b.level !== 'trust');
+  const max = def.balance.bonds.maxRisePerJudgment;
+  if (max === undefined || want.length <= max) return new Set(want.map((x) => x.id));
+  want.sort((a, c) => c.b.tally - a.b.tally || c.b.pushTaken - a.b.pushTaken);
+  const out = new Set<Id>();
+  let i = 0;
+  while (i < want.length) {
+    const g = want.filter((x) => x.b.tally === want[i]!.b.tally && x.b.pushTaken === want[i]!.b.pushTaken);
+    if (out.size + g.length > max) break;
+    for (const x of g) out.add(x.id);
+    i += g.length;
   }
   return out;
 }
@@ -167,7 +212,7 @@ export function settleBonds(def: ChapterDefinition, state: GameState, lines: Lin
 export function applyBondEffect(def: ChapterDefinition, state: GameState, seatId: Id, step: number | undefined, tally: number | undefined, lines: Line[]): void {
   const b = state.bonds[seatId];
   if (!b) return;
-  if (tally) b.tally += tally;
+  if (tally) b.turnTally += tally;
   if (step) {
     const c = setLevel(def, state, seatId, moveLevel(b.level, step), lines);
     if (c) state.chronicle.push(c);

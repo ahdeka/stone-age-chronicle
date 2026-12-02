@@ -348,8 +348,15 @@ export interface BondState {
   warnings: number;
   /** 지금 사람이 이 자리에 앉은 달 (1년 규칙) */
   seatedSince: number;
-  /** 이번 판정 창(1년차 석 달, 계절 턴 한 철)의 셈: 좋아함 +1 · 싫어함 −1 · 작은 부탁 */
+  /** 이번 판정 창(1년차 석 달, 계절 턴 한 철)의 셈. 턴 정산에서 turnTally를 넣는다:
+   *  1년차 달 턴은 그 달 합의 부호(+1 · 0 · −1)만, 계절 턴은 합 그대로 (S2-c2) */
   tally: number;
+  /** 이번 턴의 셈: 좋아함 +1 · 싫어함 −1 · 작은 부탁 (세이브 v13) */
+  turnTally: number;
+  /** 이번 판정 창에 이 자리가 민 카드가 받아들여진 횟수 (오르는 사람 상한의 같은 값 가르기, S2-c2) */
+  pushTaken: number;
+  /** 판정 · 효과로 단계가 바뀐 턴 (관계 대사는 그 다음 턴에만, S2-c2). 자리 잇기는 바뀜이 아니다 */
+  changedAt?: number;
   /** 이번 판정 창에 경고할 일이 있었는가 / 돌보기를 골랐는가 (warns 자리) */
   warnSeen?: boolean;
   cared?: boolean;
