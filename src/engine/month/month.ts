@@ -14,6 +14,7 @@ import { ensureGoals, settleGoals } from '../goals/progress';
 import { ensureNeighbors } from '../world/neighbors';
 import { bondMonthEnd, countChoice, countPushTaken, ensureBonds, policyItem, researchItem, settleBonds, type BondItem } from '../people/bonds';
 import { dropUnavailableTarget, ensureTech, payCellCost, settleResearch } from '../tech/tech';
+import { arcEventChosen, openArcs, pickArcEvent, runArcScenes } from '../people/arcs';
 import { PHASES } from '../types';
 import { allTrue, firewoodDays, foodDays, matchPerson } from '../conditions/evaluate';
 import {
@@ -32,7 +33,7 @@ import { previewPlan } from '../policy/plan';
 import { findEvent, findPlace, findPolicy, monthDef, nextUid } from '../core/lookup';
 import { buildAdvice } from '../advice/advice';
 import { buildBriefing, resolveSceneSpec } from './briefing';
-import { briefingEventIds, markUsed, optionStatuses, personEventIds, pickEvent, villageEventIds } from '../events/events';
+import { bindActors, briefingEventIds, markUsed, optionStatuses, personEventIds, pickEvent, villageEventIds } from '../events/events';
 import { runActivity } from '../outcome/activity';
 import { band, laborUnits, living, population } from '../people/people';
 import { personLabel, pushPeopleLine } from '../people/names';
@@ -186,13 +187,13 @@ export function startTurn(def: ChapterDefinition, state: GameState): void {
 
 // ── 사건 ──
 
-function openEvent(def: ChapterDefinition, state: GameState, eventId: Id, slot: EventSlot, actors: Record<string, Id>): void {
+function openEvent(def: ChapterDefinition, state: GameState, eventId: Id, slot: EventSlot, actors: Record<string, Id>, arc?: Id): void {
   const ev = findEvent(def, eventId);
   markUsed(state, ev);
   state.work.events.push(ev.id);
   state.work.notable = true;
   if (slot !== 'briefing') state.work.lastEventPhase = state.work.phasesDone;
-  state.work.decision = { uid: nextUid(state, 'd'), kind: 'event', eventId, slot, actors };
+  state.work.decision = { uid: nextUid(state, 'd'), kind: 'event', eventId, slot, actors, ...(arc ? { arc } : {}) };
   currentReport(state).lines.push({ key: `event.${ev.id}.title`, group: 'event' });
   state.step = 'decision';
 }
@@ -402,6 +403,8 @@ export function chooseOption(def: ChapterDefinition, state: GameState, uid: Id, 
   if (st.option.narrative) applyNarrative(ctx, st.option.narrative);
   applyEffects(ctx, st.option.effects);
   if (st.option.activity) runActivity(ctx, st.option.activity);
+  // 줄기 사건: 단계가 넘어간다 (§C6.3)
+  if (d.arc) arcEventChosen(def, state, d.arc, optionId, st.option.arcNext);
 
   if (d.slot === 'briefing') {
     state.step = 'policy';
@@ -479,6 +482,8 @@ function runSeason(def: ChapterDefinition, state: GameState): void {
       const grew = t.stage > 0 ? silentMonth(def, state) : [];
       openReport(state, phase, resolveScene(def, state, w.weather[0] ?? ''), { weather: w.weather[0] ?? '', place: reportPlace(def, state), month: state.month });
       currentReport(state).lines.push(...grew);
+      // 줄기의 장면 · 화해 (첫 단계 서술 속, §C6.3)
+      if (t.stage === 0) runArcScenes(def, state, currentReport(state).lines);
       w.planIndex = 0;
       w.stepIndex = 0;
       w.stageSteps = false;
@@ -489,10 +494,16 @@ function runSeason(def: ChapterDefinition, state: GameState): void {
       if (runPlanSteps(def, state, phase)) return;
       w.stageSteps = true;
     }
-    // 한가운데: 인물 사건 창 (철마다 하나. 고르는 순서는 R3, §B5.1)
+    // 한가운데: 사건 자리 하나 (§C6.3): 줄기 사건이 우선순위로 먼저, 없으면 철 사건(인물 사건 scope 'person')
     if (phase === 'mid' && !w.villageChecked) {
       w.villageChecked = true;
-      if (eventRoom(def, state)) {
+      const room = eventRoom(def, state);
+      const arcPick = pickArcEvent(def, state, room, currentReport(state).lines, (id, base) => bindActors(def, state, findEvent(def, id), base));
+      if (arcPick) {
+        openEvent(def, state, arcPick.event, 'mid', arcPick.actors, arcPick.arc);
+        return;
+      }
+      if (room) {
         const picked = pickEvent(def, state, 'mid', personEventIds(def), runCtx(def, state).actors as Record<string, Id>);
         if (picked) {
           openEvent(def, state, picked.event.id, 'mid', picked.actors);
@@ -535,6 +546,8 @@ function runMonth(def: ChapterDefinition, state: GameState): void {
         weather: w.weather[w.phasesDone] ?? '',
         place: reportPlace(def, state),
       });
+      // 줄기의 장면 (1년차는 첫 단계 장면만, 상순 서술 속, §C6.3)
+      if (w.phasesDone === 0) runArcScenes(def, state, currentReport(state).lines);
       w.planIndex = 0;
       w.stepIndex = 0;
     }
@@ -619,6 +632,8 @@ function settle(def: ChapterDefinition, state: GameState): void {
   settleGoals(def, state, (key, params) => report.lines.push({ key, params, group: 'growth' }));
   // 조언자 관계 판정 (§C6.2): 판정 턴(1년차 철 끝 달, 계절 턴은 늘)에만. 바뀐 자리는 사람 한 줄과 연대기 한 줄
   const bondChron = settleBonds(def, state, report.lines);
+  // 줄기 열림 (§C6.3): 판정이 바꾼 관계로. 화면에는 보이지 않는다 (첫 단계가 다음 턴부터 나온다)
+  openArcs(def, state);
 
   // 결속이 낮은 채 넘긴 턴 (분열 판정): 달 턴 1, 계절 턴 1.5 — 결말 계수 3 = 석 달 또는 철 둘 (§B6.4)
   const low = state.cohesion < def.balance.cohesion.lowThreshold;

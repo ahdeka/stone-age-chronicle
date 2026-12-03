@@ -16,8 +16,9 @@ export function unusedBondTags(def: ChapterDefinition): { id: string; note: stri
 }
 
 /** S4a에서 본편으로 바꿀 시험용 콘텐츠 (trial 표시): 칸 · 전략 · 사건. 검증기의 오류 · 경고가 아니라 정보 목록이다 */
-export function trialContent(def: ChapterDefinition): { kind: 'tech' | 'policy' | 'event'; id: string; note: string }[] {
+export function trialContent(def: ChapterDefinition): { kind: 'tech' | 'policy' | 'event' | 'arc'; id: string; note: string }[] {
   return [
+    ...def.arcs.filter((a) => a.trial).map((a) => ({ kind: 'arc' as const, id: a.id, note: a.trial! })),
     ...def.tech.cells.filter((c) => c.trial).map((c) => ({ kind: 'tech' as const, id: c.id, note: c.trial! })),
     ...def.content.policies.filter((p) => p.trial).map((p) => ({ kind: 'policy' as const, id: p.id, note: p.trial! })),
     ...def.content.events.filter((e) => e.trial).map((e) => ({ kind: 'event' as const, id: e.id, note: e.trial! })),
@@ -74,10 +75,12 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
     tech: ids(def.tech.cells),
     neighbor: ids(def.neighbors),
     goal: ids(def.goals),
+    arc: ids(def.arcs),
   };
   const seatSet = new Set(def.seats.map((s) => s.id));
   // 프리셋에 있는 사람 (칸의 열쇠 사람 id, 자리 데이터)
   const presetPeople = new Set(def.presets.flatMap((pr) => pr.people.map((pp) => pp.id)));
+  const namedPeople = new Set(def.presets.flatMap((pr) => pr.people.filter((p) => p.named !== undefined).map((p) => p.id)));
   const needPerson = (id: string, where: string) => {
     if (!presetPeople.has(id)) err(where, `없는 사람 id: ${id}`);
   };
@@ -170,6 +173,12 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
         return;
       case 'goal':
         return need('goal', c.id, where);
+      case 'arc': {
+        need('arc', c.id, where);
+        const a = def.arcs.find((x) => x.id === c.id);
+        for (const st of c.stage ?? []) if (a && !a.stages.some((x) => x.id === st)) err(where, `${c.id}에 없는 단계: ${st}`);
+        return;
+      }
       case 'bond':
         if (!seatSet.has(c.seat)) err(where, `없는 자리: ${c.seat}`);
         for (const l of c.level ?? []) if (!BOND_LEVEL_SET.has(l)) err(where, `없는 관계 단계: ${l}`);
@@ -433,6 +442,69 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
   // 사건 검사 전에 모든 방침·사건의 예약과 풀을 모아 둔다 (위에서 방침은 끝남; 사건 안의 예약을 먼저 훑는다)
   for (const ev of def.content.events) for (const o of ev.options) effects(o.effects, `event.${ev.id}.${o.id}`);
   for (const ev of def.content.events) checkEvent(ev);
+  checkArcs();
+
+  /** 줄기 (DESIGN.md §C6.3, S2-d): 단계 · 사건 · 문장 · 다음 단계가 있다, 단계 깃발은 세운 깃발로 센다,
+   *  등 돌림 줄기는 되돌릴 길(close)이 있다, 사건 단계는 밀렸을 때의 장면(passed)이 있다, 줄기 사건(scope 'arc')은 어느 단계에 쓰인다 */
+  function checkArcs(): void {
+    dupCheck('arcs', def.arcs);
+    const arcEvents = new Set<string>();
+    for (const a of def.arcs) {
+      const w = `arc.${a.id}`;
+      dupCheck(w, a.stages);
+      if (a.stages.length === 0) err(w, '단계가 없다');
+      if (a.seat && !seatSet.has(a.seat)) err(w, `없는 자리: ${a.seat}`);
+      conds(a.opens, w);
+      if (a.opens.length === 0) err(w, '열림 조건이 없다');
+      if (a.kind === 'turned' && !a.close) err(w, '등 돌림 줄기에 되돌릴 길(close)이 없다 (arcs.md §0.4)');
+      if (a.close) {
+        conds(a.close.when, `${w}.close`);
+        str(a.close.text, `${w}.close`);
+        effects(a.close.effects, `${w}.close`);
+      }
+      const stageIds = new Set(a.stages.map((s) => s.id));
+      const nextOk = (n: string | undefined, where: string) => {
+        if (n !== undefined && n !== 'end' && !stageIds.has(n)) err(where, `없는 단계: ${n}`);
+      };
+      for (const s of a.stages) {
+        const sw = `${w}.${s.id}`;
+        conds(s.when, sw);
+        effects(s.effects, sw);
+        nextOk(s.next, sw);
+        for (const f of s.flags ?? []) flagsSet.add(f);
+        for (const id of Object.values(s.people ?? {})) if (!namedPeople.has(id)) err(sw, `장면의 사람이 이름 있는 사람이 아니다: ${id}`);
+        if (s.chronicle) str(s.chronicle, sw);
+        if (s.type === 'scene') {
+          if (!s.text) err(sw, '장면 단계에 문장(text)이 없다');
+          else str(s.text, sw);
+          if (s.event) err(sw, '장면 단계에 사건이 있다');
+        } else {
+          if (!s.event) {
+            err(sw, '사건 단계에 사건(event)이 없다');
+            continue;
+          }
+          need('event', s.event, sw);
+          arcEvents.add(s.event);
+          const ev = def.content.events.find((e) => e.id === s.event);
+          if (ev && ev.scope !== 'arc') err(sw, `줄기 사건은 scope 'arc'여야 한다: ${s.event}`);
+          if (ev && !ev.slots.includes('mid')) err(sw, `줄기 사건은 한가운데(mid)에 열린다: ${s.event}`);
+          for (const o of ev?.options ?? []) nextOk(o.arcNext, `${sw}.${o.id}`);
+          if (!s.passed) err(sw, '사건 단계에 밀렸을 때의 장면(passed)이 없다 (arcs.md §0.2)');
+          else {
+            str(s.passed.text, `${sw}.passed`);
+            effects(s.passed.effects, `${sw}.passed`);
+            nextOk(s.passed.next, `${sw}.passed`);
+            for (const f of s.passed.flags ?? []) flagsSet.add(f);
+          }
+        }
+      }
+    }
+    for (const ev of def.content.events) {
+      if (ev.scope === 'arc' && !arcEvents.has(ev.id)) warn(`event.${ev.id}`, '어느 줄기 단계에도 쓰이지 않는다 (도달 불가)');
+      if (ev.scope !== 'arc' && arcEvents.has(ev.id)) err(`event.${ev.id}`, "줄기 단계의 사건인데 scope가 'arc'가 아니다");
+      for (const o of ev.options) if (o.arcNext !== undefined && ev.scope !== 'arc') err(`event.${ev.id}.${o.id}`, "arcNext는 줄기 사건(scope 'arc')에서만 쓴다");
+    }
+  }
 
   for (const k of def.knowledge) effects(k.grantEffects, `knowledge.${k.id}`);
   /** 달 턴에 나오고, 철·달 조건이 1년차 4~2월 중 하나와 맞는가 (맨 위 조건만 본다) */
@@ -753,7 +825,6 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
   }
   // 조언자 자리 (§C6.1, 이름표의 맡은 일): 자리마다 맡은 일 문자열, 처음 사람과 곁의 사람은 프리셋에 있고 이름 있는 사람
   dupCheck('seats', def.seats);
-  const namedPeople = new Set(def.presets.flatMap((pr) => pr.people.filter((p) => p.named !== undefined).map((p) => p.id)));
   const seatIds = new Set(def.seats.map((s) => s.id));
   for (const s of def.seats) {
     const w = `seat.${s.id}`;

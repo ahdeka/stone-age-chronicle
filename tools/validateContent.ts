@@ -16,7 +16,7 @@ for (const [id, entry] of Object.entries(chapters)) {
   // 정보: S4a에서 바꿀 시험용 콘텐츠 (오류 · 경고 수에 넣지 않는다)
   const trials = trialContent(entry.definition);
   if (trials.length > 0) {
-    console.log(`\n정보 [${id}] S4a에서 바꿀 시험용 콘텐츠 ${trials.length}개:`);
+    console.log(`\n정보 [${id}] S4a · S4b에서 바꿀 시험용 콘텐츠 ${trials.length}개:`);
     for (const t of trials) console.log(`  info  ${t.kind}.${t.id}: ${t.note}`);
   }
   // 정보: 쓰는 곳이 없는 관계 태그 (좋아함 · 싫어함에만 있고 아직 어떤 선택에도 붙지 않음)

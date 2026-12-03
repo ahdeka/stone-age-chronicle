@@ -12,5 +12,6 @@
  *  10: S2-a — 이름 체계(이름은 핵심 인물 10명만: Person.named, Person.name 없앰, 사람 · 자리 · 사건 id 새 이름), 관계(bonds) · 이웃(neighbors) · 과제 점(goals) 자리
  *  11: S2-b — 이웃 상태(neighbors: 만남 · 사이 · 은혜 · 원한, 1년차 갈대호수 깃발을 옮김) · 세 과제의 점(goals: points · at · reached · path)
  *  12: S2-c — 조언자 관계(bonds: 단계 · 머문 판정 · 경고 · 자리에 앉은 달 · 판정 창 셈), 자리 잇기
- *  13: S2-c2 — 관계 셈을 턴 셈(turnTally)과 창 셈으로 나눔(1년차는 달마다 부호), 미는 카드가 받아들여진 횟수(pushTaken), 단계가 바뀐 턴(changedAt) */
-export const SAVE_VERSION = 13;
+ *  13: S2-c2 — 관계 셈을 턴 셈(turnTally)과 창 셈으로 나눔(1년차는 달마다 부호), 미는 카드가 받아들여진 횟수(pushTaken), 단계가 바뀐 턴(changedAt)
+ *  14: S2-d-1 — 줄기 상태(arcs: 다음 단계 · 기다린 턴 · 열린 턴 · 밀린 철 수 · 지나간 단계 · 어떻게 끝났나), 사건 결정의 줄기(work.decision.arc) */
+export const SAVE_VERSION = 14;

@@ -176,7 +176,8 @@ export interface Advice {
 }
 
 export type Decision =
-  | { uid: Id; kind: 'event'; eventId: Id; slot: EventSlot; actors: Record<string, Id> }
+  /** arc: 줄기 사건 단계면 그 줄기 (선택하면 단계가 넘어간다) */
+  | { uid: Id; kind: 'event'; eventId: Id; slot: EventSlot; actors: Record<string, Id>; arc?: Id }
   | { uid: Id; kind: 'leftover'; kg: number };
 
 /** 턴 종류 (DESIGN.md §B2): 1년차는 한 달 한 턴, 2년차부터 한 철 한 턴 */
@@ -329,11 +330,21 @@ export interface ResearchState {
   carry: number;
 }
 
+/** 줄기 상태 (DESIGN.md §C6.3, 세이브 v14). 열린 줄기만 있다 (열리기 전에는 없음) */
 export interface ArcState {
+  /** 다음에 나올 단계 (끝났으면 마지막으로 지나간 단계) */
   stage: Id;
+  /** stage가 기다리기 시작한 턴 (줄기가 열린 턴 · 앞 단계가 지나간 턴) */
   since: number;
-  history: { stage: Id; option: Id; month: number }[];
+  /** 줄기가 열린 턴 */
+  opened: number;
+  /** 지금 단계의 사건이 한가운데 자리를 다른 것에 내준 철 수 (balance.arcs.pushLimit를 넘으면 장면 변형으로 지나간다) */
+  pushed: number;
+  /** 지나간 단계: option = 고른 선택지 id · 'scene'(장면) · 'passed'(밀려서 장면 변형) */
+  history: { stage: Id; option: Id; month: number; turn: number }[];
   ended?: boolean;
+  /** 어떻게 끝났나: end = 마지막 단계까지 · reconcile = 되돌릴 길로 닫힘 (화해) */
+  closedBy?: 'end' | 'reconcile';
 }
 
 /** 조언자 관계 5단계 (DESIGN.md §C6.2): 믿음 · 따름 · 보통 · 서운함 · 등 돌림 */
@@ -427,7 +438,7 @@ export interface GameState {
   tech: Record<Id, TechCellState>;
   /** 연구 목표와 넘긴 몫 (DESIGN.md §C3, 세이브 v8) */
   research: ResearchState;
-  /** 인물 이야기 줄기 (DESIGN.md §B5.2, 세이브 v6). R3에서 채운다 */
+  /** 인물 이야기 줄기 (DESIGN.md §C6.3, 세이브 v14 모양). 줄기 id → 상태, 열린 줄기만 */
   arcs: Record<Id, ArcState>;
   /** 조언자 자리마다 관계 (세이브 v10, S2-c에서 채운다) */
   bonds: Record<Id, BondState>;

@@ -70,6 +70,8 @@ export type Condition =
   | { type: 'neighbor'; id: Id; met?: boolean; standing?: NeighborStanding[]; favor?: NumRange; grudge?: NumRange }
   /** 조언자 관계 (§C6.2): 그 자리의 단계, since = 그 단계에 머문 판정 수. 자리가 비었으면 거짓 */
   | { type: 'bond'; seat: Id; level?: BondLevel[]; since?: NumRange }
+  /** 줄기 (DESIGN.md §C6.3, S2-d): 열렸는가(open), 다음에 나올 단계(stage), 끝났는가(ended) · 어떻게 끝났나(closedBy) */
+  | { type: 'arc'; id: Id; open?: boolean; stage?: Id[]; ended?: boolean; closedBy?: ('end' | 'reconcile')[] }
   /** 세 과제 (§C5.1): 켜진 점 수 */
   | ({ type: 'goal'; id: Id } & NumRange)
   /** 지금 턴 종류 (달 / 철). 두 턴에 다 나오는 전략(turn 'any')이 걸음을 가를 때 */

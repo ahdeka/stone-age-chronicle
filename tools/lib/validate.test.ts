@@ -186,6 +186,36 @@ describe('콘텐츠 검증기', () => {
   });
 });
 
+describe('줄기 (S2-d-1)', () => {
+  it('1장 줄기는 오류 · 경고가 없다', () => {
+    expect(msgs(ch1).filter((x) => x.includes(':arc.'))).toEqual([]);
+  });
+
+  it('되돌릴 길 없는 등 돌림 줄기 · passed 없는 사건 단계 · scope가 arc가 아닌 사건 · 없는 다음 단계 · 쓰이지 않는 줄기 사건을 잡는다', () => {
+    const def = tweakDef((d) => {
+      d.content.events.push({ ...structuredClone(d.content.events.find((e) => e.id === 'season_fireside')!), id: 'orphan_arc_ev', scope: 'arc' });
+      d.arcs.push({
+        id: 'bad',
+        kind: 'turned',
+        seat: 'artisan',
+        opens: [{ type: 'bond', seat: 'artisan', level: ['turned'], since: { min: 2 } }],
+        stages: [
+          { id: 'a', type: 'event', event: 'season_fireside', next: 'nowhere' },
+          { id: 'b', type: 'scene', text: 'arc.no_such_text', when: [{ type: 'flag', id: 'bad_flag_never' }] },
+        ],
+      });
+    });
+    const m = msgs(def);
+    expect(m).toContain('error:arc.bad:등 돌림 줄기에 되돌릴 길(close)이 없다 (arcs.md §0.4)');
+    expect(m).toContain('error:arc.bad.a:사건 단계에 밀렸을 때의 장면(passed)이 없다 (arcs.md §0.2)');
+    expect(m).toContain("error:arc.bad.a:줄기 사건은 scope 'arc'여야 한다: season_fireside");
+    expect(m).toContain('error:arc.bad.a:없는 단계: nowhere');
+    expect(m).toContain('error:arc.bad.b:문자열 없음: arc.no_such_text');
+    expect(m).toContain('warn:event.orphan_arc_ev:어느 줄기 단계에도 쓰이지 않는다 (도달 불가)');
+    expect(m.some((x) => x.includes('세우지 않는 깃발: bad_flag_never'))).toBe(true);
+  });
+});
+
 describe('서술이 빈 순', () => {
   it('마을 서술에 맞는 변형이 없는 계절을 잡는다', () => {
     const n = {

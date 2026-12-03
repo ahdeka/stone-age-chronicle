@@ -173,6 +173,15 @@ export function evaluate(def: ChapterDefinition, state: GameState, c: Condition,
       if (c.since && !inRange(b.stayed, c.since)) return false;
       return true;
     }
+    case 'arc': {
+      const a = state.arcs[c.id];
+      if (c.open !== undefined && !!a !== c.open) return false;
+      if ((c.stage || c.ended !== undefined || c.closedBy) && !a) return false;
+      if (a && c.stage && (a.ended || !c.stage.includes(a.stage))) return false;
+      if (a && c.ended !== undefined && !!a.ended !== c.ended) return false;
+      if (a && c.closedBy && (!a.closedBy || !c.closedBy.includes(a.closedBy))) return false;
+      return true;
+    }
     case 'research': {
       const t = state.research?.target;
       const kind = t === undefined ? 'none' : t === 'rest' ? 'rest' : 'cell';

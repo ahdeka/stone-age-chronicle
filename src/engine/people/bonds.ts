@@ -169,7 +169,9 @@ export function settleBonds(def: ChapterDefinition, state: GameState, lines: Lin
   for (const seat of def.seats) {
     const b = state.bonds[seat.id];
     if (!b) continue;
-    const step = b.tally >= th ? (rising.has(seat.id) ? 1 : 0) : b.tally <= -th ? -1 : 0;
+    // 믿음 유지 규칙 (S2-d 안 (다), 손잡이 balance.bonds.trustKeep): 믿음인 자리는 창 셈이 0 이하면 따름으로
+    const keep = def.balance.bonds.trustKeep && b.level === 'trust' && b.tally <= 0 && b.tally > -th;
+    const step = b.tally >= th ? (rising.has(seat.id) ? 1 : 0) : b.tally <= -th || keep ? -1 : 0;
     const to = moveLevel(b.level, step);
     if (to !== b.level) {
       const c = setLevel(def, state, seat.id, to, lines);

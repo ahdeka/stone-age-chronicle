@@ -241,6 +241,21 @@ export interface GameRecord {
   snapshot?: Snapshot;
   /** 조언자 관계 (S2-c) */
   bonds: BondRecord;
+  /** 줄기 (S2-d) */
+  arcs: ArcRecord;
+}
+
+/** 줄기 기록 (S2-d): 열린 턴, 1년차(달 턴)에 나온 장면, 밀려서 장면 변형으로 지나간 단계, 화해로 닫힘.
+ *  reach: 관계 줄기 열림 조건(믿음 · 등 돌림에 두 판정 머묾)에 닿은 첫 턴 — 줄기 콘텐츠가 없는 자리 · 종류도 잰다 */
+export interface ArcRecord {
+  opened: Record<string, number>;
+  stagesShown: number;
+  passed: number;
+  reconciled: number;
+  y1Scenes: number;
+  /** 줄기마다 1년차(달 턴)에 첫 장면이 나온 턴 */
+  y1SceneTurn: Record<string, number>;
+  reach: Record<string, number>;
 }
 
 /** 조언자 관계 기록 (S2-c): 끝 단계, 판정 · 움직인 수, 처음 믿음 · 등 돌림에 닿은 턴, 조언자 죽음 (1년 안 죽음은 0이어야 한다) */
@@ -395,6 +410,7 @@ export function playGame(
       advisorDeaths: 0,
       protectedDeaths: 0,
     },
+    arcs: { opened: {}, stagesShown: 0, passed: 0, reconciled: 0, y1Scenes: 0, y1SceneTurn: {}, reach: {} },
   };
   let winterNo = 0;
   let inWinter = false;
@@ -511,6 +527,24 @@ export function playGame(
       }
     }
     if (def.seats.every((x) => s.bonds[x.id]?.level === 'trust')) rec.bonds.allTrustTurn ??= s.turn;
+    // 줄기 (S2-d)
+    for (const [id, a] of Object.entries(s.arcs)) {
+      rec.arcs.opened[id] ??= a.opened;
+      for (const h of a.history) {
+        if (h.turn !== s.turn) continue;
+        if (h.option === 'reconcile') rec.arcs.reconciled += 1;
+        else rec.arcs.stagesShown += 1;
+        if (h.option === 'passed') rec.arcs.passed += 1;
+        if (h.option === 'scene' && turnKind === 'month') {
+          rec.arcs.y1Scenes += 1;
+          rec.arcs.y1SceneTurn[id] ??= s.turn;
+        }
+      }
+    }
+    for (const x of def.seats) {
+      const b = s.bonds[x.id];
+      if (b && (b.level === 'trust' || b.level === 'turned') && b.stayed >= 2) rec.arcs.reach[`${x.id}.${b.level}`] ??= s.turn;
+    }
     onTurnEnd?.(s);
   }
   rec.ending = s.ending?.id ?? (population(s) === 0 ? 'extinct?' : 'running');
@@ -659,6 +693,28 @@ export function summarize(def: ChapterDefinition, recs: GameRecord[]) {
     villagePickRate,
     economy,
     bonds: bondSummary(def, recs),
+    arcs: arcSummary(def, recs),
+  };
+}
+
+/** 줄기 요약 (S2-d): 줄기마다 열린 판 비율 · 첫 열림 턴 p50, 관계 열림 조건에 닿은 판 비율(자리 × 믿음 · 등 돌림),
+ *  한 판의 열린 줄기 수 p50, 지나간 단계 가운데 밀려서 장면 변형으로 지나간 비율, 1년차 장면이 나온 판 비율 */
+export function arcSummary(def: ChapterDefinition, recs: GameRecord[]) {
+  const n = Math.max(1, recs.length);
+  const rate = (f: (r: GameRecord) => number | undefined) => {
+    const ts = recs.map(f).filter((x): x is number => typeof x === 'number');
+    return { rate: ts.length / n, turnP50: ts.length ? pct(ts, 0.5) : null };
+  };
+  const shown = recs.reduce((a, r) => a + r.arcs.stagesShown, 0);
+  return {
+    opened: Object.fromEntries(def.arcs.map((a) => [a.id, rate((r) => r.arcs.opened[a.id])])),
+    reach: Object.fromEntries(def.seats.flatMap((x) => ['trust', 'turned'].map((k) => [`${x.id}.${k}`, rate((r) => r.arcs.reach[`${x.id}.${k}`])]))),
+    perGameP50: pct(recs.map((r) => Object.keys(r.arcs.opened).length), 0.5),
+    reachPerGameP50: pct(recs.map((r) => Object.keys(r.arcs.reach).length), 0.5),
+    passedShare: shown ? recs.reduce((a, r) => a + r.arcs.passed, 0) / shown : 0,
+    reconciled: recs.reduce((a, r) => a + r.arcs.reconciled, 0),
+    y1SceneGames: recs.filter((r) => r.arcs.y1Scenes > 0).length / n,
+    y1Scene: Object.fromEntries(def.arcs.map((a) => [a.id, rate((r) => r.arcs.y1SceneTurn[a.id])])),
   };
 }
 

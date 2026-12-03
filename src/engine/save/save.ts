@@ -208,7 +208,21 @@ export const migrations: Record<number, Migration> = {
   10: (st, def) => migrateNeighbors(st, def),
   11: (st, def) => migrateBonds(st, def),
   12: (st) => migrateBondTurn(st),
+  13: (st) => migrateArcs(st),
 };
+
+// ── v13 → v14 줄기 (S2-d-1) ──
+
+/** v13까지 arcs는 늘 비어 있었다 (R1 자리만 있었고 채운 곳이 없다). 혹시 있는 항목은 새 모양으로 채운다 */
+function migrateArcs(st: Rec): Rec {
+  const arcs = { ...((st['arcs'] ?? {}) as Record<string, Rec>) };
+  for (const [k, a] of Object.entries(arcs)) {
+    const since = Number(a['since'] ?? 0);
+    const history = Array.isArray(a['history']) ? (a['history'] as Rec[]).map((h) => ({ turn: Number(h['month'] ?? 0), ...h })) : [];
+    arcs[k] = { opened: since, pushed: 0, ...a, history };
+  }
+  return { ...st, arcs };
+}
 
 // ── v12 → v13 관계 셈 나누기 (S2-c2) ──
 

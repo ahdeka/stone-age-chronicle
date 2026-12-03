@@ -74,6 +74,21 @@ export const ch1Balance: ChapterBalance = {
     turnedSilentAfter: 1,
     // 경고: 가을 · 겨울에 장작 7일치 이하로 달을 넘김(소식 "장작이 모자라다"와 같은 선), 돌보기(care)로 하나 지움
     warn: { firewoodDays: 7, firewoodSeasons: ['autumn', 'winter'], careCategories: ['care'] },
+    // 믿음 유지 규칙 (S2-d 안 (다)): 기본 끔. sim --trust-keep로 켜서 잰다 (docs/plan/s2-d.md §1)
+    trustKeep: false,
+  },
+  /** 여러 턴 줄기 (§C6.3 · arcs.md §0, S2-d) */
+  arcs: {
+    // 한가운데 자리: ① 죽음 · 경고 → ② 등 돌림 → ③ 이웃 → ④ 믿음 → ⑤ 작은 부탁 → ⑥ 철 사건
+    rank: { warning: 1, turned: 2, neighbor: 3, trust: 4, favor: 5, season: 6 },
+    // "세 철 넘게 밀리면" 장면 변형으로
+    pushLimit: 3,
+    // 열린 턴의 다음 턴에 첫 단계 (단계 사이 보통 1~2철은 단계의 wait로)
+    defaultWait: 1,
+    // 1년차는 관계 줄기 1단계 장면까지만
+    monthTurnFirstSceneOnly: true,
+    // 연대기 후보: 관계 판정(직접 push)보다 약하고 지식(60)보다 낮게 — 그 턴에 큰 일이 없을 때만 남는다
+    chronicleImportance: 40,
   },
   stats: {
     'firewood.burnMul': 1,

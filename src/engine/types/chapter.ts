@@ -312,6 +312,50 @@ export interface NeighborDef {
   place?: Id;
 }
 
+/** 줄기의 종류 (DESIGN.md §C6.3): 우선순위가 종류에서 나온다 (balance.arcs.rank). warning = 죽음이 걸린 단계 · 경고 세기 */
+export type ArcKind = 'warning' | 'turned' | 'neighbor' | 'trust' | 'favor';
+
+/** 줄기의 단계 (DESIGN.md §C6.3, S2-d). event = 한가운데 사건(선택), scene = 진행 서술 속 장면(선택 없음, 한가운데 자리를 차지하지 않음) */
+export interface ArcStageDef {
+  id: Id;
+  type: 'event' | 'scene';
+  /** event 단계의 사건 (scope 'arc'). 주인공은 사건의 actor 'hero'로 묶인다 */
+  event?: Id;
+  /** scene 단계의 문장 키 ({name} = 주인공, people의 슬롯 이름) */
+  text?: string;
+  /** 장면 문장에 넣을 사람: 변수 이름 → 사람 id. 그 사람이 살아 있어야 단계가 나온다 */
+  people?: Record<string, Id>;
+  /** 단계가 나올 추가 조건 */
+  when?: Condition[];
+  /** 앞 단계(줄기가 열린 턴) 뒤 기다리는 턴 수. 없으면 balance.arcs.defaultWait */
+  wait?: number;
+  /** 단계가 지나가면 세우는 깃발 (뒤 단계 · 다른 줄기의 조건) */
+  flags?: Id[];
+  /** 장면 단계의 효과 (사건 단계는 선택지 효과) */
+  effects?: Effect[];
+  /** 연대기 후보 (그 턴에 더 큰 일이 없으면 남는다) */
+  chronicle?: string;
+  /** 다음 단계. 없으면 배열의 다음, 마지막이면 끝. 사건 단계는 선택지의 arcNext가 먼저다 */
+  next?: Id | 'end';
+  /** 사건 단계가 balance.arcs.pushLimit 철 넘게 밀리면 이 장면으로 짧게 지나간다 (필수) */
+  passed?: { text: string; effects?: Effect[]; flags?: Id[]; next?: Id | 'end' };
+}
+
+/** 여러 턴 줄기 (DESIGN.md §C6.3 · arcs.md, S2-d). 열리면 단계가 차례로 나오고, close 조건이 맞으면 화해 장면으로 닫힌다 */
+export interface StoryArcDef {
+  id: Id;
+  /** 시험용 콘텐츠: S4b에서 다듬는다 (검증기 정보 목록) */
+  trial?: string;
+  kind: ArcKind;
+  /** 주인공의 자리 (자리를 이은 사람이 줄기를 잇는다). 자리가 비면 줄기가 멈춘다 */
+  seat?: Id;
+  /** 줄기가 열리는 조건 (턴 정산에서, 관계 판정 뒤) */
+  opens: Condition[];
+  /** 되돌릴 길 (arcs.md §0.4): 맞으면 화해 장면으로 닫힌다. 등 돌림 줄기는 필수 (검증기) */
+  close?: { when: Condition[]; text: string; effects?: Effect[] };
+  stages: ArcStageDef[];
+}
+
 /** 자리에 앉지 않은 핵심 인물의 이름표 (2026-12-02): 맡은 일(role) 한 단어 + 관계(note, {who} = of의 이름) */
 export interface SeatMemberDef {
   person: Id;
@@ -523,8 +567,23 @@ export interface ChapterBalance {
     protectInjury: { default: Id; byCause: Record<Id, Id> };
     /** 등 돌림에 이만큼 판정을 머물면 대사 대신 행동 한 줄 */
     turnedSilentAfter: number;
+    /** 믿음 유지 규칙 (S2-d 안 (다), 손잡이): 켜면 믿음인 자리는 창 셈이 0 이하인 판정에서 따름으로 내려간다. 기본 끔 */
+    trustKeep?: boolean;
     /** 경고 셈 (warns 자리): 이 철들에 장작이 firewoodDays 이하로 달을 넘기면 경고. careCategories 전략을 고르면 경고 하나를 지움 */
     warn: { firewoodDays: number; firewoodSeasons: Id[]; careCategories: Id[] };
+  };
+  /** 여러 턴 줄기 (DESIGN.md §C6.3, S2-d) */
+  arcs: {
+    /** 한가운데 자리의 우선순위 (작을수록 먼저): 줄기 종류마다, season = 철 사건(인물 사건 scope 'person') */
+    rank: Record<ArcKind | 'season', number>;
+    /** 사건 단계가 이 철 수를 넘게 밀리면 장면 변형으로 지나간다 (arcs.md §0.2 "세 철 넘게") */
+    pushLimit: number;
+    /** 단계 사이 기본 기다림 (턴). 줄기가 열린 턴의 다음 턴에 첫 단계가 나오려면 1 */
+    defaultWait: number;
+    /** 달 턴(1년차)에 나올 수 있는 단계: 첫 단계, 장면만 (arcs.md §0.3) */
+    monthTurnFirstSceneOnly: boolean;
+    /** 장면 단계 연대기 후보의 중요도 */
+    chronicleImportance: number;
   };
   /** 기록용 연대기 기본 중요도 */
   /** goalImportance: 과제 점이 켜진 턴 (그 턴에 더 큰 일이 없으면 연대기 줄) */
@@ -585,6 +644,8 @@ export interface ChapterDefinition {
   bondTags?: { id: Id; note: string }[];
   /** 이웃 집단 (DESIGN.md §C7) */
   neighbors: NeighborDef[];
+  /** 여러 턴 줄기 (DESIGN.md §C6.3, S2-d) */
+  arcs: StoryArcDef[];
   /** 이름 체계 (2026-12-02): 이름 있는 사람 상한과, 글에 사람으로 나오면 안 되는 옛 이름 (검증기).
    *  retired: 어디에 나와도 오류. retiredWords: 보통 낱말이기도 한 옛 이름 — 사람 조사(이 · 가 · 은 · 는 · 와 · 과 · 에게 · 의)가 붙어 사람처럼 쓰일 때만 오류 */
   naming?: { maxNamed: number; retired: string[]; retiredWords: string[]; wordPhrases?: string[] };

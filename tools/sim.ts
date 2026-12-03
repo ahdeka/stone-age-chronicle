@@ -21,7 +21,9 @@ const baseDef = chapters[chapterId]!.definition;
 const bondThreshold = arg('bond-threshold', '');
 /** --bond-max-rise n | none: 한 판정에 오르는 사람 상한을 이 판에서만 바꾼다 (S2-c2 격자 측정) */
 const bondMaxRise = arg('bond-max-rise', '');
-const bonds = { ...baseDef.balance.bonds };
+/** --trust-keep: 믿음 유지 규칙 (S2-d 안 (다))을 이 판에서만 켠다 */
+const trustKeep = process.argv.includes('--trust-keep');
+const bonds = { ...baseDef.balance.bonds, ...(trustKeep ? { trustKeep: true } : {}) };
 if (bondThreshold) bonds.stepThreshold = Number(bondThreshold);
 if (bondMaxRise === 'none') delete bonds.maxRisePerJudgment;
 else if (bondMaxRise) bonds.maxRisePerJudgment = Number(bondMaxRise);
@@ -96,6 +98,11 @@ for (const seat of Object.keys(bs.end)) {
   const dist = order.filter((k) => bs.end[seat]![k]).map((k) => `${k} ${bs.end[seat]![k]}`).join(' · ');
   console.log(`  ${seat.padEnd(12)} 끝: ${dist} | 움직인 판정 ${f(bs.movedRate[seat]!)} | 처음 믿음 ${turnLabel(bs.firstTrust[seat]!.turnP50)} (${f(bs.firstTrust[seat]!.rate)}) · 처음 등 돌림 ${turnLabel(bs.firstTurned[seat]!.turnP50)} (${f(bs.firstTurned[seat]!.rate)})`);
 }
+const as = report.arcs;
+console.log(`
+줄기${trustKeep ? ' (믿음 유지 규칙 켬)' : ''} — 한 판 열린 줄기 p50 ${as.perGameP50} · 관계 열림 조건에 닿은 수 p50 ${as.reachPerGameP50} · 밀려 장면으로 지나감 ${f(as.passedShare)} · 화해 ${as.reconciled} · 1년차 장면이 나온 판 ${f(as.y1SceneGames)}`);
+for (const [id, v] of Object.entries(as.opened)) console.log(`  ${id.padEnd(14)} 열림 ${f(v.rate)} (첫 턴 p50 ${turnLabel(v.turnP50)}) · 1년차 첫 장면 ${f(as.y1Scene[id]!.rate)} (p50 ${turnLabel(as.y1Scene[id]!.turnP50)})`);
+console.log('  열림 조건 닿음 (자리.단계):', Object.entries(as.reach).map(([k, v]) => `${k} ${f(v.rate)}`).join(' · '));
 console.log('자세한 결과: sim-report.json');
 
 if (atMonth !== undefined) {

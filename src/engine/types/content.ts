@@ -145,6 +145,8 @@ export interface EventOption {
   narrative?: Id;
   /** 대가 문구 바꾸기: 조건이 맞는 첫 변형의 키를 event.<id>.opt.<선택지>.cost 대신 쓴다 (예: 결속이 이미 평소만큼이면 오르지 않는다, S1-e) */
   costVariants?: { when: Condition[]; key: string }[];
+  /** 줄기 사건(scope 'arc')에서 이 선택지를 고르면 넘어갈 단계 ('end' = 줄기 끝). 없으면 단계 정의의 next (S2-d) */
+  arcNext?: Id | 'end';
 }
 
 export type EventSlot = Phase | 'briefing';
@@ -155,8 +157,9 @@ export interface EventDef {
   trial?: string;
   /** policy: 방침의 eventWindow pool로만 / village: 어느 방침이든 마을 소식으로 / scheduled: 예약으로만
    *  / briefing: 월초에 조건이 맞으면 나온다 (예약 사건이 없을 때. 예: 애도)
-   *  / person: 계절 턴 한가운데의 인물 사건 창 (DESIGN.md §B5.1. 고르는 순서는 R3) */
-  scope: 'policy' | 'village' | 'scheduled' | 'briefing' | 'person';
+   *  / person: 계절 턴 한가운데의 인물 사건 창 (철 사건: 줄기 사건이 없을 때, DESIGN.md §C6.3)
+   *  / arc: 줄기의 사건 단계로만 (S2-d. 주인공은 actor 'hero') */
+  scope: 'policy' | 'village' | 'scheduled' | 'briefing' | 'person' | 'arc';
   slots: EventSlot[];
   when: Condition[];
   weight: number;

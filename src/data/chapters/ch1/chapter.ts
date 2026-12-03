@@ -5,6 +5,7 @@ import { ch1AdvisorLines, ch1BondTags, ch1Neighbors, ch1Seats, ch1Stances } from
 import { ch1AgeBands, ch1Balance } from './balance';
 import { ch1Briefing } from './briefing';
 import { ch1Goals } from './goals';
+import { ch1Arcs } from './arcs';
 import { ch1Months } from './calendar';
 import { ch1Events } from './events';
 import { ch1Narratives } from './narratives';
@@ -82,6 +83,7 @@ export const ch1: ChapterDefinition = {
   seats: ch1Seats,
   bondTags: ch1BondTags,
   neighbors: ch1Neighbors,
+  arcs: ch1Arcs,
   goals: ch1Goals,
   hooks: { villageNarrative: 'village_work' },
   globalMods: ch1GlobalMods,
