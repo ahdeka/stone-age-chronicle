@@ -24,7 +24,7 @@ import {
   openKind,
   openName,
 } from '../techText';
-import { StatusBar, type StatusMode } from './StatusBar';
+import { TopBand, type BandMode } from '../b/TopBand';
 import t from './tree.module.css';
 import u from '../ui.module.css';
 
@@ -76,7 +76,7 @@ interface Props {
   /** 전략 팝업에서 왔다 ("← 전략으로 돌아가기") */
   fromPlan: boolean;
   /** 판 위의 지표 바: 아래 화면과 같은 기준 (월초 상황은 지금 값, 진행 중은 월초 기준) */
-  barMode: StatusMode;
+  barMode: BandMode;
   onClose: () => void;
   /** 연구 목표를 바꾸는 명령 (S1-c "연구 목표로"). 없으면 보기만 한다 */
   send?: (c: Command) => void;
@@ -137,7 +137,7 @@ export function TechTree({ def, state, focus, fromPlan, barMode, onClose, send }
 
   return (
     <div className={t.overlay} role="dialog" aria-modal="true" aria-label={tr.t('ui.tree.title')} data-fit="tree">
-      <StatusBar def={def} state={state} mode={barMode} compact treeOn />
+      <TopBand def={def} state={state} mode={barMode} treeOn />
       <div className={t.head}>
         <h2 className={`${t.h2} ${u.serif}`}>{tr.t('ui.tree.title')}</h2>
         <span className={t.sum}>

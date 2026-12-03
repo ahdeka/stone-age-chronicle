@@ -1,7 +1,42 @@
-/* 글꼴 (CLAUDE.md M2 Q1): Noto Serif KR 400·600·700(서술, 제목), Noto Sans KR 400·500·700(UI).
- * 파일은 @fontsource/noto-serif-kr · @fontsource/noto-sans-kr 5.3.1의 korean · latin 묶음 woff2만 저장소에 넣었다
- * (npm 의존성 없이 회사망에서도 npm ci가 깨지지 않게). 라이선스: SIL Open Font License 1.1 (OFL.txt).
- * 같은 굵기 안에서는 나중에 선언한 면이 먼저 쓰인다: latin(범위 있음)이 라틴 글자를, korean(범위 없음)이 나머지를 맡는다. */
+/* 글꼴 (S3-B-a, 2026-12-03): 세 목소리 — 제목 Hahmlet 600·700, 이야기 Noto Serif KR 400·600, 정보·숫자 IBM Plex Sans KR 400·600.
+ * 파일은 @fontsource/hahmlet 5.3.0 · @fontsource/noto-serif-kr 5.3.1 · @fontsource/ibm-plex-sans-kr 5.3.0의 korean · latin 묶음 woff2만
+ * 저장소에 넣었다 (npm 의존성 없이, 실행 중 외부 요청 없음). 라이선스: SIL Open Font License 1.1 (OFL.txt).
+ * 같은 굵기 안에서는 나중에 선언한 면이 먼저 쓰인다: latin(범위 있음)이 라틴 글자를, korean(범위 없음)이 나머지를 맡는다.
+ * 뺀 것: Noto Sans KR 400·500·700, Noto Serif KR 700 (굵은 이야기 글은 600). */
+
+@font-face {
+  font-family: 'Hahmlet';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url(./hahmlet-korean-600-normal.woff2) format('woff2');
+}
+
+@font-face {
+  font-family: 'Hahmlet';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url(./hahmlet-latin-600-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+@font-face {
+  font-family: 'Hahmlet';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url(./hahmlet-korean-700-normal.woff2) format('woff2');
+}
+
+@font-face {
+  font-family: 'Hahmlet';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url(./hahmlet-latin-700-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
 
 @font-face {
   font-family: 'Noto Serif KR';
@@ -38,69 +73,35 @@
 }
 
 @font-face {
-  font-family: 'Noto Serif KR';
-  font-style: normal;
-  font-display: swap;
-  font-weight: 700;
-  src: url(./noto-serif-kr-korean-700-normal.woff2) format('woff2');
-}
-
-@font-face {
-  font-family: 'Noto Serif KR';
-  font-style: normal;
-  font-display: swap;
-  font-weight: 700;
-  src: url(./noto-serif-kr-latin-700-normal.woff2) format('woff2');
-  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
-}
-
-@font-face {
-  font-family: 'Noto Sans KR';
+  font-family: 'IBM Plex Sans KR';
   font-style: normal;
   font-display: swap;
   font-weight: 400;
-  src: url(./noto-sans-kr-korean-400-normal.woff2) format('woff2');
+  src: url(./ibm-plex-sans-kr-korean-400-normal.woff2) format('woff2');
 }
 
 @font-face {
-  font-family: 'Noto Sans KR';
+  font-family: 'IBM Plex Sans KR';
   font-style: normal;
   font-display: swap;
   font-weight: 400;
-  src: url(./noto-sans-kr-latin-400-normal.woff2) format('woff2');
+  src: url(./ibm-plex-sans-kr-latin-400-normal.woff2) format('woff2');
   unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
 }
 
 @font-face {
-  font-family: 'Noto Sans KR';
+  font-family: 'IBM Plex Sans KR';
   font-style: normal;
   font-display: swap;
-  font-weight: 500;
-  src: url(./noto-sans-kr-korean-500-normal.woff2) format('woff2');
+  font-weight: 600;
+  src: url(./ibm-plex-sans-kr-korean-600-normal.woff2) format('woff2');
 }
 
 @font-face {
-  font-family: 'Noto Sans KR';
+  font-family: 'IBM Plex Sans KR';
   font-style: normal;
   font-display: swap;
-  font-weight: 500;
-  src: url(./noto-sans-kr-latin-500-normal.woff2) format('woff2');
-  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
-}
-
-@font-face {
-  font-family: 'Noto Sans KR';
-  font-style: normal;
-  font-display: swap;
-  font-weight: 700;
-  src: url(./noto-sans-kr-korean-700-normal.woff2) format('woff2');
-}
-
-@font-face {
-  font-family: 'Noto Sans KR';
-  font-style: normal;
-  font-display: swap;
-  font-weight: 700;
-  src: url(./noto-sans-kr-latin-700-normal.woff2) format('woff2');
+  font-weight: 600;
+  src: url(./ibm-plex-sans-kr-latin-600-normal.woff2) format('woff2');
   unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
 }

@@ -12,7 +12,7 @@ import { Caret } from '../components/bits';
 import { decisionModel, DecisionPopup, hungerNow, turnUseText, winterChip } from '../components/Decision';
 import { ChipView, type Chip } from '../components/DecisionSheet';
 import { Portrait, SceneView } from '../components/SceneView';
-import { StatusBar } from '../components/StatusBar';
+import { TopBand } from '../b/TopBand';
 import { lineText, personText, personTitledText, shortDateText } from '../format';
 import { typedLines, typeSchedule, useClock } from '../hooks/useClock';
 import { useInView } from '../hooks/useInView';
@@ -52,7 +52,7 @@ export function SituationScreen({ def, state, send }: Props) {
 
   return (
     <div className={v.page}>
-      <StatusBar def={def} state={state} mode="live" />
+      <TopBand def={def} state={state} mode="live" />
       <div className={v.layout}>
         <main className={v.main}>
           <section className={`${v.hero} ${u.in} ${u.d1}`} onClick={clock.skip}>

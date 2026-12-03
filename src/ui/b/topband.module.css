@@ -1,0 +1,138 @@
+/* 공통 상단 띠 (B안, S3-B-a). 값은 docs/design/ui-b/html/1-situation.html의 header */
+
+.band {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  height: 54px;
+  padding: 0 16px 0 14px;
+  background: var(--band-glass);
+  border-bottom: 1px solid var(--bronze-line);
+  box-shadow: 0 1px 0 #000;
+  font-family: var(--font-sans);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+
+.brandText {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.tribe {
+  font-family: var(--font-title);
+  font-weight: 700;
+  font-size: var(--fs-body);
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.era {
+  font-size: var(--fs-xs);
+  color: var(--bronze-ink);
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+}
+
+.rule {
+  width: 1px;
+  height: 30px;
+  background: var(--bronze-soft);
+  flex: none;
+}
+
+.res {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-width: 0;
+}
+
+.basis {
+  font-size: var(--fs-xs);
+  color: var(--panel-muted);
+  white-space: nowrap;
+}
+
+.mid {
+  display: flex;
+  align-items: stretch;
+  align-self: stretch;
+  margin-left: auto;
+  min-width: 0;
+}
+
+.when {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+}
+
+.whenText {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.2;
+}
+
+.date {
+  font-family: var(--font-title);
+  font-weight: 600;
+  font-size: var(--fs-md);
+  white-space: nowrap;
+}
+
+.left {
+  font-size: var(--fs-xs);
+  color: var(--panel-muted);
+  white-space: nowrap;
+}
+
+.leftLast {
+  color: var(--warn-text);
+}
+
+.up {
+  margin-left: 6px;
+  font-size: var(--fs-xs);
+  color: var(--up);
+}
+
+.down {
+  margin-left: 6px;
+  font-size: var(--fs-xs);
+  color: var(--down);
+}
+
+/* 좁은 화면: 띠가 두 줄 (모바일 세로, 계획 §7) */
+@media (max-width: 1100px) {
+  .band {
+    height: auto;
+    min-height: 54px;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    padding: 6px 12px;
+  }
+
+  .res {
+    order: 3;
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+  }
+
+  .rule {
+    display: none;
+  }
+}

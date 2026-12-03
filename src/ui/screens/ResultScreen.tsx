@@ -5,7 +5,7 @@
 
 import { useEffect } from 'react';
 import { foodDays, population, totalKg, type Alert, type ChapterDefinition, type GameState, type LedgerLine, type PhaseReport, type Tier } from '../../engine';
-import { StatusBar, StepTrail } from '../components/StatusBar';
+import { TopBand } from '../b/TopBand';
 import { alertWhat, groupAlerts, lineText, resName, stepLabel } from '../format';
 import { useT } from '../i18n';
 import { crewSourceTest, foldRows, orderRows, recapOf, rowLabel, techSummary } from '../story';
@@ -155,9 +155,7 @@ export function ResultScreen({ def, state, onNext }: Props) {
 
   return (
     <div className={r.page}>
-      <StatusBar def={def} state={state} mode="result">
-        <StepTrail now="settlement" season={season} />
-      </StatusBar>
+      <TopBand def={def} state={state} mode="result" />
 
       <div className={r.body} data-fit="result">
         <div className={`${r.titleRow} ${u.in}`}>

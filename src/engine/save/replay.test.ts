@@ -73,7 +73,7 @@ describe('명령 기록 (세이브 v9)', () => {
         expect(again.ok && again.state).toEqual(s);
       }
     }
-  });
+  }, 30_000); // 전체를 함께 돌리면 5초를 넘김 (2026-12-03, 시험별 한도)
 
   it('턴 기록에 결속과 굶은 날(가운데 · 가장 큰 값)이 남는다', () => {
     const s = playLikeUi('rp-3', 12);

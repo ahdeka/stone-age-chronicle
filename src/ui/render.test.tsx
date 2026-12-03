@@ -393,7 +393,8 @@ describe('화면', () => {
     expect(plan).toContain('결속 +4');
     expect(plan).not.toMatch(decimal);
     const page = html(<SituationScreen def={ch1} state={s} send={noop} />);
-    expect(page).toContain('결속 51');
+    // 상단 띠의 결속은 정수 대신 말 (S3-B-a): 51 → 보통
+    expect(page).toMatch(/결속<\/span><span[^>]*>보통</);
     expect(page).not.toMatch(decimal);
   });
 
@@ -422,7 +423,7 @@ describe('화면', () => {
       expect(sheet(r.state), ev.id).not.toContain('⟨');
       expect(html(<SituationScreen def={ch1} state={r.state} send={noop} />), ev.id).not.toContain('⟨');
     }
-  });
+  }, 30_000); // 전체를 함께 돌리면 5초를 넘김 (2026-12-03, 시험별 한도)
 
   it('진행 화면: 대사냥 한 달의 모든 단계와 결정 팝업, 정산', () => {
     const states = huntMonth();
@@ -461,7 +462,8 @@ describe('화면', () => {
     expect(result).not.toContain('>최종<');
     expect(result).toMatch(/data-end="food"><span class="[^"]+">식량<\/span><span class="[^"]+">[\d,]+kg<span class="[^"]+"> · \d+일치<\/span><\/span><span class="[^"]+">[+−±][\d,]+<\/span>/);
     expect(result).toMatch(/data-end="firewood"><span class="[^"]+">장작<\/span><span class="[^"]+">[\d,]+kg<\/span><span class="[^"]+">[+−±][\d,]+<\/span>/);
-    expect(result).toMatch(/장작 [\d,]+kg/);
+    // 상단 띠 (S3-B-a): 장작은 며칠치를 먼저, kg은 작게
+    expect(result).toMatch(/장작<\/span><span[^>]*>\d+일치<span[^>]*>[\d,]+kg<\/span>/);
     expect(result).toContain('다음 달로');
     expect(result).not.toContain('⟨');
     // 자동 진행(기본): 다음 순이 있는 화면에만 일시정지가 있다

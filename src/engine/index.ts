@@ -11,6 +11,7 @@ export { ageYears, band, living, present, isPresent, departedPeople, population,
 export { describePerson, groupLabel, isDescription, personLabel, personRole, personTitled, seatRank } from './people/names';
 export { totalKg } from './stores/food';
 export { eventText, optionCostKey, optionStatuses, policyCostKey } from './events/events';
+export { optionBackers, type OptionBacker } from './events/backers';
 export { tierProbabilities, successChance, triCdf, tierOf } from './outcome/tier';
 export { LEFTOVER_OPTIONS, leftoverAvailable } from './month/month';
 export { serialize, deserialize, SAVE_FORMAT } from './save/save';

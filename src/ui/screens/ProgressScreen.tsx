@@ -15,7 +15,7 @@ import type { ChapterDefinition, Command, GameState, PhaseReport, SceneSpec } fr
 import { Caret } from '../components/bits';
 import { decisionModel, DecisionPopup } from '../components/Decision';
 import { SceneView } from '../components/SceneView';
-import { StatusBar } from '../components/StatusBar';
+import { TopBand } from '../b/TopBand';
 import { autoAdvanceDue, canPause, progressAction } from '../flow';
 import { alertWhat, groupAlerts, phaseHead } from '../format';
 import { typedLines, typeSchedule, useClock } from '../hooks/useClock';
@@ -281,7 +281,7 @@ export function ProgressScreen({ def, state, index, onNext, send, paused = false
 
   return (
     <div className={p.page}>
-      <StatusBar def={def} state={state} mode="start" />
+      <TopBand def={def} state={state} mode="start" />
 
       <div className={p.body} data-fit="progress">
         <section className={`${p.sceneBox} ${u.in}`}>

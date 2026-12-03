@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { reduce, type ChapterDefinition, type Command, type GameState } from '../../engine';
 import { DebugPanel } from '../components/DebugPanel';
-import type { StatusMode } from '../components/StatusBar';
+import type { BandMode } from '../b/TopBand';
 import { TechTree } from '../components/TechTree';
 import { TreeContext, type TreeApi } from '../tree';
 import { screenKey } from '../flow';
@@ -80,7 +80,7 @@ export function GameView({ def, state, onChange, onQuit }: Props) {
   let body;
   let key: string;
   // 판 위 지표 바의 기준: 아래 화면과 같게 (월초 상황 = 지금 값, 진행 중 = 월초 기준, 결과 = 증감)
-  let barMode: StatusMode = 'live';
+  let barMode: BandMode = 'live';
   if (showEnding && state.step === 'ended') {
     key = screenKey('ending', state.turn);
     body = <EndingScreen def={def} state={state} onQuit={onQuit} />;

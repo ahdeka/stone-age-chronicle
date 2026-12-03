@@ -131,7 +131,7 @@ describe('전략 팝업 훑기 (S1 ⚑ 1차 재발 막기)', () => {
     expect(majors, '큰 일 후보가 한 번은 나와야 시험이 뜻이 있다').toBeGreaterThan(0);
     expect(combos).toBeGreaterThan(30 * SEEDS.length);
     expect(warn).not.toHaveBeenCalled();
-  }, 300_000);
+  }, 600_000); // 혼자 286초 (2026-12-03), 한도 600초
 
   it('계절 턴(year2_spring) 1턴: 모든 후보 조합으로 ⓪①②를 그려도 오류가 없다', () => {
     const s = createGame(ch1, { seed: 'sweep-season', presetId: 'year2_spring' });

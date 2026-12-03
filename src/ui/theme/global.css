@@ -50,8 +50,45 @@
   --risk-unknown-bg: #28223a;
   --risk-unknown: #c9b8ec;
 
+  /* ── B안 「부족의 땅」 (S3-B-a, 2026-12-03, docs/plan/s3-ui-b.md). 새 토큰은 여기 한 곳에 둔다.
+     명암비는 src/ui/theme/tokens.test.ts가 이 파일을 읽어 검사한다 ── */
+  /* 청동 (패널 테두리 · 라벨) */
+  --bronze: #b8935a;
+  --bronze-line: #b8935a99;
+  --bronze-soft: #b8935a33;
+  --bronze-faint: #b8935a26;
+  --bronze-ink: #d9b77a;
+  /* 패널 · 띠 */
+  --panel: #0f1619;
+  --panel-glass: #0f1619ee;
+  --panel-muted: #a99d86;
+  --band: #0b1013;
+  --band-glass: #0b1013f2;
+  /* 큰 버튼 */
+  --cta: #d9a35e;
+  --cta-hi: #f3cf92;
+  --cta-lo: #7a5a2c;
+  --cta-ink: #17120c;
+  /* 물 · 마을 일 */
+  --water: #8fbcc8;
+  /* 땅 그림 층 (계절 색은 b 단계에서 덮어쓴다) */
+  --land-sky: #1c1815;
+  --land-far: #29211b;
+  --land-mid: #201a15;
+  --land-water: #2b3a3f;
+  --land-near: #110e0b;
+  --flame: #e8a95c;
+  --flame-hi: #f6d49a;
+  /* 조언자 색 (자리 id) */
+  --seat-elder: #9a958b;
+  --seat-hunt_leader: #c07a3e;
+  --seat-seed: #a5925a;
+  --seat-artisan: #7f8f6a;
+
+  /* 글은 세 목소리: 제목 · 이야기 · 정보 */
+  --font-title: 'Hahmlet', 'Noto Serif KR', 'Batang', serif;
   --font-serif: 'Noto Serif KR', 'Nanum Myeongjo', 'Batang', serif;
-  --font-sans: 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+  --font-sans: 'IBM Plex Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
 
   /* 글자 크기 3단계 (설정에서 바꾼다) */
   --font-scale: 1;

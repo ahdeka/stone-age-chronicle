@@ -24,7 +24,7 @@ describe('시뮬레이터 20턴', () => {
         const y2 = r.years[2];
         if (y2 && y2.turns === 4) expect(y2.rationPhases.reduce((a, x) => a + x, 0)).toBe(36);
       }
-    });
+    }, 30_000); // 전체를 함께 돌리면 5초를 넘김 (2026-12-03, 시험별 한도)
   }
 
   it('요약에 해별 지표와 신석기가 있다', () => {
