@@ -190,7 +190,24 @@ export const ch1Ko: Record<string, string> = {
   'line.omen.artisan.1': '{name}의 손이 떨려 돌날이 자꾸 빗나갔다.',
   'line.omen.artisan.2': '{name:이} 작업 자리에 나오지 않았다.',
   'line.omen.clear': '{name:이} 다시 기운을 차렸다.',
+  // 돌보기 카드의 대상 한 줄 (S2-d-3, 화면 정보): 알림이 남은 조언자 — "누워 있는 케른을 돌봄"
+  'ui.omen.who.elder.1': '기침하는 {name}',
+  'ui.omen.who.elder.2': '누워 있는 {name}',
+  'ui.omen.who.hunt_leader.1': '다리를 저는 {name}',
+  'ui.omen.who.hunt_leader.2': '일어서지 못하는 {name}',
+  'ui.omen.who.seed.1': '기운 없는 {name}',
+  'ui.omen.who.seed.2': '열에 들뜬 {name}',
+  'ui.omen.who.artisan.1': '손이 떨리는 {name}',
+  'ui.omen.who.artisan.2': '자리에 못 나오는 {name}',
   'chron.seat.succeed': '{prev}의 자리를 {name:이} 이었다.',
+  // 떠남 · 돌아옴 (S2-d-3): 시험 문장 — S4b에서 다듬는다
+  'line.depart': '{name:이} 마을을 떠났다.',
+  'line.depart.with': '{name:이} {n:count}사람을 데리고 마을을 떠났다.',
+  'line.returned': '{name:이} 마을로 돌아왔다.',
+  'line.returned.with': '{name:이} 함께 떠났던 {n:count}사람과 마을로 돌아왔다.',
+  'line.seat.regain': '{name:이} 제 자리로 돌아왔다. {prev:은} 다시 곁으로 물러앉았다.',
+  'line.seat.regain.empty': '{name:이} 비어 있던 제 자리로 돌아왔다.',
+  'chron.seat.regain': '{name:이} 돌아와 제 자리를 되찾았다.',
 
   // ── 이웃 (DESIGN.md §C7) ──
   'neighbor.reed_lake': '갈대호수 사람들',

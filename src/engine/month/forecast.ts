@@ -6,7 +6,7 @@ import type { ChapterDefinition, GameState, Id } from '../types';
 import { PHASES } from '../types';
 import { findPlace, monthDef } from '../core/lookup';
 import { applyCommand } from '../core/reduce';
-import { dailyFoodTotal, living } from '../people/people';
+import { dailyFoodTotal, present } from '../people/people';
 import { seedToState } from '../rng/rng';
 import { totalKg } from '../stores/food';
 import { firewoodPerDay } from '../stats/stats';
@@ -136,7 +136,7 @@ export function probeTurn(def: ChapterDefinition, state: GameState, uids: Id[], 
     const led = c.history[c.history.length - 1]?.ledger ?? [];
     out.push({
       income: led.filter((l) => l.res === 'food' && l.source !== 'upkeep.food').reduce((a, l) => a + l.delta, 0),
-      hungerMax: Math.max(0, ...living(c).map((p) => p.hungerDays)),
+      hungerMax: Math.max(0, ...present(c).map((p) => p.hungerDays)),
     });
   }
   return out;

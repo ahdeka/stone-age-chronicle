@@ -338,6 +338,8 @@ export const commonKo: Record<string, string> = {
   'ui.plan.durable': '잘 안 상함',
   // 돌보기 (B5) · 배급 줄이기 (B7)
   'ui.village.sick': '아픈 사람 {n}명 · 일 못 함',
+  // 막을 길 (S2-d-3): 미리 알림이 남은 조언자를 돌보기 카드에 (여럿이면 " · "로 묶는다)
+  'ui.village.omenCare': '{who:을} 돌봄',
   'ui.village.hunger.rule': '굶은 날: 다 먹으면 순마다 −{full}일 · 배급을 줄이면 −{chosen}일 · 모자라면 쌓인다',
   'ui.village.hunger.rule.fed': '굶은 날: 다 먹으면 순마다 −{full}일',
   'ui.village.hunger.rule.cut': '배급을 줄이면 −{chosen}일 · 모자라면 쌓인다',
@@ -398,6 +400,8 @@ export const commonKo: Record<string, string> = {
   'ui.result.person.injury': '{name} · {what}',
   'ui.result.person.sick': '{name} · {what}',
   'ui.result.person.healed': '{name} · {what}에서 회복',
+  'ui.result.person.departed': '{name} · 떠남 · {what}',
+  'ui.result.person.returned': '{name} · 돌아옴',
   'ui.result.bonus': '{what} +{kg}kg',
   'ui.result.saving.firewood': '{what} 덕분에 장작 {kg}kg 아낌',
   'ui.result.saving.food': '{what} 덕분에 {kg}kg 덜 상함',
@@ -461,6 +465,8 @@ export const commonKo: Record<string, string> = {
   'alert.death.detail': '{cause} 끝에.',
   'alert.healed': '{name} — {what}에서 회복했다',
   'alert.healed.detail': '다시 일할 수 있다.',
+  'alert.departed': '{name} — 마을을 떠났다',
+  'alert.returned': '{name} — 돌아왔다',
 
   // ── 인트로와 결말 ──
   'ui.intro.skip': '건너뛰기',

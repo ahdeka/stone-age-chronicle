@@ -11,6 +11,7 @@ import { EMPTY_START } from '../display';
 import { presetCellsDone, presetResearch } from '../tech/tech';
 import { ensureNeighbors } from '../world/neighbors';
 import { ensureGoals, refreshGoals } from '../goals/progress';
+import { ensureBonds } from '../people/bonds';
 
 export interface NewGameOptions {
   presetId?: string;
@@ -49,7 +50,8 @@ export function createGame(def: ChapterDefinition, opts: NewGameOptions): GameSt
       skills: pp.skills ?? {},
       ...(pp.advisor ? { advisor: pp.advisor } : {}),
       ...(pp.isChief ? { isChief: true } : {}),
-      ailments: pp.ailing ? [{ kind: pp.ailing.kind, severity: pp.ailing.severity ?? 2, healsAt: pp.ailing.phases }] : [],
+      // 낫는 때는 절대 순 번호: 시작 달 첫 순(elapsed × 3)에서 phases 뒤 (개발용 프리셋은 달을 앞당겨 시작한다)
+      ailments: pp.ailing ? [{ kind: pp.ailing.kind, severity: pp.ailing.severity ?? 2, healsAt: elapsed * 3 + pp.ailing.phases }] : [],
       hungerDays: 0,
     };
   }
@@ -115,6 +117,14 @@ export function createGame(def: ChapterDefinition, opts: NewGameOptions): GameSt
   if (preset.research) presetResearch(def, state, preset.research);
   // 프리셋 상태로 이미 맞은 점 (개발용 프리셋)
   refreshGoals(def, state);
+  // 줄기 개발용 프리셋 (S2-d-3): 관계 · 줄기 · 턴 셈 · 깃발
+  if (preset.bonds) {
+    ensureBonds(def, state);
+    for (const [seat, b] of Object.entries(preset.bonds)) if (state.bonds[seat]) Object.assign(state.bonds[seat]!, structuredClone(b));
+  }
+  for (const [id, a] of Object.entries(preset.arcs ?? {})) state.arcs[id] = structuredClone(a);
+  Object.assign(state.counters, preset.counters ?? {});
+  for (const id of preset.flags ?? []) state.flags[id] = elapsed;
   startTurn(def, state);
   // 연대기의 첫 문장 (기록자 시점)
   state.chronicle.push({ month: state.month, monthId: monthDef(def, state).id, key: preset.presentation.chronicleOpening, params: { pop: population(state) } });

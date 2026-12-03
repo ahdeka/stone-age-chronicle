@@ -8,7 +8,7 @@
 import type { BoundPolicy, ChapterDefinition, GameState, Id, Person, PlanEntry, PolicySlot, PolicyTemplate } from '../types';
 import { PHASES } from '../types';
 import { findPolicy } from '../core/lookup';
-import { band, laborUnits, living, villageHelpers, workingAdults } from '../people/people';
+import { band, laborUnits, present, villageHelpers, workingAdults } from '../people/people';
 import { formCrew, pickLeader, policyHint } from './candidates';
 import { villageHarvest } from '../month/upkeep';
 import { researchBoostOf, researchPolicyId, researchRate, startBlock } from '../tech/tech';
@@ -113,7 +113,7 @@ const isWorking = (def: ChapterDefinition, state: GameState, x: Person) => !x.is
 /** 무리에 든 사람 중 "일할 사람"(족장이 아닌, 일할 수 있는 성인)만 센다 — 막대 칸의 합이 total이 되게 */
 export function countWorking(def: ChapterDefinition, state: GameState, ids: readonly Id[]): number {
   const set = new Set(ids);
-  return living(state).filter((p) => set.has(p.id) && isWorking(def, state, p)).length;
+  return present(state).filter((p) => set.has(p.id) && isWorking(def, state, p)).length;
 }
 
 /** 무리를 못 뽑은 까닭: 두 전략의 최소 인원 합이 일할 수 있는 성인보다 많으면 planCrew("일할 사람이 n명뿐이다", {n}),

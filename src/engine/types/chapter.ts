@@ -4,7 +4,7 @@ import type { AgeBand, Amount, Hint, Id, Sex, Tier } from './common';
 import type { Condition, PersonQuery } from './condition';
 import type { Effect, ModifierDef } from './effect';
 import type { EventDef, Narrative, PolicyTemplate, SceneSpec } from './content';
-import type { AnimalState, NeighborState, TurnKind } from './state';
+import type { AnimalState, ArcState, BondState, NeighborState, TurnKind } from './state';
 
 /** 부패를 결정하는 온도 구간 */
 export type TempClass = 'frozen' | 'cold' | 'mild' | 'warm';
@@ -220,7 +220,7 @@ export interface PresetPerson {
   isChief?: boolean;
   /** 이름 있는 핵심 인물의 차례 (1부터, 2026-12-02 이름 체계). 없으면 이름 없는 사람 — 글과 화면에서 관계 · 역할 · 나이로 부른다 */
   named?: number;
-  /** 시작할 때 앓고 있는 병·부상 (phases: 회복까지 남은 순) */
+  /** 시작할 때 앓고 있는 병·부상 (phases: 회복까지 남은 순 — 시작 달 첫 순부터 센다) */
   ailing?: { kind: Id; severity?: 1 | 2 | 3; phases: number };
 }
 
@@ -265,6 +265,12 @@ export interface StartPreset {
   research?: { target?: Id | 'rest'; progress?: { id: Id; share: number; workedMonths: number[] }[] };
   /** 이웃 상태 (개발용 프리셋: 1년차 갈대호수를 만난 판 등) */
   neighbors?: Record<Id, Partial<NeighborState>>;
+  /** 줄기 개발용 프리셋 (S2-d-3): 자리마다 관계, 열린 줄기, 턴 셈, 깃발. 턴 번호는 첫 턴 = 1 기준
+   *  (since 0 = 첫 턴에 때가 됨, since 1 = 다음 턴에 때가 됨). 알림 턴(omens)도 같다 (0 = 첫 턴 전에 받음) */
+  bonds?: Record<Id, Partial<BondState>>;
+  arcs?: Record<Id, ArcState>;
+  counters?: Record<Id, number>;
+  flags?: Id[];
 }
 
 /** 월초 보고 규칙 (DESIGN.md §4.1). 조건은 위에서부터, 처음 맞는 것 */
@@ -663,6 +669,8 @@ export interface ChapterDefinition {
   neighbors: NeighborDef[];
   /** 여러 턴 줄기 (DESIGN.md §C6.3, S2-d) */
   arcs: StoryArcDef[];
+  /** 턴 셈 (S2-d-3): 턴 정산(관계 판정 뒤, 줄기 열림 전)에 조건이 맞으면 counters[id] +1. 등 돌림 줄기의 열림 계기 (연구를 쉰 철 등) */
+  turnCounters?: { id: Id; when: Condition[] }[];
   /** 이름 체계 (2026-12-02): 이름 있는 사람 상한과, 글에 사람으로 나오면 안 되는 옛 이름 (검증기).
    *  retired: 어디에 나와도 오류. retiredWords: 보통 낱말이기도 한 옛 이름 — 사람 조사(이 · 가 · 은 · 는 · 와 · 과 · 에게 · 의)가 붙어 사람처럼 쓰일 때만 오류 */
   naming?: { maxNamed: number; retired: string[]; retiredWords: string[]; wordPhrases?: string[] };

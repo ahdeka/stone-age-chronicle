@@ -6,7 +6,7 @@ import type { ActivityDef, BoundPolicy, ChapterDefinition, GameState, Hint, Id, 
 import { PHASES } from '../types';
 import { allTrue, foodDays, matchPerson } from '../conditions/evaluate';
 import { monthDef, nextUid } from '../core/lookup';
-import { cannotWork, laborUnits, living, sortForCrew, workingAdults } from '../people/people';
+import { cannotWork, laborUnits, present, sortForCrew, workingAdults } from '../people/people';
 import { nextFloat } from '../rng/rng';
 import { hintFor, type ActCtx } from '../outcome/tier';
 
@@ -21,7 +21,7 @@ export interface CrewOpts {
 
 /** 이끄는 사람: 맞는 사람이 없거나 다른 자리에 있으면 fallback. 난수를 쓰지 않는다 */
 export function pickLeader(def: ChapterDefinition, state: GameState, p: PolicyTemplate, taken?: ReadonlySet<Id>): Person | undefined {
-  const find = (q: PersonQuery | undefined) => (q ? living(state).find((x) => !taken?.has(x.id) && !cannotWork(def, x) && matchPerson(def, state, x, q)) : undefined);
+  const find = (q: PersonQuery | undefined) => (q ? present(state).find((x) => !taken?.has(x.id) && !cannotWork(def, x) && matchPerson(def, state, x, q)) : undefined);
   return find(p.leader) ?? find(p.leaderFallback);
 }
 
@@ -34,7 +34,7 @@ export function formCrew(def: ChapterDefinition, state: GameState, p: PolicyTemp
   if (!p.crew) return leaderPick ? { crew: [], leader: leaderPick } : { crew: [] };
 
   const spec = p.crew;
-  const pool = living(state).filter(
+  const pool = present(state).filter(
     (x) => free(x) && laborUnits(def, state, x) > 0 && (spec.includeChief || !x.isChief) && (spec.band ? matchPerson(def, state, x, { band: spec.band }) : matchPerson(def, state, x, { band: ['adult'] })),
   );
   // 마을에 남길 사람(keepHome)은 일할 사람 수로 센다 (R2-b-2: 화면의 "일할 사람"과 같은 셈, 족장·노인은 따로)

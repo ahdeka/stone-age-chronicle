@@ -227,3 +227,58 @@ export const ch1AutumnPreset: StartPreset = {
     fish: { state: 'scarce', known: true, vars: {} },
   },
 };
+
+// ── 줄기 개발용 프리셋 (S2-d-3): 2년차 봄 시작(year2_spring)을 바탕으로 철을 옮기고 관계 · 줄기를 미리 채운다.
+//    개발 모드 주소 ?preset=<id>로만 고른다. 무엇을 보면 되는지는 docs/playtest/README.md "줄기 개발용 프리셋".
+//    턴 번호는 첫 턴 = 1 (줄기 since 0 = 첫 턴에 때가 됨, since 1 = 다음 턴에 때가 됨).
+
+/** 프리셋 화면 글 (인트로 넷 · 한 줄 · 연대기 첫 문장) */
+const devPresentation = (k: string) => ({ ...ch1Year2SpringPreset.presentation, introLines: lines(k), tagline: `${k}.tagline`, chronicleOpening: `${k}.chronicle` });
+
+/** ?preset=mora_turned: 2년차 봄 초입. 모라 등 돌림(두 판정), 3-B ① 발길은 지났고 ② "떠나겠다"는 다음 계절부터 올 수 있다.
+ *  이번 봄에 연구에 박차를 고르면 화해로 닫힌다 (연구 목표를 먼저 정해야 박차 카드가 나온다) */
+export const ch1MoraTurnedPreset: StartPreset = {
+  ...ch1Year2SpringPreset,
+  id: 'mora_turned',
+  presentation: devPresentation('preset.mora_turned'),
+  bonds: { artisan: { level: 'turned', stayed: 2, since: 0 } },
+  arcs: { mora_reed_lake: { stage: 'leave', since: 1, opened: 0, pushed: 0, history: [{ stage: 'drift', option: 'scene', month: 7, turn: 0 }] } },
+  counters: { mora_rest_seasons: 0 },
+};
+
+/** ?preset=kern_warn2: 2년차 가을 초입. 케른 경고 2 · 알림 1(기침, 4-B ①을 지남), 아픈 사람 셋(케른 포함), 장작 낮음.
+ *  돌보기 카드에 "기침하는 케른을 돌봄"이 보인다 (알림이 둘이면 "누워 있는"). 이번 가을에 무시가 한 번 더 쌓이면(경고 3) 다음 턴 초입에 ② 누움 */
+export const ch1KernWarn2Preset: StartPreset = {
+  ...ch1Year2SpringPreset,
+  id: 'kern_warn2',
+  presentation: devPresentation('preset.kern_warn2'),
+  elapsedMonths: 18,
+  people: ch1Year2SpringPreset.people.map((p) =>
+    p.id === 'kern'
+      ? { ...p, ailing: { kind: 'cough', severity: 1 as const, phases: 9 } }
+      : p.id === 'eoksae'
+        ? { ...p, ailing: { kind: 'fever', severity: 2 as const, phases: 6 } }
+        : p.id === 'deunggeol'
+          ? { ...p, ailing: { kind: 'fracture', severity: 2 as const, phases: 9 } }
+          : p,
+  ),
+  food: [
+    { kind: 'dried_meat', kg: 420 },
+    { kind: 'nuts', kg: 200 },
+  ],
+  firewood: 120,
+  bonds: { elder: { warnings: 2, omens: [0] } },
+  arcs: { kern_last_winter: { stage: 'abed', since: 0, opened: 0, pushed: 0, history: [{ stage: 'cough', option: 'scene', month: 16, turn: 0 }] } },
+};
+
+/** ?preset=rokan_demand: 2년차 여름 초입. 로칸 등 돌림 두 판정, 1-A가 열려 이번 여름 한가운데에 ① 요구 사건이 온다
+ *  (약속 → 다음 봄에 사냥을 안 고르면 떠남 / 거절 → 다음 턴 초입에 사냥꾼 몇과 떠남) */
+export const ch1RokanDemandPreset: StartPreset = {
+  ...ch1Year2SpringPreset,
+  id: 'rokan_demand',
+  presentation: devPresentation('preset.rokan_demand'),
+  elapsedMonths: 15,
+  bonds: { hunt_leader: { level: 'turned', stayed: 2, since: 0 } },
+  arcs: { rokan_north: { stage: 'demand', since: 0, opened: 0, pushed: 0, history: [] } },
+  counters: { rokan_kept_home: 2 },
+};

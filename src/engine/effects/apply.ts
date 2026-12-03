@@ -16,7 +16,7 @@ import type {
 } from '../types';
 import { allTrue, matchPerson, type Actors } from '../conditions/evaluate';
 import { findAilment, findAnimal, findNarrative, nextUid, phaseNo } from '../core/lookup';
-import { living, sortForCrew } from '../people/people';
+import { present, sortForCrew, isPresent } from '../people/people';
 import { distinguish, personLabel, pushPeopleLine } from '../people/names';
 import { nextFloat, nextInt, weightedIndex } from '../rng/rng';
 import { addLot } from '../stores/food';
@@ -24,6 +24,7 @@ import { currentHaul, currentPlace } from '../policy/current';
 import { addTechProgress, setResearchTarget } from '../tech/tech';
 import { cellWork, findCell } from '../tech/query';
 import { applyNeighbor } from '../world/neighbors';
+import { departPerson, returnPeople } from '../people/departure';
 import { addOmen, applyBondEffect, isProtectedAdvisor, omenGuards, omenInjury, protectInjury, succeedSeat } from '../people/bonds';
 
 export interface RunCtx {
@@ -112,9 +113,9 @@ export function resolveWho(ctx: RunCtx, who: WhoRef): Person | undefined {
   const { def, state } = ctx;
   const alive = (id: Id | undefined) => {
     const p = id ? state.people[id] : undefined;
-    return p && p.alive ? p : undefined;
+    return isPresent(p) ? p : undefined;
   };
-  if (who === 'chief') return living(state).find((p) => p.isChief);
+  if (who === 'chief') return present(state).find((p) => p.isChief);
   if (who === 'leader') return alive(ctx.actors['leader']);
   if ('actor' in who) return alive(ctx.actors[who.actor]);
   if ('person' in who) return alive(who.person);
@@ -125,7 +126,7 @@ export function resolveWho(ctx: RunCtx, who: WhoRef): Person | undefined {
     const sorted = sortForCrew(crew, 'hunt');
     return who.crew === 'front' ? sorted[0] : sorted[sorted.length - 1];
   }
-  const pool = living(state).filter((p) => matchPerson(def, state, p, who.anyone));
+  const pool = present(state).filter((p) => matchPerson(def, state, p, who.anyone));
   if (pool.length === 0) return undefined;
   if (who.pick === 'random') return pool[nextInt(state.rng, 0, pool.length - 1)];
   return pool.slice().sort((a, b) => b.hungerDays - a.hungerDays || b.ailments.length - a.ailments.length || (a.id < b.id ? -1 : 1))[0];
@@ -371,10 +372,21 @@ export function applyEffect(ctx: RunCtx, e: Effect): void {
       applyNeighbor(state, e);
       return;
     case 'bond':
-      applyBondEffect(def, state, e.seat, e.step, e.tally, currentReport(state).lines);
+      applyBondEffect(def, state, e.seat, e.step, e.tally, currentReport(state).lines, e.to);
+      return;
+    case 'depart': {
+      const p = resolveWho(ctx, e.who);
+      if (!p) return;
+      const arc = e.arc ?? (ctx.source.startsWith('arc.') ? ctx.source.slice(4) : undefined);
+      const f = e.followers;
+      departPerson(def, state, p, { reason: e.reason, ...(arc ? { arc } : {}), ...(f ? { followers: { match: f.match, count: rollAmount(state, f.count), ...(f.prefer ? { prefer: f.prefer } : {}) } } : {}) }, currentReport(state).lines);
+      return;
+    }
+    case 'return':
+      returnPeople(def, state, { ...(e.arc ? { arc: e.arc } : {}), ...(e.person ? { person: e.person } : {}) }, currentReport(state).lines);
       return;
     case 'omen': {
-      const p = living(state).find((x) => x.advisor?.seat === e.seat);
+      const p = present(state).find((x) => x.advisor?.seat === e.seat);
       if (p) addOmen(def, state, p, currentReport(state).lines, e.quiet);
       return;
     }

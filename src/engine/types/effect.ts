@@ -2,7 +2,7 @@
 
 import type { Amount, Id } from './common';
 import type { Condition, PersonQuery } from './condition';
-import type { NeighborStanding } from './state';
+import type { BondLevel, NeighborStanding } from './state';
 
 export type StatKey = string;
 
@@ -55,7 +55,13 @@ export type Effect =
   /** 이웃 집단 (DESIGN.md §C7, S2-b): 만남 · 사이 · 단계를 정하고, 은혜(favor) · 원한(grudge)을 더한다 */
   | { type: 'neighbor'; id: Id; met?: boolean; standing?: NeighborStanding; stage?: Id; favor?: number; grudge?: number }
   /** 조언자 관계 (§C6.2): step = 단계를 곧바로 옮김(+ 위, − 아래), tally = 이번 판정 창 셈에 더함 (작은 부탁 +1, 콘텐츠는 S4b) */
-  | { type: 'bond'; seat: Id; step?: number; tally?: number }
+  | { type: 'bond'; seat: Id; step?: number; tally?: number; to?: BondLevel }
+  /** 떠남 (§C6.4, S2-d-3): 그 사람이 마을을 떠난다 (조언자면 자리의 다음 사람이 잇는다). followers = 함께 떠나는 사람
+   *  (이름 없고 족장 · 조언자가 아닌 사람 가운데 조건에 맞는 사람, 숙련 높은 순으로 count명). $departed = 떠난 사람 수.
+   *  arc = 어느 줄기로 떠났나 (돌아옴의 열쇠). 없으면 줄기 장면의 효과일 때 그 줄기 */
+  | { type: 'depart'; who: WhoRef; reason: Id; arc?: Id; followers?: { match: PersonQuery; count: Amount; prefer?: Id } }
+  /** 돌아옴 (S2-d-3): 그 줄기(arc)로 떠난 사람 모두, 또는 그 사람(person)과 함께 떠난 사람. 비운 자리는 되찾는다 (관계 보통) */
+  | { type: 'return'; arc?: Id; person?: Id }
   /** 미리 알림 (§C6.4, S2-d-2): 그 자리에 앉은 사람에게 알림 하나 (같은 턴 두 번은 하나), 결과 줄 line.omen.<자리>.<1|2>
    *  (quiet: 줄 없이 — 줄기 장면이 같은 일을 이미 말할 때) */
   | { type: 'omen'; seat: Id; quiet?: boolean }

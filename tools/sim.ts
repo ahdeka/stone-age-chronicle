@@ -93,6 +93,13 @@ for (const [k, v] of Object.entries(report.economy)) {
 const bs = report.bonds;
 console.log(`
 조언자 관계 (문턱 ${def.balance.bonds.stepThreshold} · 오르는 사람 상한 ${def.balance.bonds.maxRisePerJudgment ?? '없음'}) — 넷 모두 믿음 끝 ${f(bs.allTrust)} · 한 번이라도 ${f(bs.allTrustEver)} (첫 턴 p50 ${turnLabel(bs.allTrustEverTurnP50)}) · 등 돌림이 한 번이라도 ${f(bs.everTurned)} · 조언자 죽음 ${bs.advisorDeaths} (1년 안 ${bs.protectedDeaths})`);
+{
+  // 까닭 묶음 (S2-d-3): 케른 4-B(쇠약) · 굶주림 · 사냥(사냥 · 곰 · 할큄 · 골절) · 병(기침 · 열) · 그 밖
+  const bucket = (c: string) => (c === 'weak' ? '케른 4-B' : c === 'hunger' ? '굶주림' : ['hunt', 'bear', 'claw', 'fracture'].includes(c) ? '사냥' : ['cough', 'fever'].includes(c) ? '병' : '그 밖');
+  const bk: Record<string, number> = {};
+  for (const [k, v] of Object.entries(bs.deathCauses)) bk[bucket(k)] = (bk[bucket(k)] ?? 0) + v;
+  console.log(`  조언자 죽음 묶음: ${['케른 4-B', '굶주림', '사냥', '병', '그 밖'].map((k) => `${k} ${bk[k] ?? 0}`).join(' · ')}`);
+}
 console.log(`  조언자 죽음 까닭: ${Object.entries(bs.deathCauses).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(' · ') || '없음'} · 알림 두 번 뒤 ${bs.omenedDeaths}/${bs.advisorDeaths} · 알림 준 수 ${bs.omensGiven} · 풀린 수 ${bs.omensCleared} · 어른 경고 2 닿은 판 ${f(bs.warn2.rate)} (첫 턴 p50 ${turnLabel(bs.warn2.turnP50)})`);
 for (const seat of Object.keys(bs.end)) {
   const order = ['trust', 'follow', 'normal', 'hurt', 'turned', 'empty'];
@@ -102,7 +109,11 @@ for (const seat of Object.keys(bs.end)) {
 const as = report.arcs;
 console.log(`
 줄기${trustKeep ? ' (믿음 유지 규칙 켬)' : ''} — 한 판 열린 줄기 p50 ${as.perGameP50} · 관계 열림 조건에 닿은 수 p50 ${as.reachPerGameP50} · 밀려 장면으로 지나감 ${f(as.passedShare)} · 화해 ${as.reconciled} · 1년차 장면이 나온 판 ${f(as.y1SceneGames)}`);
-for (const [id, v] of Object.entries(as.opened)) console.log(`  ${id.padEnd(14)} 열림 ${f(v.rate)} (첫 턴 p50 ${turnLabel(v.turnP50)}) · 1년차 첫 장면 ${f(as.y1Scene[id]!.rate)} (p50 ${turnLabel(as.y1Scene[id]!.turnP50)})`);
+for (const [id, v] of Object.entries(as.opened)) {
+  const dep = as.departed[id]!;
+  console.log(`  ${id.padEnd(16)} 열림 ${f(v.rate)} (첫 턴 p50 ${turnLabel(v.turnP50)}) · 1년차 첫 장면 ${f(as.y1Scene[id]!.rate)} (p50 ${turnLabel(as.y1Scene[id]!.turnP50)}) · 화해 ${f(as.reconciledBy[id]!)}${dep.rate > 0 ? ` · 떠남 ${f(dep.rate)} (첫 턴 p50 ${turnLabel(dep.turnP50)})` : ''}`);
+}
+console.log(`  떠나 있는 사람 (판 끝): 있는 판 ${f(as.departedEndAny)} · p50 ${as.departedEndP50}명`);
 console.log('  열림 조건 닿음 (자리.단계):', Object.entries(as.reach).map(([k, v]) => `${k} ${f(v.rate)}`).join(' · '));
 console.log('자세한 결과: sim-report.json');
 

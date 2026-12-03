@@ -3,7 +3,7 @@
 import type { BoundPolicy, ChapterDefinition, GameState, MonthStart } from './types';
 import { findAilment, findShelter, monthDef } from './core/lookup';
 import { foodDays } from './conditions/evaluate';
-import { band, laborUnits, living, population, workingAdults } from './people/people';
+import { band, laborUnits, present, population, workingAdults } from './people/people';
 import { stat } from './stats/stats';
 import { totalKg } from './stores/food';
 
@@ -11,7 +11,7 @@ import { totalKg } from './stores/food';
 export function monthStartOf(def: ChapterDefinition, state: GameState): MonthStart {
   let sick = 0;
   let injured = 0;
-  for (const p of living(state)) {
+  for (const p of present(state)) {
     if (p.ailments.length === 0) continue;
     if (p.ailments.some((a) => findAilment(def, a.kind).type === 'injury')) injured++;
     else sick++;
@@ -48,13 +48,13 @@ export function cohesionBand(def: ChapterDefinition, value: number): string {
  *  족장과 노인은 세지 않는다) */
 export function crewSplit(def: ChapterDefinition, state: GameState, c: BoundPolicy): { crew: number; village: number } {
   const away = new Set(c.crew);
-  const village = workingAdults(def, state) - living(state).filter((p) => away.has(p.id) && !p.isChief && band(def, state, p) === 'adult' && laborUnits(def, state, p) > 0).length;
+  const village = workingAdults(def, state) - present(state).filter((p) => away.has(p.id) && !p.isChief && band(def, state, p) === 'adult' && laborUnits(def, state, p) > 0).length;
   return { crew: c.crew.length, village };
 }
 
 /** 다친 사람·아픈 사람 수 */
 export function ailingCount(state: GameState): number {
-  return living(state).filter((p) => p.ailments.length > 0).length;
+  return present(state).filter((p) => p.ailments.length > 0).length;
 }
 
 /** 시간 끝(5년차 겨울 끝 = balance.monthLimit)까지 남은 계절 수 (S2-c3, 시대 목표 위 한 줄). 이번 턴의 계절을 셈에 넣는다.

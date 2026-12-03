@@ -16,6 +16,7 @@ import { allTrue } from '../conditions/evaluate';
 import { applyEffects, offerChronicle, setFlag, type RunCtx } from '../effects/apply';
 import { personLabel } from './names';
 import { seatHolder } from './bonds';
+import { isPresent } from './people';
 
 export function findArc(def: ChapterDefinition, id: Id): StoryArcDef {
   const a = def.arcs.find((x) => x.id === id);
@@ -65,7 +66,7 @@ export function stageReady(def: ChapterDefinition, state: GameState, arc: StoryA
   if (state.turn - st.since < (stage.wait ?? def.balance.arcs.defaultWait)) return false;
   const bondArc = arc.kind === 'trust' || arc.kind === 'turned';
   if (bondArc && state.work.turn.kind === 'month' && def.balance.arcs.monthTurnFirstSceneOnly && (stage.type !== 'scene' || arc.stages[0]!.id !== stage.id)) return false;
-  for (const id of Object.values(stage.people ?? {})) if (!state.people[id]?.alive) return false;
+  for (const id of Object.values(stage.people ?? {})) if (!isPresent(state.people[id])) return false;
   return allTrue(def, state, stage.when, ctxOf(def, state, arc).actors);
 }
 

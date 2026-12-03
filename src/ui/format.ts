@@ -74,6 +74,13 @@ function isLabel(v: LineParamValue): v is Label {
   return typeof v === 'object' && v !== null;
 }
 
+/** 알림의 무엇: 죽음은 까닭, 떠남 · 돌아옴은 떠난 까닭 (S2-d-3), 그 밖은 부상 · 병 */
+export function alertWhat(tr: Translator, a: Alert): string {
+  if (a.kind === 'death') return tr.t(`cause.${a.what}`);
+  if (a.kind === 'departed' || a.kind === 'returned') return tr.t(`depart.${a.what}`);
+  return tr.t(`ailment.${a.what}`);
+}
+
 export function lineText(tr: Translator, line: Line): string {
   const params: Record<string, string | number> = {};
   for (const [k, v] of Object.entries(line.params ?? {})) params[k] = isLabel(v) ? tr.label(v) : v;

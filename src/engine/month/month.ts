@@ -35,7 +35,7 @@ import { buildAdvice } from '../advice/advice';
 import { buildBriefing, resolveSceneSpec } from './briefing';
 import { bindActors, briefingEventIds, markUsed, optionStatuses, personEventIds, pickEvent, villageEventIds } from '../events/events';
 import { runActivity } from '../outcome/activity';
-import { band, laborUnits, living, population } from '../people/people';
+import { band, laborUnits, present, population, isPresent } from '../people/people';
 import { personLabel, pushPeopleLine } from '../people/names';
 import { generateCandidates } from '../policy/candidates';
 import { chance } from '../rng/rng';
@@ -125,12 +125,12 @@ function worldMonth(def: ChapterDefinition, state: GameState): void {
   updateCaches(def, state);
 }
 
-const bandsOf = (def: ChapterDefinition, state: GameState) => new Map(living(state).map((p) => [p.id, band(def, state, p)]));
+const bandsOf = (def: ChapterDefinition, state: GameState) => new Map(present(state).map((p) => [p.id, band(def, state, p)]));
 
 /** 나이 구간이 바뀐 사람의 줄 ("이제 어른이 되었다") */
 function grewLines(def: ChapterDefinition, state: GameState, prev: Map<Id, string>): Line[] {
   const out: Line[] = [];
-  for (const p of living(state)) {
+  for (const p of present(state)) {
     const b = band(def, state, p);
     // 자라기 전 모습으로 부른다 ("아이 — 어른이 되었다")
     if (prev.get(p.id) !== b) pushPeopleLine(out, { key: `line.grew.${b}`, params: { name: personLabel(def, state, p, state.month - 1) }, group: 'people' });
@@ -268,7 +268,7 @@ export function carry(def: ChapterDefinition, state: GameState): boolean {
   const haul = currentHaul(state);
   if (haul.length === 0) return false;
   const ctx = runCtx(def, state);
-  const crewN = ctx.crew.filter((id) => state.people[id]?.alive).length;
+  const crewN = ctx.crew.filter((id) => isPresent(state.people[id])).length;
   const place = findPlace(def, currentPlace(state) ?? state.campPlace);
   const trips = place.travelDays <= def.balance.carry.multiTripMaxDays ? def.balance.carry.maxTrips : 1;
   let cap = crewN > 0 ? crewN * stat(def, state, 'carry.perPerson') * trips : Infinity;
@@ -321,7 +321,7 @@ const AUTO_LEFTOVER = ['dry', 'porters', 'abandon'] as const;
 /** 짐꾼으로 부를 수 있는 마을 사람 수 (원정대 밖의 일할 수 있는 사람) */
 function porterCount(def: ChapterDefinition, state: GameState): number {
   const away = planCrew(state);
-  const home = living(state).filter((p) => !away.has(p.id) && laborUnits(def, state, p) >= 1).length;
+  const home = present(state).filter((p) => !away.has(p.id) && laborUnits(def, state, p) >= 1).length;
   return Math.min(def.balance.carry.porters, home);
 }
 
@@ -635,6 +635,8 @@ function settle(def: ChapterDefinition, state: GameState): void {
   settleOmens(def, state, report.lines);
   // 조언자 관계 판정 (§C6.2): 판정 턴(1년차 철 끝 달, 계절 턴은 늘)에만. 바뀐 자리는 사람 한 줄과 연대기 한 줄. 애도 회복은 늘
   const bondChron = settleBonds(def, state, report.lines);
+  // 턴 셈 (S2-d-3): 등 돌림 줄기의 열림 계기 (연구를 쉰 철 · 사냥꾼을 묶어 둔 철)
+  for (const c of def.turnCounters ?? []) if (allTrue(def, state, c.when)) state.counters[c.id] = (state.counters[c.id] ?? 0) + 1;
   // 줄기 열림 (§C6.3): 판정이 바꾼 관계로. 화면에는 보이지 않는다 (첫 단계가 다음 턴부터 나온다)
   openArcs(def, state);
 
@@ -691,7 +693,7 @@ function settle(def: ChapterDefinition, state: GameState): void {
 
 /** 턴 끝 결속과 굶은 날 (기록용, 소수 첫째 자리) */
 export function turnEndStats(state: GameState): { cohesion: number; hunger: { p50: number; max: number } } {
-  const xs = living(state).map((p) => p.hungerDays).sort((a, b) => a - b);
+  const xs = present(state).map((p) => p.hungerDays).sort((a, b) => a - b);
   const r = (x: number) => Math.round(x * 10) / 10;
   return { cohesion: r(state.cohesion), hunger: { p50: r(xs[Math.floor((xs.length - 1) / 2)] ?? 0), max: r(xs[xs.length - 1] ?? 0) } };
 }
@@ -728,7 +730,7 @@ export function forceEvent(def: ChapterDefinition, state: GameState, eventId: Id
   if (!ev) return 'error.unknownEvent';
   const actors: Record<string, Id> = {};
   for (const [slot, q] of Object.entries(ev.actors ?? {})) {
-    const pool = q.alive === false ? Object.values(state.people) : living(state);
+    const pool = q.alive === false ? Object.values(state.people) : present(state);
     const p = pool.find((x) => matchPerson(def, state, x, q));
     if (!p) return 'error.noActor';
     actors[slot] = p.id;

@@ -1,13 +1,14 @@
 // 활동 실행: 등급을 굴리고, 등급별 결과와 대가를 적용한다 (DESIGN.md §7.1, §7.3)
 
-import type { ActivityDef, CostEntry, Person, Tier } from '../types';
+import type { ActivityDef, CostEntry, Tier } from '../types';
 import { allTrue } from '../conditions/evaluate';
 import { applyEffects, applyNarrative, currentReport, type RunCtx } from '../effects/apply';
 import { weightedIndex } from '../rng/rng';
 import { margin, rollTier, type ActCtx } from './tier';
+import { isPresent } from '../people/people';
 
 export function actCtx(ctx: RunCtx): ActCtx {
-  const crew = ctx.crew.map((id) => ctx.state.people[id]).filter((p): p is Person => !!p && p.alive);
+  const crew = ctx.crew.map((id) => ctx.state.people[id]).filter(isPresent);
   const leaderId = ctx.actors['leader'];
   const leader = leaderId ? ctx.state.people[leaderId] : undefined;
   return { crew, ...(leader ? { leader } : {}), actors: ctx.actors };

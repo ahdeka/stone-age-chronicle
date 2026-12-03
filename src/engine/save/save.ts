@@ -210,6 +210,8 @@ export const migrations: Record<number, Migration> = {
   12: (st) => migrateBondTurn(st),
   13: (st) => migrateArcs(st),
   14: (st) => migrateOmens(st),
+  /** v15 → v16 (S2-d-3): 떠난 사람(Person.departed). v15까지 떠난 사람이 없었으므로 모양은 그대로다 (필드는 있을 때만) */
+  15: (st) => st,
 };
 
 // ── v14 → v15 미리 알림 (S2-d-2) ──

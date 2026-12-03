@@ -1,13 +1,14 @@
 // 사건 고르기와 선택 처리 (DESIGN.md §4.2, §8)
 
-import type { ChapterDefinition, EventDef, EventOption, EventSlot, GameState, Hint, Id, LineParamValue, Person, PolicyTemplate } from '../types';
+import type { ChapterDefinition, EventDef, EventOption, EventSlot, GameState, Hint, Id, LineParamValue, PolicyTemplate } from '../types';
 import { hintFor } from '../outcome/tier';
 import { allTrue, matchPerson } from '../conditions/evaluate';
 import { findEvent } from '../core/lookup';
-import { living } from '../people/people';
+import { present } from '../people/people';
 import { distinguish, personLabel } from '../people/names';
 import { currentEntry } from '../policy/current';
 import { nextInt, weightedIndex } from '../rng/rng';
+import { isPresent } from '../people/people';
 
 export function eventOnCooldown(state: GameState, ev: EventDef): boolean {
   if (ev.once && state.usedOnce.includes(ev.id)) return true;
@@ -20,7 +21,7 @@ export function bindActors(def: ChapterDefinition, state: GameState, ev: EventDe
   const used = new Set(Object.values(actors));
   for (const [slot, q] of Object.entries(ev.actors ?? {})) {
     // 죽은 사람 슬롯(alive: false)은 죽은 사람 중에서 고른다 (애도 사건)
-    const people = q.alive === false ? Object.values(state.people).sort((a, b) => (a.id < b.id ? -1 : 1)) : living(state);
+    const people = q.alive === false ? Object.values(state.people).sort((a, b) => (a.id < b.id ? -1 : 1)) : present(state);
     const pool = people.filter((p) => !used.has(p.id) && matchPerson(def, state, p, q));
     if (pool.length === 0) return undefined;
     const p = pool[nextInt(state.rng, 0, pool.length - 1)]!;
@@ -67,7 +68,7 @@ export interface OptionStatus {
 
 export function optionStatuses(def: ChapterDefinition, state: GameState, ev: EventDef, actors: Record<string, Id>): OptionStatus[] {
   const chosen = currentEntry(state)?.bound;
-  const crew = (chosen?.crew ?? []).map((id) => state.people[id]).filter((p): p is Person => !!p && p.alive);
+  const crew = (chosen?.crew ?? []).map((id) => state.people[id]).filter(isPresent);
   const leaderId = actors['leader'] ?? chosen?.leaderId;
   const leader = leaderId ? state.people[leaderId] : undefined;
   const all = { ...(chosen?.leaderId ? { leader: chosen.leaderId } : {}), ...actors };

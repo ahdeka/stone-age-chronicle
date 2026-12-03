@@ -15,7 +15,7 @@
 
 import type { BondLevel, BondRef, BondState, ChapterDefinition, ChronicleEntry, GameState, Hint, Id, Line, Person, SeatDef } from '../types';
 import { findPolicy, monthDef } from '../core/lookup';
-import { living } from './people';
+import { present, isPresent } from './people';
 import { personLabel, pushPeopleLine } from './names';
 
 /** 아래에서 위로 */
@@ -37,7 +37,7 @@ export function freshBond(state: GameState, seatedSince: number, level: BondLeve
 
 /** 그 자리에 앉은 살아 있는 사람 */
 export function seatHolder(state: GameState, seatId: Id): Person | undefined {
-  return living(state).find((p) => p.advisor?.seat === seatId);
+  return present(state).find((p) => p.advisor?.seat === seatId);
 }
 
 /** 자리마다 관계를 만든다 (처음 넷: 게임 시작 = 1달부터 앉아 있었다). 빈 자리의 관계는 지운다 */
@@ -129,7 +129,7 @@ export function bondMonthEnd(def: ChapterDefinition, state: GameState, firewoodD
   // 장작: 다음 달도 장작 철일 때만 (겨울 마지막 달 끝에 장작이 바닥나는 것은 다 태운 것이지 무시가 아니다)
   const coldNext = w.firewoodSeasons.includes(monthDef(def, state).season) && w.firewoodSeasons.includes(monthDef(def, state, state.month + 1).season);
   const cold = coldNext && firewoodDays <= w.firewoodDays && !planHas(def, state, w.firewoodCategories);
-  const ailing = living(state).filter((p) => p.ailments.length > 0).length >= w.ailingMin && !planHas(def, state, w.careCategories);
+  const ailing = present(state).filter((p) => p.ailments.length > 0).length >= w.ailingMin && !planHas(def, state, w.careCategories);
   if (!cold && !ailing) return;
   for (const seat of def.seats) {
     const b = state.bonds[seat.id];
@@ -238,13 +238,14 @@ function risers(def: ChapterDefinition, state: GameState, th: number): Set<Id> {
   return out;
 }
 
-/** 효과 bond: 단계를 곧바로 옮기거나(step) 셈에 더한다(tally) */
-export function applyBondEffect(def: ChapterDefinition, state: GameState, seatId: Id, step: number | undefined, tally: number | undefined, lines: Line[]): void {
+/** 효과 bond: 단계를 곧바로 옮기거나(step · to = 그 단계로) 셈에 더한다(tally) */
+export function applyBondEffect(def: ChapterDefinition, state: GameState, seatId: Id, step: number | undefined, tally: number | undefined, lines: Line[], to?: BondLevel): void {
   const b = state.bonds[seatId];
   if (!b) return;
   if (tally) b.turnTally += tally;
-  if (step) {
-    const c = setLevel(def, state, seatId, moveLevel(b.level, step), lines);
+  const target = to ?? (step ? moveLevel(b.level, step) : undefined);
+  if (target) {
+    const c = setLevel(def, state, seatId, target, lines);
     if (c) state.chronicle.push(c);
   }
 }
@@ -270,20 +271,21 @@ function neglected(def: ChapterDefinition, prev: BondState | undefined): boolean
   return prev.level === 'hurt' || prev.level === 'turned' || prev.omens.length >= def.balance.bonds.omen.need;
 }
 
-/** 자리 잇기 (§C6.4): 죽은 조언자의 자리를 다음 사람이 잇는다. 이을 사람이 없으면 자리가 빈다.
- *  첫 관계 (S2-d-2): 앞사람이 무시당해 죽었으면 서운함(애도 의례로 보통), 아니고 잇는 사람이 제자(seat.disciple 깃발)면 따름, 그 밖은 보통 */
-export function succeedSeat(def: ChapterDefinition, state: GameState, dead: Person, lines: Line[] | undefined): Person | undefined {
+/** 자리 잇기 (§C6.4): 죽거나 떠난 조언자의 자리를 다음 사람이 잇는다. 이을 사람이 없으면 자리가 빈다.
+ *  첫 관계 (S2-d-2): 앞사람이 무시당해 죽었으면 서운함(애도 의례로 보통), 아니고 잇는 사람이 제자(seat.disciple 깃발)면 따름, 그 밖은 보통.
+ *  떠남 (why 'depart', S2-d-3): 무시당해 죽은 것이 아니므로 서운함은 없다 (arcs.md 1-A ② "관계 보통") */
+export function succeedSeat(def: ChapterDefinition, state: GameState, dead: Person, lines: Line[] | undefined, why: 'death' | 'depart' = 'death'): Person | undefined {
   const seatId = dead.advisor?.seat;
   if (!seatId) return undefined;
   const seat = def.seats.find((s) => s.id === seatId);
   const stance = dead.advisor!.stance;
   const prev = state.bonds[seatId];
   delete state.bonds[seatId];
-  const next = (seat?.next ?? []).map((id) => state.people[id]).find((p): p is Person => !!p && p.alive && !p.advisor && !p.isChief);
+  const next = (seat?.next ?? []).map((id) => state.people[id]).find((p): p is Person => isPresent(p) && !p.advisor && !p.isChief);
   if (!next) return undefined;
   next.advisor = { seat: seatId, stance };
   const disciple = !!seat?.disciple && seat.disciple.person === next.id && state.flags[seat.disciple.flag] !== undefined;
-  const level: BondLevel = neglected(def, prev) ? 'hurt' : disciple ? 'follow' : 'normal';
+  const level: BondLevel = why === 'death' && neglected(def, prev) ? 'hurt' : disciple ? 'follow' : 'normal';
   state.bonds[seatId] = freshBond(state, state.month, level);
   if (level === 'hurt') state.bonds[seatId]!.mourn = true;
   const params = { name: personLabel(def, state, next), prev: personLabel(def, state, dead) };

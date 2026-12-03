@@ -13,6 +13,7 @@ import { allTrue } from '../conditions/evaluate';
 import { findPolicy, monthDef } from '../core/lookup';
 import { addCohesion, currentReport, grantKnowledge, ledger, offerChronicle, raiseFacility, type RunCtx } from '../effects/apply';
 import { eat, totalKg } from '../stores/food';
+import { isPresent } from '../people/people';
 
 /** 연구 항목 전략 id: 칸 id 앞에 붙인다 (문자열 policy.research_<칸>.*) */
 export const RESEARCH_POLICY_PREFIX = 'research_';
@@ -239,7 +240,7 @@ export function researchBoostOf(def: ChapterDefinition, state: GameState): numbe
   for (const e of state.work.plan) {
     if (e.slot === 'research') continue;
     const b = findPolicy(def, e.bound.policyId).researchBoost;
-    const n = b === 'crew' ? e.bound.crew.filter((id) => state.people[id]?.alive).length : (b ?? 0);
+    const n = b === 'crew' ? e.bound.crew.filter((id) => isPresent(state.people[id])).length : (b ?? 0);
     best = Math.max(best, n);
   }
   return best;
@@ -265,7 +266,7 @@ export function settleResearch(ctx: RunCtx): void {
     if (!dropUnavailableTarget(def, state)) currentReport(state).lines.push({ key: 'line.research.dropped', params: { cell: cellLabel(entryCell) }, group: 'growth' });
   } else if (entry) {
     const id = entryCell!;
-    const crewN = entry.bound.crew.filter((x) => state.people[x]?.alive).length;
+    const crewN = entry.bound.crew.filter((x) => isPresent(state.people[x])).length;
     const work = (crewN + researchBoostOf(def, state)) * researchRate(def, state);
     const carried = r.carry;
     r.carry = 0;

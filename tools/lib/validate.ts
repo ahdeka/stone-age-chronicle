@@ -245,10 +245,19 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
         return;
       case 'bond':
         if (!seatSet.has(e.seat)) err(where, `없는 자리: ${e.seat}`);
-        if (!e.step && !e.tally) err(where, `관계 효과에 step이나 tally가 없다: ${e.seat}`);
+        if (!e.step && !e.tally && !e.to) err(where, `관계 효과에 step · tally · to가 없다: ${e.seat}`);
         return;
       case 'omen':
         if (!seatSet.has(e.seat)) err(where, `없는 자리: ${e.seat}`);
+        return;
+      case 'depart':
+        str(`depart.${e.reason}`, where);
+        if (e.arc) need('arc', e.arc, where);
+        return;
+      case 'return':
+        if (!e.arc && !e.person) err(where, '돌아옴 효과에 arc나 person이 없다');
+        if (e.arc) need('arc', e.arc, where);
+        if (e.person) needPerson(e.person, where);
         return;
       case 'facility':
         need('facility', e.id, where);
@@ -452,6 +461,8 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
    *  등 돌림 줄기는 되돌릴 길(close)이 있다, 사건 단계는 밀렸을 때의 장면(passed)이 있다, 줄기 사건(scope 'arc')은 어느 단계에 쓰인다 */
   function checkArcs(): void {
     dupCheck('arcs', def.arcs);
+    // 턴 셈 (S2-d-3): 조건이 맞는지
+    for (const c of def.turnCounters ?? []) conds(c.when, `turnCounter.${c.id}`);
     const arcEvents = new Set<string>();
     for (const a of def.arcs) {
       const w = `arc.${a.id}`;
@@ -878,6 +889,8 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
     for (const n of [1, 2]) {
       str(`omen.${s.id}.${n}`, w);
       str(`line.omen.${s.id}.${n}`, w);
+      // 돌보기 카드의 대상 (S2-d-3: 막을 길을 화면에)
+      str(`ui.omen.who.${s.id}.${n}`, w);
     }
     // 제자 (S2-d-2): 다음 사람 가운데 하나이고, 깃발을 어느 줄기 단계 · 효과가 세운다
     if (s.disciple) {
@@ -1102,6 +1115,8 @@ export function hasCost(es: readonly Effect[]): boolean {
       case 'injure':
       case 'death':
       case 'random':
+      // 사람이 떠난다 (S2-d-3)
+      case 'depart':
         return true;
       case 'modifier':
         // 오르면 나쁜 스탯(부패, 짐승의 습격, 장작 소모)은 올리는 것이 비용이다

@@ -7,7 +7,7 @@ export { monthDef, monthIndex, season, findEvent, findPolicy, findPlace, phaseNo
 export type { CalendarDate } from './core/lookup';
 export { evaluate, allTrue, failedConditions, foodDays, firewoodDays, workers, matchPerson } from './conditions/evaluate';
 export { getStat, stat, firewoodPerDay, type StatValue } from './stats/stats';
-export { ageYears, band, living, population, countBand, dailyFoodTotal, laborUnits } from './people/people';
+export { ageYears, band, living, present, isPresent, departedPeople, population, countBand, dailyFoodTotal, laborUnits } from './people/people';
 export { describePerson, groupLabel, isDescription, personLabel, personRole, personTitled, seatRank } from './people/names';
 export { totalKg } from './stores/food';
 export { eventText, optionCostKey, optionStatuses, policyCostKey } from './events/events';

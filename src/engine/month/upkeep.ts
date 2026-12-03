@@ -4,7 +4,7 @@ import type { ChapterDefinition, FoodLot, GameState, Id, Line, Person } from '..
 import { addCohesion, alert, applyEffects, applyNarrative, injurePerson, killPerson, ledger, type RunCtx } from '../effects/apply';
 import { byId, findAilment, findPlace, findPolicy, monthDef, phaseNo } from '../core/lookup';
 import { planCrew } from '../policy/current';
-import { ageYears, bandDef, dailyFood, isVulnerable, laborUnits, living } from '../people/people';
+import { ageYears, bandDef, dailyFood, isVulnerable, laborUnits, present } from '../people/people';
 import { personLabel, pushPeopleLine } from '../people/names';
 import { isProtectedAdvisor } from '../people/bonds';
 import { chance } from '../rng/rng';
@@ -26,7 +26,7 @@ const isBonusSource = (src: string) => BONUS_PREFIXES.some((p) => src.startsWith
 /** 마을에서 일하는 사람 (두 칸 전략의 무리 제외, 일할 수 있는 사람) */
 export function villageWorkers(def: ChapterDefinition, state: GameState): Person[] {
   const away = planCrew(state);
-  return living(state).filter((p) => !away.has(p.id) && laborUnits(def, state, p) > 0);
+  return present(state).filter((p) => !away.has(p.id) && laborUnits(def, state, p) > 0);
 }
 
 /** 마을 일손 (원정대 제외), 굶주림 효율 반영 */
@@ -176,7 +176,7 @@ export function consume(ctx: RunCtx): void {
   const { def, state } = ctx;
   const d = days(def);
   const r = def.balance.ration;
-  const people = living(state).sort(byPersonId);
+  const people = present(state).sort(byPersonId);
   const need = people.reduce((a, p) => a + dailyFood(def, state, p), 0) * d;
   if (need <= 0) return;
   const cap = Math.min(1, stat(def, state, 'ration.cap'));
@@ -249,7 +249,7 @@ export function burnFirewood(ctx: RunCtx): void {
   push(state, { key: 'line.cold', group: 'village' });
   state.work.notable = true;
   addCohesion(state, def, c.cohesion * short, 'cold');
-  for (const p of living(state).sort(byPersonId)) {
+  for (const p of present(state).sort(byPersonId)) {
     if (!isVulnerable(def, state, p)) continue;
     if (chance(state.rng, short * c.deathChance)) killPerson(ctx, p, 'cold');
     else if (p.ailments.length === 0 && chance(state.rng, short * c.sickChance)) injurePerson(ctx, p, c.sickness, 2);
@@ -293,7 +293,7 @@ export function health(ctx: RunCtx): void {
   const { def, state } = ctx;
   const r = def.balance.ration;
   const now = phaseNo(state);
-  for (const p of living(state).sort(byPersonId)) {
+  for (const p of present(state).sort(byPersonId)) {
     // 회복
     const healed = p.ailments.filter((a) => a.healsAt <= now);
     if (healed.length > 0) {

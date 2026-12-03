@@ -5,12 +5,12 @@ import { ch1AdvisorLines, ch1BondTags, ch1Neighbors, ch1Seats, ch1Stances } from
 import { ch1AgeBands, ch1Balance } from './balance';
 import { ch1Briefing } from './briefing';
 import { ch1Goals } from './goals';
-import { ch1Arcs } from './arcs';
+import { ch1ArcEvents, ch1Arcs, ch1TurnCounters } from './arcs';
 import { ch1Months } from './calendar';
 import { ch1Events } from './events';
 import { ch1Narratives } from './narratives';
 import { ch1Policies } from './policies';
-import { ch1AutumnPreset, ch1SpringPreset, ch1Year1FebPreset, ch1Year2SpringPreset } from './preset';
+import { ch1AutumnPreset, ch1KernWarn2Preset, ch1MoraTurnedPreset, ch1RokanDemandPreset, ch1SpringPreset, ch1Year1FebPreset, ch1Year2SpringPreset } from './preset';
 import { ch1Theme } from './theme';
 import { ch1SeasonEvents, ch1SeasonNarratives, ch1SeasonPolicies } from './season';
 import { ch1Tech, ch1TechNarratives, ch1TechPolicies } from './tech';
@@ -53,7 +53,7 @@ export const ch1: ChapterDefinition = {
   clues: ch1Clues,
   content: {
     policies: [...ch1Policies, ...ch1SeasonPolicies, ...ch1TechPolicies, ...ch1VillagePolicies, ...ch1TrialPolicies, ...researchPolicies({ tech: ch1Tech, balance: ch1Balance })],
-    events: [...ch1Events, ...ch1SeasonEvents, ...ch1VillageEvents, ...ch1TrialEvents],
+    events: [...ch1Events, ...ch1SeasonEvents, ...ch1VillageEvents, ...ch1TrialEvents, ...ch1ArcEvents],
     narratives: [...ch1Narratives, ...ch1SeasonNarratives, ...ch1TechNarratives, ...ch1VillageNarratives, ...ch1TrialNarratives],
     endings: [
       { id: 'ruin_extinct', kind: 'defeat', priority: 100, check: [{ type: 'population', max: 0 }] },
@@ -84,10 +84,11 @@ export const ch1: ChapterDefinition = {
   bondTags: ch1BondTags,
   neighbors: ch1Neighbors,
   arcs: ch1Arcs,
+  turnCounters: ch1TurnCounters,
   goals: ch1Goals,
   hooks: { villageNarrative: 'village_work' },
   globalMods: ch1GlobalMods,
   balance: ch1Balance,
-  presets: [ch1SpringPreset, ch1AutumnPreset, ch1Year2SpringPreset, ch1Year1FebPreset],
+  presets: [ch1SpringPreset, ch1AutumnPreset, ch1Year2SpringPreset, ch1Year1FebPreset, ch1MoraTurnedPreset, ch1KernWarn2Preset, ch1RokanDemandPreset],
   theme: ch1Theme,
 };

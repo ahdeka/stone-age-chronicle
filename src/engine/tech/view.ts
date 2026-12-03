@@ -3,7 +3,7 @@
 
 import type { CellStatus, ChapterDefinition, GameState, Id, PersonQuery, TechCellState, TechLogEntry, TechUnlock } from '../types';
 import { matchPerson } from '../conditions/evaluate';
-import { living } from '../people/people';
+import { present } from '../people/people';
 import { totalKg } from '../stores/food';
 import { researchRate } from './tech';
 import { cellWork, EPS, isBranchEnd, peekCell } from './query';
@@ -86,7 +86,7 @@ function personFor(def: ChapterDefinition, state: GameState, q: PersonQuery | un
   if (!q) return undefined;
   // 지금 아프거나 다쳤어도 "맡을 사람"으로 보인다 (ailing 조건은 빼고 자리로 찾는다)
   const { ailing: _a, ...rest } = q as PersonQuery & { ailing?: boolean };
-  return living(state).find((p) => matchPerson(def, state, p, rest as PersonQuery))?.id;
+  return present(state).find((p) => matchPerson(def, state, p, rest as PersonQuery))?.id;
 }
 
 function opensOf(def: ChapterDefinition, unlocks: readonly TechUnlock[]): OpenView[] {

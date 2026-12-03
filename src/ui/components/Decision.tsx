@@ -26,7 +26,8 @@ import {
   researchClosed,
   researchPath,
   villageEffects,
-  living,
+  present,
+  isPresent,
   policyDurable,
   probeTurn,
   turnFirewood,
@@ -208,7 +209,7 @@ function gapRangeText(tr: Translator, lo: number, hi: number): string {
 
 /** 이번 턴 쓰는 양 (S1-e): 사람 수 · 한 달(한 철) 먹는 식량 · 태우는 장작. 상황 화면 칸과 팝업 머리 칩 */
 export function turnUseText(tr: Translator, def: ChapterDefinition, s: GameState): string {
-  return tr.t(`ui.use.${s.work.turn.kind}`, { n: living(s).length, food: round(turnEat(def, s), 10), wood: round(turnFirewood(def, s), 10) });
+  return tr.t(`ui.use.${s.work.turn.kind}`, { n: present(s).length, food: round(turnEat(def, s), 10), wood: round(turnFirewood(def, s), 10) });
 }
 
 /** 겨울 준비 칩 (B1): 모자랄 양 또는 넉넉, 팝오버에 계산 세 줄 */
@@ -216,7 +217,7 @@ export function winterChip(tr: Translator, def: ChapterDefinition, s: GameState)
   if (!winterPrepShown(def, s)) return undefined;
   const w = winterPrep(def, s);
   const detail = [
-    tr.t('ui.chip.winter.eat', { kg: round(w.eat, 10), months: w.months, n: living(s).length }),
+    tr.t('ui.chip.winter.eat', { kg: round(w.eat, 10), months: w.months, n: present(s).length }),
     tr.t('ui.chip.winter.stores', { kg: Math.round(w.stores) }),
     tr.t('ui.chip.winter.harvest', { kg: round(w.harvest, 10) }),
   ];
@@ -227,7 +228,7 @@ export function winterChip(tr: Translator, def: ChapterDefinition, s: GameState)
 
 /** 굶은 날이 쌓인 사람 중 가장 많은 날 (없으면 0) */
 export function hungerNow(s: GameState): number {
-  return Math.max(0, ...living(s).map((p) => p.hungerDays));
+  return Math.max(0, ...present(s).map((p) => p.hungerDays));
 }
 
 /** 팝업 머리의 기본 칩 (식량 · 장작 · 날씨) + 위험·기회 칩.
@@ -397,6 +398,16 @@ function researchStatus(tr: Translator, def: ChapterDefinition, s: GameState, id
   return { text, ...(leader ? { leader: tr.t(`ui.plan.research.leader.${kind}`, { name: leader }) } : {}) };
 }
 
+/** 막을 길 (S2-d-3): 미리 알림이 남은 조언자 — "누워 있는 케른을 돌봄", 여럿이면 묶는다. 없으면 undefined */
+export function omenCareText(tr: Translator, def: ChapterDefinition, s: GameState): string | undefined {
+  const who = def.seats.flatMap((seat) => {
+    const n = Math.min(s.bonds[seat.id]?.omens.length ?? 0, def.balance.bonds.omen.need);
+    const p = present(s).find((x) => x.advisor?.seat === seat.id);
+    return n > 0 && p ? [tr.t(`ui.omen.who.${seat.id}.${n}`, { name: personText(tr, s, p) })] : [];
+  });
+  return who.length > 0 ? tr.t('ui.village.omenCare', { who: who.join(' · ') }) : undefined;
+}
+
 function policyModel(tr: Translator, def: ChapterDefinition, s: GameState): DecisionModel {
   // 조언자 순서는 자리 정의 순서 (어른 · 사냥 · 씨앗 · 손재주, 2026-12-02). 엔진의 조언 순서는 그대로 둔다
   const advice = s.work.advice.slice().sort((a, b) => seatRank(def, s.people[a.personId]!) - seatRank(def, s.people[b.personId]!));
@@ -421,7 +432,8 @@ function policyModel(tr: Translator, def: ChapterDefinition, s: GameState): Deci
   const idle = cands.find((c) => findPolicy(def, c.policyId).idle)?.uid;
 
   const tech = techView(def, s, (id) => tr.has(`tech.${id}.need`));
-  const ailing = living(s).filter((p) => p.ailments.length > 0).length;
+  const ailing = present(s).filter((p) => p.ailments.length > 0).length;
+  const omenCare = omenCareText(tr, def, s);
   const choices: Choice[] = cands.map((cand) => {
     const p = findPolicy(def, cand.policyId);
     // 식량 · 큰 일 카드의 예상 수확 (B6): 식량은 "아무것도 하지 않음"과 함께, 큰 일은 혼자
@@ -429,6 +441,8 @@ function policyModel(tr: Translator, def: ChapterDefinition, s: GameState): Deci
     const effects = p.slot === 'village' ? villageEffects(def, s, cand) : [];
     // 돌보기 카드 (B5): 아픈 · 다친 사람 수와 일을 못 한다는 것
     const sick = effects.some((e) => e.k === 'heal') && ailing > 0 ? tr.t('ui.village.sick', { n: ailing }) : undefined;
+    // 막을 길 (S2-d-3): 미리 알림을 풀 수 있는 카드(돌보기 범주)에 알림이 남은 조언자
+    const omen = omenCare && def.balance.bonds.warn.careCategories.includes(p.category) ? omenCare : undefined;
     const leader = cand.leaderId ? s.people[cand.leaderId] : undefined;
     const cell = p.tech ? tech.cells.find((c) => c.id === p.tech) : undefined;
     return {
@@ -454,7 +468,7 @@ function policyModel(tr: Translator, def: ChapterDefinition, s: GameState): Deci
       }),
       cost: opt(tr, policyCostKey(def, s, p)),
       // 마을 일은 실제 효과 한 줄 (S1-c), 그 밖은 사람 수
-      meta: p.slot === 'village' ? [sick, villageEffectText(tr, effects, s.work.turn.kind)].filter(Boolean).join(' · ') : crewMeta(tr, def, s, cand),
+      meta: p.slot === 'village' ? [omen, sick, villageEffectText(tr, effects, s.work.turn.kind)].filter(Boolean).join(' · ') : crewMeta(tr, def, s, cand),
       ...(est ? { est } : {}),
       ...((p.slot === 'food' || p.slot === 'major') && policyDurable(def, p.id) ? { durable: true } : {}),
       hint: cand.hint,
@@ -554,11 +568,11 @@ export function decisionModel(tr: Translator, def: ChapterDefinition, s: GameSta
     const who = sp.who;
     let id: string | undefined;
     if (who === 'leader') id = leaderId;
-    else if (who === 'chief') id = Object.values(s.people).find((p) => p.alive && p.isChief)?.id;
-    else if (typeof who === 'object' && 'seat' in who) id = Object.values(s.people).find((p) => p.alive && p.advisor?.seat === who.seat)?.id;
+    else if (who === 'chief') id = Object.values(s.people).find((p) => isPresent(p) && p.isChief)?.id;
+    else if (typeof who === 'object' && 'seat' in who) id = Object.values(s.people).find((p) => isPresent(p) && p.advisor?.seat === who.seat)?.id;
     else if (typeof who === 'object' && 'actor' in who) id = d.actors[who.actor];
     const p = id ? s.people[id] : undefined;
-    if (!p || !p.alive) continue;
+    if (!isPresent(p)) continue;
     quotes.push({ key: `${sp.line}-${p.id}`, seat: p.advisor?.seat, name: personTitledText(tr, s, p), text: tr.t(sp.line), ailing: p.ailments.length > 0 });
   }
   return {

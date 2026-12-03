@@ -35,7 +35,8 @@ import {
   nextInt,
   playMonth,
   population,
-  living,
+  present,
+  departedPeople,
   countBand,
   ailingCount,
   seedToState,
@@ -256,6 +257,11 @@ export interface ArcRecord {
   /** 줄기마다 1년차(달 턴)에 첫 장면이 나온 턴 */
   y1SceneTurn: Record<string, number>;
   reach: Record<string, number>;
+  /** 줄기마다 어떻게 닫혔나 (끝 · 화해), 떠난 사람이 처음 생긴 턴 (S2-d-3) */
+  closedBy: Record<string, string>;
+  departTurn: Record<string, number>;
+  /** 판 끝에 떠나 있는 사람 수 */
+  departedEnd: number;
 }
 
 /** 조언자 관계 기록 (S2-c): 끝 단계, 판정 · 움직인 수, 처음 믿음 · 등 돌림에 닿은 턴, 조언자 죽음 (1년 안 죽음은 0이어야 한다) */
@@ -424,7 +430,7 @@ export function playGame(
       omensCleared: 0,
       warn2Turn: null,
     },
-    arcs: { opened: {}, stagesShown: 0, passed: 0, reconciled: 0, y1Scenes: 0, y1SceneTurn: {}, reach: {} },
+    arcs: { opened: {}, stagesShown: 0, passed: 0, reconciled: 0, y1Scenes: 0, y1SceneTurn: {}, reach: {}, closedBy: {}, departTurn: {}, departedEnd: 0 },
   };
   let winterNo = 0;
   let inWinter = false;
@@ -449,7 +455,7 @@ export function playGame(
     // 관계: 턴 전 자리마다 앉은 사람 · 단계 · 앉은 달
     const seatedBefore = def.seats.map((x) => ({
       seat: x.id,
-      who: living(s).find((p) => p.advisor?.seat === x.id)?.id,
+      who: present(s).find((p) => p.advisor?.seat === x.id)?.id,
       level: s.bonds[x.id]?.level,
       since: s.bonds[x.id]?.seatedSince ?? 1,
       omens: [...(s.bonds[x.id]?.omens ?? [])],
@@ -561,6 +567,7 @@ export function playGame(
     // 줄기 (S2-d)
     for (const [id, a] of Object.entries(s.arcs)) {
       rec.arcs.opened[id] ??= a.opened;
+      if (a.closedBy) rec.arcs.closedBy[id] = a.closedBy;
       for (const h of a.history) {
         if (h.turn !== s.turn) continue;
         if (h.option === 'reconcile') rec.arcs.reconciled += 1;
@@ -576,8 +583,11 @@ export function playGame(
       const b = s.bonds[x.id];
       if (b && (b.level === 'trust' || b.level === 'turned') && b.stayed >= 2) rec.arcs.reach[`${x.id}.${b.level}`] ??= s.turn;
     }
+    // 떠난 사람 (S2-d-3): 줄기마다 처음 떠난 턴
+    for (const p of departedPeople(s)) if (p.departed!.arc) rec.arcs.departTurn[p.departed!.arc] ??= s.turn;
     onTurnEnd?.(s);
   }
+  rec.arcs.departedEnd = departedPeople(s).length;
   rec.ending = s.ending?.id ?? (population(s) === 0 ? 'extinct?' : 'running');
   for (const x of def.seats) rec.bonds.end[x.id] = s.bonds[x.id]?.level ?? 'empty';
   return rec;
@@ -746,6 +756,11 @@ export function arcSummary(def: ChapterDefinition, recs: GameRecord[]) {
     reconciled: recs.reduce((a, r) => a + r.arcs.reconciled, 0),
     y1SceneGames: recs.filter((r) => r.arcs.y1Scenes > 0).length / n,
     y1Scene: Object.fromEntries(def.arcs.map((a) => [a.id, rate((r) => r.arcs.y1SceneTurn[a.id])])),
+    // 등 돌림 줄기 (S2-d-3): 화해로 닫힌 판 · 떠난 사람이 생긴 판 (첫 턴 p50)
+    reconciledBy: Object.fromEntries(def.arcs.map((a) => [a.id, recs.filter((r) => r.arcs.closedBy[a.id] === 'reconcile').length / n])),
+    departed: Object.fromEntries(def.arcs.map((a) => [a.id, rate((r) => r.arcs.departTurn[a.id])])),
+    departedEndP50: pct(recs.map((r) => r.arcs.departedEnd), 0.5),
+    departedEndAny: recs.filter((r) => r.arcs.departedEnd > 0).length / n,
   };
 }
 

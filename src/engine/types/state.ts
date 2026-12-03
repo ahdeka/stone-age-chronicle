@@ -31,6 +31,23 @@ export interface Person {
   ailments: Ailment[];
   /** 덜 먹은 날의 누적 (정상 배급이면 줄어든다) */
   hungerDays: number;
+  /** 줄기로 마을을 떠나 있다 (DESIGN.md §C6.4, 세이브 v16). 떠나 있는 동안 먹지 않고, 일할 사람 · 인구 · 사건 대상에서 빠지며,
+   *  나이를 빼고 상태(병 · 굶은 날)가 멈춘다. 돌아오면 지운다 */
+  departed?: PersonDeparture;
+}
+
+/** 떠남 (S2-d-3): 언제 · 어느 줄기로 · 왜. 조언자였으면 비운 자리 (돌아오면 되찾는다) */
+export interface PersonDeparture {
+  /** 떠난 턴 · 달 */
+  since: number;
+  month: number;
+  /** 떠난 때의 절대 순 번호 (돌아오면 병이 낫는 때를 그만큼 미룬다 — 병은 떠날 때 그대로) */
+  phase: number;
+  arc?: Id;
+  reason: Id;
+  /** 함께 떠난 무리의 앞사람 (그 사람이 떠날 때 따라간 사람) */
+  with?: Id;
+  seat?: { id: Id; stance: Id };
 }
 
 export interface FoodLot {
@@ -132,9 +149,10 @@ export interface SavingLine {
 
 /** 사람에게 일어난 일 (진행 화면의 알림 카드) */
 export interface Alert {
-  kind: 'injury' | 'sick' | 'death' | 'healed';
+  /** departed · returned: 줄기로 떠남 · 돌아옴 (S2-d-3, what = 떠난 까닭) */
+  kind: 'injury' | 'sick' | 'death' | 'healed' | 'departed' | 'returned';
   personId: Id;
-  /** 부상·병 id 또는 죽음의 원인 id */
+  /** 부상·병 id, 죽음의 원인 id, 떠난 까닭 */
   what: Id;
 }
 

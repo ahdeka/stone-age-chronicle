@@ -242,6 +242,30 @@ describe('화면', () => {
     expect(h).not.toContain('⟨');
   });
 
+  it('막을 길 (S2-d-3): 미리 알림이 남은 조언자를 돌보기 카드에만 한 줄로, 여럿이면 묶는다', () => {
+    const s = toFirstSeason();
+    s.bonds['elder']!.omens = [s.turn - 2, s.turn - 1];
+    // 누운 케른 (4-B ②의 쇠약): 돌보기 카드는 아픈 사람이 있을 때 나온다
+    s.people['kern']!.ailments = [{ kind: 'weak', severity: 2, healsAt: 9999 }];
+    s.work.candidates = generateCandidates(ch1, s);
+    const one = decisionModel(tr, ch1, s)!;
+    const care = one.choices.find((c) => c.policyId === 'village_care')!;
+    expect(care.meta).toContain('누워 있는 케른을 돌봄');
+    // 같은 값을 카드마다 반복하지 않는다: 돌보기 카드에만
+    for (const c of one.choices.filter((x) => x.policyId !== 'village_care')) expect(c.meta ?? '').not.toContain('돌봄');
+    expect(step2(s)).toContain('누워 있는 케른을 돌봄');
+    s.bonds['hunt_leader']!.omens = [s.turn - 1];
+    const two = decisionModel(tr, ch1, s)!;
+    expect(two.choices.find((c) => c.policyId === 'village_care')!.meta).toContain('누워 있는 케른 · 다리를 저는 로칸을 돌봄');
+    // 알림이 없으면 줄도 없다
+    s.bonds['elder']!.omens = [];
+    s.bonds['hunt_leader']!.omens = [];
+    expect(decisionModel(tr, ch1, s)!.choices.find((c) => c.policyId === 'village_care')!.meta).not.toContain('돌봄');
+    // 개발용 프리셋 kern_warn2 (알림 하나 = 기침)
+    const kern = createGame(ch1, { seed: 'ui-kern', presetId: 'kern_warn2' });
+    expect(decisionModel(tr, ch1, kern)!.choices.find((c) => c.policyId === 'village_care')!.meta).toContain('기침하는 케른을 돌봄');
+  });
+
   it('전략 팝업 ⓪단계 계절 턴 (S1-c): 지금 목표 + 갈래마다 다음에 채울 칸 + 쉰다, 진척 · 무리 · 여는 것', () => {
     const s = toFirstSeason();
     s.research = { carry: 0, target: 'sled' };
@@ -547,6 +571,20 @@ describe('화면', () => {
       { res: 'food', source: 'spoil', delta: 0.2 },
     ];
     expect(orderRows(rows).map((r) => r.delta)).toEqual([150, 28, -285, -3]);
+  });
+
+  it('떠남 (S2-d-3): 진행 화면에 줄기 장면, 이 계절의 결과 사람 칸에 "떠남"', () => {
+    const s0 = toFirstSeason();
+    s0.bonds['hunt_leader']!.level = 'turned';
+    s0.arcs['rokan_north'] = { stage: 'leave', since: s0.turn - 1, opened: s0.turn - 1, pushed: 0, history: [] };
+    const s = finishMonth(ch1, pick(ch1, s0, 'season_camp_work'));
+    const early = html(<ProgressScreen def={ch1} state={s} index={1} onNext={noop} send={noop} />);
+    expect(early).toContain('새벽에 창을 챙겨 북쪽 길로 나섰다');
+    // 알림 칩은 그 단계의 글이 다 나온 뒤에 보인다 (서버 렌더링에서는 아직): 엔진 보고에 있는지만 본다
+    expect(s.work.reports[1]!.alerts.filter((a) => a.kind === 'departed').map((a) => a.personId)).toContain('rokan');
+    const result = html(<ResultScreen def={ch1} state={s} onNext={noop} />);
+    expect(result).toContain('로칸 · 떠남 · 북쪽으로');
+    expect(result).not.toContain('⟨');
   });
 
   it('계절 턴 최소 표시 (R1-a): 소제목 "초입 · 3월", 한가운데 결정 팝업, 이 철의 결과', () => {

@@ -1,11 +1,11 @@
 // 장의 결과 (DESIGN.md §C5.3): 다음 장의 시작 재료. 지금은 기록만 만든다 (2장에서 읽는다, CLAUDE.md "장 구조 설계 원칙").
 
 import type { ChapterDefinition, ChapterResult, EndingDef, GameState } from '../types';
-import { living, population } from '../people/people';
+import { departedPeople, present, population } from '../people/people';
 import { isCellDone } from '../tech/query';
 
 export function chapterResult(def: ChapterDefinition, state: GameState): ChapterResult {
-  const alive = living(state);
+  const alive = present(state);
   return {
     chapterId: def.id,
     ending: state.ending ? { id: state.ending.id, kind: state.ending.kind as EndingDef['kind'], month: state.ending.month } : null,
@@ -23,8 +23,8 @@ export function chapterResult(def: ChapterDefinition, state: GameState): Chapter
       const p = alive.find((x) => x.advisor?.seat === seat.id);
       return p ? [{ seat: seat.id, person: p.id, first: p.id === seat.first }] : [];
     }),
-    // 떠난 사람 (S2-d: Person.departed)
-    departed: [],
+    // 떠나 있는 사람 (S2-d-3: Person.departed)
+    departed: departedPeople(state).map((p) => p.id).sort(),
     neighbors: Object.fromEntries(
       def.neighbors.map((n) => {
         const s = state.neighbors[n.id];

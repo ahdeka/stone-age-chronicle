@@ -2,11 +2,12 @@
 
 import type { ChapterDefinition, Condition, GameState, NumRange, Person, PersonQuery } from '../types';
 import { findPolicy, monthDef } from '../core/lookup';
-import { ageYears, bandDef, countBand, dailyFoodTotal, laborUnits, living, population } from '../people/people';
+import { ageYears, bandDef, countBand, dailyFoodTotal, laborUnits, present, population } from '../people/people';
 import { totalKg } from '../stores/food';
 import { firewoodPerDay, stat } from '../stats/stats';
 import { currentEntry, currentPlace } from '../policy/current';
 import { cellWork, findCell, nextCell, peekCell } from '../tech/query';
+import { isPresent } from '../people/people';
 
 export function inRange(value: number, r: NumRange): boolean {
   if (r.min !== undefined && value < r.min) return false;
@@ -16,6 +17,8 @@ export function inRange(value: number, r: NumRange): boolean {
 
 export function matchPerson(def: ChapterDefinition, state: GameState, p: Person, q: PersonQuery): boolean {
   if (p.alive !== (q.alive ?? true)) return false;
+  // 떠나 있는 사람은 산 사람을 찾는 물음에 걸리지 않는다 (S2-d-3)
+  if (p.alive && p.departed) return false;
   if (q.band && !q.band.includes(bandDef(def, ageYears(state, p)).id)) return false;
   if (q.sex && p.sex !== q.sex) return false;
   if (q.trait !== undefined && !p.traits.includes(q.trait)) return false;
@@ -43,7 +46,7 @@ export function firewoodDays(def: ChapterDefinition, state: GameState): number {
 }
 
 export function workers(def: ChapterDefinition, state: GameState): number {
-  return living(state).reduce((a, p) => a + laborUnits(def, state, p), 0);
+  return present(state).reduce((a, p) => a + laborUnits(def, state, p), 0);
 }
 
 export function evaluate(def: ChapterDefinition, state: GameState, c: Condition, actors: Actors = NO_ACTORS): boolean {
@@ -73,7 +76,7 @@ export function evaluate(def: ChapterDefinition, state: GameState, c: Condition,
     case 'workers':
       return inRange(workers(def, state), c);
     case 'person': {
-      const n = living(state).filter((p) => matchPerson(def, state, p, c.match)).length;
+      const n = present(state).filter((p) => matchPerson(def, state, p, c.match)).length;
       return c.count ? inRange(n, c.count) : n > 0;
     }
     case 'deaths': {
@@ -84,7 +87,7 @@ export function evaluate(def: ChapterDefinition, state: GameState, c: Condition,
       const id = actors[c.slot] ?? (c.slot === 'leader' ? currentEntry(state)?.bound.leaderId : undefined);
       const p = id ? state.people[id] : undefined;
       if (!p) return false;
-      return c.match ? matchPerson(def, state, p, c.match) : p.alive;
+      return c.match ? matchPerson(def, state, p, c.match) : isPresent(p);
     }
     case 'season':
       return c.in.includes(monthDef(def, state).season);

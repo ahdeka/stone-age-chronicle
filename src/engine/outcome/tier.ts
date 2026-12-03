@@ -7,6 +7,7 @@ import { TIERS } from '../types';
 import { allTrue, type Actors } from '../conditions/evaluate';
 import { nextFloat } from '../rng/rng';
 import { stat } from '../stats/stats';
+import { isPresent } from '../people/people';
 
 export interface ActCtx {
   crew: Person[];
@@ -29,7 +30,7 @@ export function termValue(def: ChapterDefinition, state: GameState, t: PowerTerm
       return allTrue(def, state, t.when, ctx.actors) ? t.value : 0;
     case 'leader': {
       const l = ctx.leader;
-      if (!l || !l.alive) return 0;
+      if (!isPresent(l)) return 0;
       let v = 0;
       if (t.skill) v += (l.skills[t.skill] ?? 0) * t.weight;
       if (t.trait && l.traits.includes(t.trait)) v += t.weight;

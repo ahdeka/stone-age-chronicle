@@ -6,7 +6,7 @@
 // 아래 "전략 정하기" 버튼이 맥박 움직임으로 눈에 띈다.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { band, calendarDate, countBand, foodDays, goalView, monthDef, seasonsLeft, laborUnits, living, personRole, seatRank, totalKg, workingAdults, type ChapterDefinition, type Command, type GameState, type LandIcon } from '../../engine';
+import { band, calendarDate, countBand, foodDays, goalView, monthDef, seasonsLeft, laborUnits, present, personRole, seatRank, totalKg, workingAdults, type ChapterDefinition, type Command, type GameState, type LandIcon } from '../../engine';
 import type { Translator } from '../../i18n';
 import { Caret } from '../components/bits';
 import { decisionModel, DecisionPopup, hungerNow, turnUseText, winterChip } from '../components/Decision';
@@ -155,7 +155,7 @@ function LandCard({ def, state }: { def: ChapterDefinition; state: GameState }) 
 
 function PeopleCard({ def, state }: { def: ChapterDefinition; state: GameState }) {
   const tr = useT();
-  const people = living(state);
+  const people = present(state);
   // 자리 정의 순서 (어른 · 사냥 · 씨앗 · 손재주, 2026-12-02). 엔진의 사람 순서(프리셋 줄 순서)는 그대로 둔다
   const advisors = people
     .filter((p) => p.advisor)
