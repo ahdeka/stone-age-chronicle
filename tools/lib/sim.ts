@@ -16,6 +16,7 @@ import {
   calendarDate,
   candidatesBySlot,
   canStartCell,
+  cellAvailable,
   cellWork,
   findCell,
   findPolicy,
@@ -170,7 +171,7 @@ export function makeStrategy(name: StrategyName, rng: RngState, seed = ''): Stra
     // 연구: 목표가 비거나 쉬는 중이면 열린 칸과 "쉰다" 중 무작위
     pickResearch: (def, s) => {
       if (s.turn <= 1 || (s.research.target !== undefined && s.research.target !== 'rest')) return undefined;
-      const open = def.tech.cells.filter((c) => s.tech[c.id]?.status === 'open' || s.tech[c.id]?.status === 'active').map((c) => c.id);
+      const open = def.tech.cells.filter((c) => (s.tech[c.id]?.status === 'open' || s.tech[c.id]?.status === 'active') && cellAvailable(def, s, c)).map((c) => c.id);
       const options: (Id | 'rest')[] = [...open, 'rest'];
       return options[nextInt(rng, 0, options.length - 1)];
     },

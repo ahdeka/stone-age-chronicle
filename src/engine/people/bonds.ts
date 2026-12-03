@@ -250,6 +250,9 @@ export function succeedSeat(def: ChapterDefinition, state: GameState, dead: Pers
   state.bonds[seatId] = freshBond(state, state.month, level);
   const params = { name: personLabel(def, state, next), prev: personLabel(def, state, dead) };
   if (lines) pushPeopleLine(lines, { key: level === 'hurt' ? 'line.seat.succeed.hurt' : 'line.seat.succeed', params, group: 'people' });
-  state.chronicle.push({ month: state.month, monthId: monthDef(def, state).id, key: 'chron.seat.succeed', params });
+  // 연대기: 턴 정산에서 이 턴 대표 줄(죽음 등) 다음에 남긴다. 정산이 끝난 뒤(디버그 죽이기)면 바로 남긴다
+  const entry = { month: state.month, monthId: monthDef(def, state).id, key: 'chron.seat.succeed', params };
+  if (state.step === 'settlement' || state.step === 'ended') state.chronicle.push(entry);
+  else (state.work.chronicleAfter ??= []).push(entry);
   return next;
 }

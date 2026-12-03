@@ -13,7 +13,7 @@ import { isSeasonTurn, turnAt } from './turn';
 import { ensureGoals, settleGoals } from '../goals/progress';
 import { ensureNeighbors } from '../world/neighbors';
 import { bondMonthEnd, countChoice, countPushTaken, ensureBonds, policyItem, researchItem, settleBonds, type BondItem } from '../people/bonds';
-import { ensureTech, payCellCost, settleResearch } from '../tech/tech';
+import { dropUnavailableTarget, ensureTech, payCellCost, settleResearch } from '../tech/tech';
 import { PHASES } from '../types';
 import { allTrue, firewoodDays, foodDays, matchPerson } from '../conditions/evaluate';
 import {
@@ -155,6 +155,8 @@ export function startTurn(def: ChapterDefinition, state: GameState): void {
   state.work.brief = brief;
   openReport(state, 'briefing', brief.scene, { lines: [brief.headline, ...brief.news] });
   for (const l of grewLines(def, state, prevBands)) pushPeopleLine(currentReport(state).lines, l);
+  // 연구 목표가 지금 사는 곳에서 갈 수 없는 칸이면 푼다 (S2-c3, 진척은 남는다)
+  dropUnavailableTarget(def, state);
   // 거처와 겨울의 기록 (시대 목표 측정용)
   state.work.candidates = generateCandidates(def, state);
   state.work.advice = buildAdvice(def, state);
@@ -641,7 +643,9 @@ function settle(def: ChapterDefinition, state: GameState): void {
   const m = monthDef(def, state);
   const entry = w.chronicle ?? (policy ? { key: 'chron.policy', importance: 0, params: { policy: { key: `policy.${policy.id}.name` } } } : undefined);
   if (entry) state.chronicle.push({ month: state.month, monthId: m.id, key: entry.key, ...(entry.params ? { params: entry.params } : {}) });
-  state.chronicle.push(...bondChron);
+  // 대표 줄 다음: 자리 잇기 (S2-c3), 관계 판정
+  state.chronicle.push(...(w.chronicleAfter ?? []), ...bondChron);
+  delete w.chronicleAfter;
 
   // 평온한 달 판정은 1년차만 (§B8: 계절 턴에는 인물 사건이 늘 있다)
   const quiet = !isSeasonTurn(state) && !w.notable && w.events.length === 0 && w.deaths.length === 0 && w.tiers.every((t) => t === 'success' || t === 'triumph');

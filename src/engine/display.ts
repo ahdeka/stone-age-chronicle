@@ -1,7 +1,7 @@
 // 화면 표시용 계산 (엔진 상태를 바꾸지 않는다)
 
 import type { BoundPolicy, ChapterDefinition, GameState, MonthStart } from './types';
-import { findAilment, findShelter } from './core/lookup';
+import { findAilment, findShelter, monthDef } from './core/lookup';
 import { foodDays } from './conditions/evaluate';
 import { band, laborUnits, living, population, workingAdults } from './people/people';
 import { stat } from './stats/stats';
@@ -55,4 +55,15 @@ export function crewSplit(def: ChapterDefinition, state: GameState, c: BoundPoli
 /** 다친 사람·아픈 사람 수 */
 export function ailingCount(state: GameState): number {
   return living(state).filter((p) => p.ailments.length > 0).length;
+}
+
+/** 시간 끝(5년차 겨울 끝 = balance.monthLimit)까지 남은 계절 수 (S2-c3, 시대 목표 위 한 줄). 이번 턴의 계절을 셈에 넣는다.
+ *  1년차 달 턴도 계절 단위로 센다: 지금 달부터 시간 끝 달까지 달력의 계절이 바뀌는 횟수 + 1. 계절 턴은 그 턴의 첫 달부터 */
+export function seasonsLeft(def: ChapterDefinition, state: GameState): number {
+  const first = state.work.turn.kind === 'season' ? state.work.turn.firstMonth : state.month;
+  const last = def.balance.monthLimit;
+  if (first > last) return 0;
+  let n = 1;
+  for (let m = first + 1; m <= last; m++) if (monthDef(def, state, m).season !== monthDef(def, state, m - 1).season) n++;
+  return n;
 }

@@ -231,6 +231,8 @@ export interface MonthWork {
   /** 평온한 달 판정을 깨는 일이 있었는가 (§19) */
   notable: boolean;
   chronicle?: { key: string; importance: number; params?: Record<string, LineParamValue> };
+  /** 이 턴 대표 줄(chronicle) 다음에 붙일 연대기 줄 (S2-c3: 자리 잇기 줄이 앞사람의 죽음 줄보다 먼저 남지 않게) */
+  chronicleAfter?: ChronicleEntry[];
   /** 후보를 만들 때 잠깐 놓는 '$place' (그 후보가 가는 곳) */
   probePlace?: Id;
   /** 발전 덕분에 아낀 양 (이달의 결과에 보인다) */

@@ -5,7 +5,8 @@ import { renderToString } from 'react-dom/server';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { chapters, commonStrings } from '../data/registry';
-import { availableOptions, createGame, reduce, type GameState } from '../engine';
+import { availableOptions, createGame, reduce, seasonsLeft, type GameState } from '../engine';
+import { HOWTO_LINES, HowToPlayDialog } from './components/HowToPlay';
 import { createTranslator } from '../i18n';
 import { ch1, choose, finishMonth, keepAlive, newGame, pick, pickFood, run, springGame, toFirstSeason } from '../test/fixtures';
 import { decisionModel, DecisionPopup, lostText, reconcilePicked } from './components/Decision';
@@ -122,7 +123,10 @@ describe('화면', () => {
     // 세 과제: 이야기 이름 + 과제 이름 + 다음 점
     expect(h).toContain('굶지 않는 땅');
     expect(h).toContain('식량 안정');
-    expect(h).toContain('다음: 이웃을 만남');
+    // S2-c3: 과제 이름 · 켜진 수/3, 점마다 짧은 이름, 다음 점 강조(aria-current), 남은 기한 (숨은 늦가을 시작: 60달째가 5년차 가을)
+    expect(h).toContain('부족의 확장 · 0/3');
+    expect(h).toMatch(/aria-current="step"[^>]*>.*?이웃 만남/);
+    expect(h).toMatch(/\d년차 가을까지 · 남은 계절 \d+/);
     expect(h).toContain('잿빛강 사람들 34명이 첫 겨울을 앞두고 있었다');
     expect(h).toContain('1년차 11월');
     expect(h).toContain('전략 정하기');
@@ -168,7 +172,7 @@ describe('화면', () => {
     expect(h).toContain(`식량: ${food.title}`);
     expect(h).toContain('바꾸기');
     expect(h).toContain('마을 일');
-    expect(h).toContain('아무것도 하지 않음');
+    expect(h).toContain('모두 먹을 것 모으기');
     expect(h).toMatch(/마을 일 \d+명/);
     expect(h).toMatch(/연구 \d+명/);
     // 1년차 3월: 연구는 없다 (첫 달은 살아남기, S1-c)
@@ -200,7 +204,7 @@ describe('화면', () => {
   it('발전 나무: 계절 턴은 철 눈금, 전략 팝업에서 오면 "← 전략으로 돌아가기"와 보는 칸', () => {
     const s = toFirstSeason();
     const h = html(withTree(<TechTree def={ch1} state={s} focus="grinding_stone" fromPlan barMode="live" onClose={noop} />));
-    expect(h).toContain('눈금 한 칸 = 한 철');
+    expect(h).toContain('눈금 한 칸 = 한 계절');
     expect(h).toContain('← 전략으로 돌아가기');
     expect(h).toContain('보는 칸');
     expect(h).toContain('칸 자세히 · 씨앗 1번째 칸');
@@ -226,13 +230,13 @@ describe('화면', () => {
     const h = step2(s);
     expect(h).toContain('마을 안의 일 · 1개 고른다');
     expect(h).toContain('장작 쌓기');
-    expect(h).toContain('아무것도 하지 않음');
+    expect(h).toContain('모두 먹을 것 모으기');
     expect(h).toMatch(/연구: 돌창 손질 \d+% → \d+% · \d+명/);
     // 내부 단위 "일"은 화면에 없다 (S1-c)
     expect(h).not.toMatch(/일 \+\d|남은 일 \d/);
     // 열쇠 사람 예약 (S1-c)
     // 첫 식량 전략을 로칸이 이끌면 대신 모라가 (fallback)
-    expect(h).toMatch(/(로칸|모라)은 이번 철 연구를 이끈다/);
+    expect(h).toMatch(/(로칸|모라)은 이번 계절 연구를 이끈다/);
     expect(h).toContain('3명 · 장작 +300kg');
     expect(h).toContain('나무에서 보기');
     expect(h).not.toContain('⟨');
@@ -254,8 +258,8 @@ describe('화면', () => {
     expect(h).toContain('켜지면 ');
     expect(h).toContain('쌓인 진척은 남는다');
     expect(h).toContain('끌개 목표 · 먼저 돌창 손질');
-    expect(h).toMatch(/진척 \d+% · 약 \d+철/);
-    expect(h).not.toMatch(/남은 일|일 \+|\d\.\d철/);
+    expect(h).toMatch(/진척 \d+% · 약 \d+계절/);
+    expect(h).not.toMatch(/남은 일|일 \+|\d\.\d계절/);
     expect(h).toContain('다음: 식량 고르기');
     expect(h).not.toContain('⟨');
   });
@@ -294,12 +298,12 @@ describe('화면', () => {
     expect(s.tech['stone_spear']!.status).toBe('done');
     const q = html(withTree(<ResultScreen def={ch1} state={s} onNext={noop} />));
     expect(q).toMatch(/돌창 손질 \d+% → 100% · 켜짐/);
-    expect(q).toContain('다음 연구 목표는 다음 철 전략에서 정한다');
+    expect(q).toContain('다음 연구 목표는 다음 계절 전략에서 정한다');
     s = run(ch1, s, { type: 'nextMonth' });
     if (s.step === 'policy') {
       const p = sheet(s);
       expect(p).toContain('돌창 손질이 켜졌다 · 다음 연구 목표를 고른다');
-      expect(p).toContain('연구 목표 없음 · 이번 철 연구는 멈춘다');
+      expect(p).toContain('연구 목표 없음 · 이번 계절 연구는 멈춘다');
     }
   });
 
@@ -311,9 +315,9 @@ describe('화면', () => {
     const h = html(withTree(<TechTree def={ch1} state={s} focus="sled" fromPlan={false} barMode="live" onClose={noop} send={noop} />));
     expect(h).toContain('연구 목표');
     expect(h).toContain('길: 돌창 손질 → 끌개');
-    expect(h).toMatch(/연구 무리 3명으로 약 \d+철/);
+    expect(h).toMatch(/연구 무리 3명으로 약 \d+계절/);
     // 소수 철 · 내부 단위 "일"을 쓰지 않는다 (칸 기록은 진척 %)
-    expect(h).not.toMatch(/\d\.\d철|일 \d|남은 일/);
+    expect(h).not.toMatch(/\d\.\d계절|일 \d|남은 일/);
     expect(h).toContain('data-set-target="rest"');
     const g = html(withTree(<TechTree def={ch1} state={s} focus="grinding_stone" fromPlan={false} barMode="live" onClose={noop} send={noop} />));
     expect(g).toContain('data-set-target="grinding_stone"');
@@ -328,6 +332,45 @@ describe('화면', () => {
     const y1 = springGame('ui-tree-closed');
     const c = html(withTree(<TechTree def={ch1} state={y1} focus="grinding_stone" fromPlan={false} barMode="live" onClose={noop} send={noop} />));
     expect(c).toContain('첫 달은 연구 목표를 정하지 않는다');
+  });
+
+  it('시대 목표 위 남은 기한: 봄 시작은 5년차 겨울까지 20계절, 마지막 계절은 경고 (S2-c3)', () => {
+    const s = springGame('ui-deadline');
+    expect(seasonsLeft(ch1, s)).toBe(20);
+    expect(html(<SituationScreen def={ch1} state={s} send={noop} />)).toContain('5년차 겨울까지 · 남은 계절 20');
+    s.month = 4; // 1년차 6월: 봄이 지나 19
+    expect(seasonsLeft(ch1, s)).toBe(19);
+    s.month = 58; // 5년차 12월: 마지막 겨울
+    expect(seasonsLeft(ch1, s)).toBe(1);
+    const last = html(<SituationScreen def={ch1} state={s} send={noop} />);
+    expect(last).toContain('5년차 겨울까지 · 마지막 계절');
+    expect(last).toMatch(/data-seasons-left="1"/);
+  });
+
+  it('플레이 방법: 시작 화면 단추와 6줄 팝업 (S2-c3)', () => {
+    const title = html(<TitleScreen scene={ch1.scenes.intro} canContinue={false} onContinue={noop} onStart={noop} onLoad={noop} />);
+    expect(title).toContain('플레이 방법');
+    const dlg = html(<HowToPlayDialog onClose={noop} />);
+    expect((dlg.match(/<li>/g) ?? []).length).toBe(HOWTO_LINES);
+    expect(dlg).toContain('2년차부터는 한 계절씩');
+    expect(dlg).toContain('닫기');
+    expect(dlg).not.toContain('⟨');
+  });
+
+  it('결속은 어디서나 정수로 보인다 (S2-c3: 의례 카드 "결속 +3.5555")', () => {
+    const s = structuredClone(toFirstSeason());
+    // 결속이 소수인 상태: 의례 카드의 "평소값까지 남은 몫", 상단 수치, 증감
+    s.cohesion = 51.4445;
+    s.work.start.cohesion = 49.6;
+    s.work.candidates = generateCandidates(ch1, s);
+    expect(s.work.candidates.some((c) => c.policyId === 'village_rite')).toBe(true);
+    const decimal = /결속[^<]{0,4}?[+−-]?\d+\.\d/;
+    const plan = step2(s);
+    expect(plan).toContain('결속 +4');
+    expect(plan).not.toMatch(decimal);
+    const page = html(<SituationScreen def={ch1} state={s} send={noop} />);
+    expect(page).toContain('결속 51');
+    expect(page).not.toMatch(decimal);
   });
 
   it('전략 팝업 ②단계 1년차: 겨울 준비 이름표가 붙은 마을 일', () => {
@@ -515,15 +558,15 @@ describe('화면', () => {
     const midHtml = html(<ProgressScreen def={ch1} state={mid} index={2} onNext={noop} send={noop} />);
     expect(midHtml).toContain('초입 · 3월');
     expect(midHtml).toContain('한가운데 · 4월');
-    expect(midHtml).toContain('철 초 기준');
+    expect(midHtml).toContain('계절 초 기준');
     const end = choose(ch1, mid, 'big_fire');
     const late = html(<ProgressScreen def={ch1} state={end} index={3} onNext={noop} send={noop} />);
     expect(late).toContain('끝자락 · 5월');
     expect(late).not.toContain('상순');
     const result = html(<ResultScreen def={ch1} state={end} onNext={noop} />);
-    expect(result).toContain('이 철의 결과');
-    expect(result).toContain('이 철 끝');
-    expect(result).toContain('다음 철로');
+    expect(result).toContain('이 계절의 결과');
+    expect(result).toContain('이 계절 끝');
+    expect(result).toContain('다음 계절로');
     expect(result).not.toContain('⟨');
   });
 

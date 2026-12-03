@@ -105,7 +105,7 @@ interface ResearchState {
 | 장작 쌓기 | 늘 (가을 · 겨울에 점수 높음) | 3 | 장작 +300kg/철 (초안) | 3명 | 느티 좋아함 |
 | 의례 | 늘. 죽음이 있었거나 자리가 비면 "애도 의례" | 0 | 결속 +6/철 (초안, 평소값 55까지 · S1-e). 애도면 잇는 사람의 첫 관계 서운함 → 보통 | 식량 50kg · 가죽 1 (초안) | 느티 좋아함, 건너뛰면 느티 싫어함(애도일 때) |
 | 망보기 | 늑대가 가까움, 원한 있는 이웃, 약탈 소식 | 2 | 약탈 · 짐승 피해 절반, 싸움 판정 힘 +2 (초안) | 2명 | 바위 좋아함 |
-| 아무것도 하지 않음 | 늘 | 0 | 마을 살림 수확 +10% (지금 `noGrowthMods`) | 쌓이는 것 없음 | — |
+| 아무것도 하지 않음 (화면 이름 "모두 먹을 것 모으기", S2-c3) | 늘 | 0 | 마을 살림 수확 +10% (지금 `noGrowthMods`) | 마을 일 없음 · 쌓이는 것 없음 (카드 "마을 일 없음 · 채집 +10%") | 아샤 좋아함, 모라 싫어함 (S2-c3) |
 | (줄기 · 이웃이 연다) 갈대호수와 교역 | 갈대호수 5-A ② | 2 | 물건 바꾸기, 두 철 하면 혼인 단계 | 내줄 물건 | 이끼 · 노을 좋아함, 바위 싫어함 |
 | (줄기가 연다) 바위를 찾으러 | 바위 1-A ③ 소식이 온 철부터 | 3 | 깃발 `귀환_이유`. `arcs.md` 1-A ③의 "데리러 사람을 보낸다"가 이 일이다(고르지 않고 지나가면 "기다린다") | 3명이 한 철 빠짐 | 여울 · 매 쪽 장면 |
 
@@ -139,6 +139,8 @@ interface ResearchState {
   - 식량 ③ "굶주림 없음" = 겨울 달(계절 턴은 단계마다) 그 달의 가장 깊은 굶주림 단계 < 2(굶주림 순 0, 배급 감축은 괜찮다). 이어진 겨울 달 수(`winter_fed_streak`)가 겨울 달 수(3)에 닿고, 이어짐이 시작된 달(`winter_fed_from`)이 첫 수확이 켜진 달보다 뒤면 맞음.
   - 확장 ① = 만난 이웃(`met`, 사이가 생긴 이웃 포함). ② "오가는 사이" = 사이(`standing`)가 교역 · 빚 · 받아들임 · 동맹 · 산하 · 복종 중 하나. ③ = 동맹 · 산하 · 복종. 은혜 · 원한(`favor` · `grudge`) 수치는 점에 쓰지 않는다(사이를 바꾸는 줄기 사건이 쓴다, S2-e). "받아들여 섞임"을 ③으로 셀지(받아들임 → 동맹으로 바꿀지)는 S2-e 너울 일행 줄기에서 정한다.
   - 거처 ③ = 마을 결정 사건이 세우는 깃발 `village_founded`(길 = `village_site.<자리>`).
+  - **집 갈래 둘째 칸 = 쌍둥이 칸 (S2-c3, 2026-12-03)**: 굴 다지기(`cave_fortify`, 장작 ×0.67은 바위굴에서만)는 **바위굴에 살 때만 연구 후보**(칸 데이터 `when`). 굴이 없을 때는 같은 자리에 시험용 칸 **야영지 다지기**(`camp_fortify`, trial: 천막 보수 뒤 · 4명 1철 · 가죽 2장, 바위굴이 아닐 때 장작 ×0.85, 늑대 울타리 선택지를 엶 = 원래 설계의 "강가 고정 야영지" 길). 거처 ① "집 칸 2개"와 움집 칸의 앞 칸(`requires.any`)은 둘 중 어느 것이든 인정한다. 연구 중에 사는 곳이 바뀌면: 목표가 그 칸이면 다음 턴 시작에 **목표가 풀리고 진척은 남는다**(줄 `line.research.dropped`, ⓪단계가 다시 뜬다). 목표가 움집처럼 뒤 칸이면 목표는 남고 길만 지금 갈 수 있는 쌍둥이로 바뀐다. 턴 중에 거처가 바뀐 턴은 그 칸에 일을 붙이지 않는다. 나무 화면은 자리마다 하나만 보인다(켜진 칸 → 지금 연구 후보인 칸). 검증기: 효과가 조건부(when)인 칸이 그 조건 없이 연구 후보에 나오면 경고, 같은 자리의 칸 둘은 when이 서로 갈마들어야 함(아니면 오류).
+  - **확인만 (S2-c3)**: 움집 칸이 켜져도 거처는 바뀌지 않는다(`pit_house` 칸에는 거처 효과가 없고, 거처 정의 `pit_house` · 장작 ×0.6은 있으나 아무것도 그 거처로 옮기지 않는다). 사람 플레이에서 5년 내내 천막인데 영구 거처 세 점이 모두 켜졌다. **S4a에서 바꿀 곳**: 움집 칸(또는 마을 결정 사건)에 효과 `{ type: 'shelter', kind: 'pit_house' }`를 붙이고, 그 뒤 굴 다지기 · 야영지 다지기의 조건(바위굴 / 바위굴이 아님)이 움집에서 어떻게 읽힐지 정한다(지금 야영지 다지기는 움집에서도 작동한다).
 - 화면의 시대 목표 세 칸은 이야기 이름 + 점 셋. §13의 목표 · 길 · 흐린 길 표시와 `goals.ts` · `engine/goals/progress.ts`는 이 판정으로 바뀐다.
 
 #### C5.2 과제 장면 (확정, 문장 초안)
@@ -199,6 +201,8 @@ interface ResearchState {
     - 문턱 2 · 상한 2가 맞춘 것: 끝 넷 모두 믿음(sim 시드 12%는 조금 넘음), 한 번이라도 넷 모두 믿음(sim 26%), random. 못 맞춘 것: **등 돌림 0%**(계절 턴 창은 항목이 3~4개라 −2에 거의 닿지 않음), 움직인 판정 0.12 ~ 0.20, 아샤의 처음 믿음 1년차 8월.
     - 모라의 등 돌림(문턱 1 조합들)은 sim sure의 "아무것도 하지 않음" 선택 때문이다(계절 턴 여름 88% · 가을 54% · 겨울 28% · 봄 2%, 1년차 여름 20%). sim 정책은 고치지 않았다.
     - 등 돌림이 0%면 S2-d의 등 돌림 줄기가 열리지 않는다. 참고 조합(내릴 때 문턱 1)은 등 돌림이 지나치게 많고 모라에게 몰린다. S2-d 전에 정할 일.
+  - **등 돌림 결정 (2026-12-03, 안 (b) 확정)**: 판정 값은 **문턱 2 · 상한 2 그대로** 두고, 등 돌림은 **줄기 조건에서** 다룬다(S2-d). 근거: 사람 플레이(`docs/playtest/s2c-play-y5winter.json`, S2-c2 규칙, 1년차 3월 ~ 5년차 겨울)에서 1년차 8월에 아샤 믿음 · 모라 등 돌림이 함께 나왔고, 모라는 끝까지 등 돌림에 머물렀다(모라가 싫어하는 "아무것도 하지 않음"을 자주 고름). sim sure의 등 돌림 0%는 sim 정책 탓이다(sure는 마을 일 규칙이 정해져 있어 엇갈림이 쌓이지 않는다). 버린 안: (a) 내릴 때 문턱 따로(등 돌림 63~78%, 모라에게 몰림), (c) 계절 턴 창만 문턱 1(재지 않음).
+  - **S2-c3 (2026-12-03)**: 아샤가 "아무것도 하지 않음"(화면 이름 "모두 먹을 것 모으기")을 좋아한다(모라 싫어함과 엇갈림). sim sure 100판 20턴(sim · b · c): 끝 넷 모두 믿음 12 · 8 · 6%, 한 번이라도 26 · 20 · 19%, 아샤 끝 믿음 89 · 91 · 93%, 등 돌림 0%.
   - **관계 대사 표시 (S2-c2)**: 어느 단계든 미는 카드의 조언 대사가 기본이다. 관계 대사는 단계가 바뀐 판정 바로 다음 턴에만 조언 대사를 대신한다(`changedAt`). 등 돌림이 길 때의 행동 한 줄은 늘 대신한다(조언을 하지 않는 것이 대가).
   - **상태**: `BondState { level, since(그 단계에 든 턴), stayed(그 단계에 머문 판정 수), warnings, seatedSince(자리에 앉은 달), tally(이번 창의 셈) }`. 조건은 `{ type: 'bond', seat, level?, since? }`(since = 머문 판정 수), 효과는 `{ type: 'bond', seat, step?, tally? }`이다. tally는 작은 부탁 +1 자리이고, 콘텐츠는 S4b에서 넣는다.
   - **미는 카드 (Q2)**: 자리 정의 순서(어른 · 사냥 · 씨앗 · 손재주)로 고른다. 후보 가운데 좋아하는 카드를 입장 점수 순으로 보고, 앞사람이 민 카드는 건너뛴다(둘이 같은 카드를 좋아하면 둘째는 다음으로 좋아하는 카드). 좋아하는 카드가 없으면 입장 점수로 고른다.
@@ -211,8 +215,8 @@ interface ResearchState {
 |---|---|---|
 | 어른 케른 (경고를 셈) | [문서] 범주 firewood · care, 태그 care · mourn · share · adopt, village_rite / [안] 범주 hold, drying_racks · cave_fortify | [문서] 단서 risky · unknown, 태그 skip_mourn · neglect / [안] village_boost |
 | 사냥 로칸 | [문서] 범주 hunt · explore, 갈래 hunt_water, 태그 confront · weapon, village_watch / [안] recover_cache | [문서] 태그 yield · share · teach · sow · break_promise, reed_lake_visit / [안] 범주 hold |
-| 씨앗 아샤 | [문서] river_gather · nut_gather · acorn_grind · season_camp_work, 태그 sow · care · share · adopt, 갈래 seed, 범주 care, reed_lake_visit / [안] 갈래 home, fish_run_weirs · waterside_camp | [문서] 태그 move · ration · eat_seed, reindeer_big_hunt · far_hunt · bison_drive(사람을 멀리 빼는 원정만), village_ration · hold_and_ration |
-| 손재주 모라 | [문서] village_boost, 범주 craft, 태그 learn · invent, reed_lake_visit / [안] snare_hunt · ice_hole_fishing · drying_racks | [문서] 연구 쉰다, 태그 postpone_craft · hide_skill · taboo / [안] village_idle |
+| 씨앗 아샤 | [문서] river_gather · nut_gather · acorn_grind · season_camp_work, 태그 sow · care · share · adopt, 갈래 seed, 범주 care, reed_lake_visit / [안] 갈래 home, fish_run_weirs · waterside_camp, village_idle (S2-c3: 모라 싫어함과 엇갈림) | [문서] 태그 move · ration · eat_seed, reindeer_big_hunt · far_hunt · bison_drive(사람을 멀리 빼는 원정만), village_ration · hold_and_ration |
+| 손재주 모라 | [문서] village_boost, 범주 craft, 태그 learn · invent, reed_lake_visit / [안] snare_hunt · ice_hole_fishing · drying_racks | [문서] 연구 쉰다, 태그 postpone_craft · hide_skill · taboo / [안] village_idle ("도구 만들 손을 채집으로 뺐다") |
 
 - 모라는 연구 목표 갈래에 반응하지 않는다. "어떤 연구든"을 그대로 두면 쉬지 않는 한 모든 철에 +1이 되기 때문이고, 박차(+)와 쉰다(−)로만 반응한다. 로칸의 씨앗 갈래 싫어함은 뺐다. 씨앗은 꼭 가야 하는 갈래라 목표를 따르기만 해도 로칸이 계속 깎이기 때문이다. trial_pit_upkeep은 비워 둔다(S4a에서 교체).
 - 태그만 정의하고 아직 쓰는 곳이 없는 것: weapon · teach · hide_skill · break_promise · adopt · eat_seed · taboo. 검증기 정보 목록에 나온다.
@@ -2198,6 +2202,7 @@ export const manifest: Record<SceneId, SceneAsset> = {
 | 새로운 앎 | 새 기술 |
 | 대성공 / 참사 | 큰 성공 / 큰 실패 |
 | 아직 잴 수 없다 | 아직 알 수 없음 |
+| 한 철 / 이번 철 / 이 철의 결과 / 다음 철로 / {n}철 | 한 계절 / 이번 계절 / 이 계절의 결과 / 다음 계절로 / {n}계절 (2026-12-03 S2-c3 결정. 이야기 문장의 "철"은 그대로. 검증기: 화면용 키 · 전략 이름 · 줄 설명에 낱말 "철"이면 경고) |
 | 연대기 | 부족의 기록 |
 | 거처: 가죽 천막 5채 | 사는 곳: 가죽 천막 5채 |
 | 시드 | 세계 번호 (같은 번호면 같은 이야기) |

@@ -159,6 +159,10 @@ export interface TechCellDef {
   cost?: { goods?: Record<Id, number>; firewoodKg?: number; foodKg?: number };
   /** 시작할 수 있는 철 (없으면 언제나) */
   startSeasons?: Id[];
+  /** 연구 후보 조건 (S2-c3): 맞을 때만 연구 목표 · 길이 될 수 있다. 효과가 사는 곳 같은 조건에서만 작동하는 칸(굴 다지기 = 바위굴)에 쓴다.
+   *  목표인 채 조건이 깨지면 턴 시작에 목표가 풀리고 진척은 남는다. 같은 자리(갈래 × order)의 쌍둥이 칸은 조건이 서로 갈마든다.
+   *  켜진 칸에는 보지 않는다 */
+  when?: Condition[];
   unlocks: TechUnlock[];
   /** 사람·이웃이 채울 수 있는 몫 상한 (칸의 비율, 기본 balance.tech.giftMaxShare) */
   gift?: { maxShare: number };

@@ -93,6 +93,8 @@ export const ch1Seats: SeatDef[] = [
       { branch: 'home' },
       { policy: 'fish_run_weirs' },
       { policy: 'waterside_camp' },
+      // [안] 모두 먹을 것 모으기 (S2-c3: 모라의 싫어함과 엇갈림 — 아샤는 모두가 먹을 것을 거두는 철을 반긴다)
+      { policy: 'village_idle' },
     ],
     dislikes: [
       // [문서] 이주 · 사람을 멀리 빼는 원정 · 배급 줄이기(§C4.1) · 씨앗까지 먹기
@@ -130,7 +132,7 @@ export const ch1Seats: SeatDef[] = [
       { tag: 'postpone_craft' },
       { tag: 'hide_skill' },
       { tag: 'taboo' },
-      // [안] 아무것도 하지 않음 ("만들 게 없으면 손이 운다")
+      // [안] 모두 먹을 것 모으기 = 아무것도 하지 않음 ("도구 만들 손을 채집으로 뺐다")
       { policy: 'village_idle' },
     ],
   },

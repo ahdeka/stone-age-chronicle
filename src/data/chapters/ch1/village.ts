@@ -15,7 +15,7 @@ const inSeason: Condition = { type: 'turnKind', in: ['season'] };
 
 export const ch1VillagePolicies: PolicyTemplate[] = [
   {
-    // 아무것도 하지 않음: 늘 나온다. 쌓이는 것은 없고 마을 살림 수확 +10% (예전 "발전하지 않는다")
+    // 아무것도 하지 않음(화면 이름 "모두 먹을 것 모으기", S2-c3): 늘 나온다. 쌓이는 것은 없고 마을 살림 수확 +10% (예전 "발전하지 않는다")
     id: 'village_idle',
     slot: 'village',
     turn: 'any',
@@ -210,16 +210,16 @@ export const ch1VillageNarratives: Narrative[] = [
 ];
 
 export const ch1VillageKo: Record<string, string> = {
-  'policy.village_idle.name': '아무것도 하지 않음',
-  'policy.village_idle.summary': '따로 하는 일 없이 모두 먹을 것을 거둔다. 쌓이는 것은 없다.',
+  'policy.village_idle.name': '모두 먹을 것 모으기',
+  'policy.village_idle.summary': '따로 하는 마을 일 없이 모두 먹을 것을 거둔다. 쌓이는 것은 없다.',
   'policy.village_idle.brief': '모두 먹을 것을 거둔다.',
-  'policy.village_idle.cost': '쌓이는 것이 없다. 마을 수확 +10%',
+  'policy.village_idle.cost': '마을 일 없음 · 채집 +10%',
   'policy.village_boost.name': '연구에 박차',
   'policy.village_boost.summary': '3명을 더 붙여 연구를 서두른다.',
   'policy.village_boost.brief': '연구 무리가 3명 늘어난다.',
   'policy.village_boost.cost': '3명이 먹을 것 일에서 빠진다. 저장분 버티기와 겹치지 않는다.',
   'policy.village_ration.name': '배급 줄이기',
-  'policy.village_ration.summary': '한 철 동안 덜 먹고 저장분을 아낀다.',
+  'policy.village_ration.summary': '한 계절 동안 덜 먹고 저장분을 아낀다.',
   'policy.village_ration.brief': '배급 80%로 아낀다.',
   'policy.village_ration.cost': '배급 80% · 결속이 흔들린다.',
   'policy.village_care.name': '돌보기',
@@ -227,8 +227,8 @@ export const ch1VillageKo: Record<string, string> = {
   'policy.village_care.brief': '아픈 사람 곁을 지킨다.',
   'policy.village_care.cost': '2명이 다른 일에서 빠진다.',
   'policy.village_firewood.name': '장작 쌓기',
-  'policy.village_firewood.summary': '3명이 한 철 내내 나무를 베어 쌓는다.',
-  'policy.village_firewood.brief': '장작을 한 철 쌓는다.',
+  'policy.village_firewood.summary': '3명이 한 계절 내내 나무를 베어 쌓는다.',
+  'policy.village_firewood.brief': '장작을 한 계절 쌓는다.',
   'policy.village_firewood.cost': '3명이 다른 일에서 빠진다. 장작 +300kg',
   'policy.village_rite.name': '의례',
   'policy.village_rite.summary': '불가에 모여 고기와 가죽을 바치고 노래한다.',

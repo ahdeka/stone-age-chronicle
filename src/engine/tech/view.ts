@@ -6,7 +6,8 @@ import { matchPerson } from '../conditions/evaluate';
 import { living } from '../people/people';
 import { totalKg } from '../stores/food';
 import { researchRate } from './tech';
-import { cellWork, EPS, isBranchEnd, peekCell, researchCell, researchPath } from './query';
+import { cellWork, EPS, isBranchEnd, peekCell } from './query';
+import { cellAvailable, researchCell, researchPath } from './path';
 
 /** 잠긴 까닭 */
 export type LockReason =
@@ -107,7 +108,12 @@ function lockOf(def: ChapterDefinition, state: GameState, id: Id, hasNeedText: (
     const first = r.all.find((x) => peekCell(state, x).status !== 'done');
     return first ? { kind: 'prev', cell: first } : undefined;
   }
-  if ('any' in r) return r.any[0] ? { kind: 'prev', cell: r.any[0] } : undefined;
+  if ('any' in r) {
+    // 쌍둥이 칸(굴 다지기 / 야영지 다지기)은 지금 연구 후보인 쪽을 보인다 (S2-c3)
+    const left = r.any.filter((x) => peekCell(state, x).status !== 'done');
+    const first = left.find((x) => cellAvailable(def, state, x)) ?? left[0] ?? r.any[0];
+    return first ? { kind: 'prev', cell: first } : undefined;
+  }
   // 갈래 끝: 같은 갈래 앞 칸 중 진척이 가장 많은 칸 (같으면 앞 칸), 모두 0%면 갈래 이름 (§B4.4 읽는 법)
   let best: { id: Id; p: number; order: number } | undefined;
   for (const c of def.tech.cells) {
@@ -117,6 +123,19 @@ function lockOf(def: ChapterDefinition, state: GameState, id: Id, hasNeedText: (
     if (!best || p > best.p + EPS || (Math.abs(p - best.p) <= EPS && c.order < best.order)) best = { id: c.id, p, order: c.order };
   }
   return best ? { kind: 'branch', branch: cell.branch, cell: best.id } : { kind: 'branch', branch: cell.branch };
+}
+
+/** 나무에 보일 엔진 칸: 같은 자리(갈래 × order)의 쌍둥이 칸은 하나만 (S2-c3). 켜진 칸이 앞서고(둘 다 켜졌으면 지금 연구 후보인 칸),
+ *  아니면 지금 연구 후보인 칸. 보이지 않는 칸의 진척은 그대로 남는다 */
+function shownCells(def: ChapterDefinition, state: GameState): ChapterDefinition['tech']['cells'] {
+  const rank = (c: ChapterDefinition['tech']['cells'][number]) => (peekCell(state, c.id).status === 'done' ? 2 : 0) + (cellAvailable(def, state, c) ? 1 : 0);
+  const bySlot = new Map<string, ChapterDefinition['tech']['cells'][number]>();
+  for (const c of def.tech.cells) {
+    const k = `${c.branch}#${c.order}`;
+    const prev = bySlot.get(k);
+    if (!prev || rank(c) > rank(prev)) bySlot.set(k, c);
+  }
+  return def.tech.cells.filter((c) => bySlot.get(`${c.branch}#${c.order}`) === c);
 }
 
 /**
@@ -130,7 +149,7 @@ export function techView(def: ChapterDefinition, state: GameState, hasNeedText: 
   const now = researchCell(def, state);
   const cells: CellView[] = [];
 
-  for (const cell of def.tech.cells) {
+  for (const cell of shownCells(def, state)) {
     const c: TechCellState = peekCell(state, cell.id);
     const open = c.status === 'open' || c.status === 'active';
     const lastGift = [...c.log].reverse().find((l) => l.kind === 'gift');

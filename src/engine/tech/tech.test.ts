@@ -8,7 +8,9 @@ import { generateCandidates } from '../policy/candidates';
 import { previewPlan } from '../policy/plan';
 import { applyCommand } from '../core/reduce';
 import { ensureTech, presetCellsDone, refreshTech } from './tech';
-import { branchNext, cellWork, findCell, peekCell, researchPath } from './query';
+import { cellWork, findCell, peekCell } from './query';
+import { branchNext, researchPath, targetUnavailable } from './path';
+import { techView } from './view';
 import type { ChapterDefinition, GameState, PolicyTemplate } from '../types';
 
 const status = (s: GameState, id: string) => peekCell(s, id).status;
@@ -428,6 +430,76 @@ describe('선물, 건너뛰기, 갈래 끝', () => {
     s.shelter.kind = 'rock_cave';
     refreshTech(ch1, s);
     expect(status(s, 'cave_fortify')).toBe('open');
+  });
+});
+
+describe('굴 다지기 / 야영지 다지기 (S2-c3: 연구 후보 조건, 쌍둥이 칸)', () => {
+  const withTent = (s: GameState) => {
+    s.shelter.kind = 'tent';
+    s.tech['tent_repair'] = { ...peekCell(s, 'tent_repair'), status: 'done', progress: work(ch1, 'tent_repair') };
+    refreshTech(ch1, s);
+    return s;
+  };
+
+  it('천막에 살면 집 둘째 칸은 야영지 다지기, 굴 다지기는 목표로 고를 수 없다', () => {
+    const s = withTent(freshSeason(ch1));
+    expect(s.shelter.kind).toBe('tent');
+    expect(branchNext(ch1, s, 'home')).toBe('camp_fortify');
+    expect(researchPath(ch1, s, 'pit_house')).toEqual(['camp_fortify', 'pit_house']);
+    expect(applyCommand(ch1, structuredClone(s), { type: 'setResearch', target: 'cave_fortify' })).toBe('error.cellUnavailable');
+    // 나무 화면에는 그 자리에 칸 하나만
+    const home2 = techView(ch1, s).cells.filter((c) => c.branch === 'home' && c.order === 2);
+    expect(home2.map((c) => c.id)).toEqual(['camp_fortify']);
+  });
+
+  it('바위굴에 살면 굴 다지기, 움집의 길도 굴 다지기로', () => {
+    const s = withTent(freshSeason(ch1));
+    s.shelter.kind = 'rock_cave';
+    expect(branchNext(ch1, s, 'home')).toBe('cave_fortify');
+    expect(researchPath(ch1, s, 'pit_house')).toEqual(['cave_fortify', 'pit_house']);
+    expect(applyCommand(ch1, structuredClone(s), { type: 'setResearch', target: 'camp_fortify' })).toBe('error.cellUnavailable');
+    expect(techView(ch1, s).cells.filter((c) => c.branch === 'home' && c.order === 2).map((c) => c.id)).toEqual(['cave_fortify']);
+  });
+
+  it('굴 다지기를 연구하다 굴을 떠나면 다음 턴 시작에 목표가 풀리고 진척은 남는다', () => {
+    const def = noPersonEvents();
+    let s = withTent(freshSeason(def));
+    s.shelter.kind = 'rock_cave';
+    s = target(def, s, 'cave_fortify');
+    s.tech['cave_fortify']!.progress = 1;
+    refreshTech(def, s);
+    s.shelter.kind = 'tent';
+    keepAlive(def, s);
+    s = finishMonth(def, pickFood(def, s));
+    expect(s.step).toBe('settlement');
+    // 턴 중에 거처가 바뀐 턴: 일을 붙이지 않는다
+    expect(progress(s, 'cave_fortify')).toBe(1);
+    const next = run(def, s, { type: 'nextMonth' });
+    expect(next.research.target).toBeUndefined();
+    expect(progress(next, 'cave_fortify')).toBe(1);
+    expect(next.work.reports.flatMap((r) => r.lines).some((l) => l.key === 'line.research.dropped')).toBe(true);
+  });
+
+  it('움집을 목표로 두면 굴을 떠나도 목표는 남고 길만 야영지 다지기로 바뀐다', () => {
+    const s = withTent(freshSeason(ch1));
+    s.shelter.kind = 'rock_cave';
+    const t = target(ch1, s, 'pit_house');
+    expect(researchPath(ch1, t, 'pit_house')[0]).toBe('cave_fortify');
+    t.shelter.kind = 'tent';
+    expect(targetUnavailable(ch1, t)).toBeUndefined();
+    expect(researchPath(ch1, t, 'pit_house')[0]).toBe('camp_fortify');
+  });
+
+  it('야영지 다지기: 천막 장작 ×0.85, 굴에서는 효과 없음 (켜진 칸은 남는다)', () => {
+    const s = withTent(freshSeason(ch1));
+    const before = stat(ch1, s, 'firewood.burnMul');
+    s.tech['camp_fortify'] = { ...peekCell(s, 'camp_fortify'), status: 'done', progress: work(ch1, 'camp_fortify') };
+    expect(stat(ch1, s, 'firewood.burnMul')).toBeCloseTo(before * 0.85, 6);
+    s.shelter.kind = 'rock_cave';
+    expect(stat(ch1, s, 'firewood.burnMul')).toBeCloseTo(before, 6);
+    // 움집의 앞 칸은 둘 중 어느 것이든
+    refreshTech(ch1, s);
+    expect(status(s, 'pit_house')).toBe('open');
   });
 });
 

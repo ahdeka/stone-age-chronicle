@@ -295,20 +295,53 @@
   font-size: var(--fs-md);
 }
 
-/* 과제의 점 셋 (§C5.1): 켜진 점은 채운 원, 아직은 빈 원 */
-.goalPoints {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+/* 남은 기한 한 줄 (S2-c3): 마지막 계절이면 경고색 */
+.deadline {
+  margin: 0 0 2px;
   font-size: var(--fs-xs);
   line-height: 1.5;
   color: var(--text-muted);
 }
 
-.dots {
+.deadlineLast {
+  color: var(--warn-text);
+  font-weight: 700;
+}
+
+/* 과제의 점 셋 (§C5.1, S2-c3): 점마다 짧은 이름. 켜진 점은 채운 원, 다음 점은 강조, 나머지는 흐리게 */
+.goalPoints {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.point,
+.pointOn,
+.pointNext {
+  display: inline-flex;
+  align-items: center;
   gap: 5px;
-  flex: none;
+  white-space: nowrap;
+}
+
+.pointOn {
+  color: var(--text);
+}
+
+.pointNext {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.pointNext .dot {
+  border-color: var(--accent);
 }
 
 .dot,
@@ -318,6 +351,7 @@
   border-radius: 50%;
   border: 1.5px solid var(--text-muted);
   box-sizing: border-box;
+  flex: none;
 }
 
 .dotOn {

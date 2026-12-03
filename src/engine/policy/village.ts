@@ -97,7 +97,9 @@ export function villageEffects(def: ChapterDefinition, state: GameState, cand: B
   if (wood) out.push({ k: 'firewood', kg: Math.round(wood) });
   if (food) out.push({ k: 'food', kg: Math.round(food) });
   for (const [id, n] of goods) if (n) out.push({ k: 'goods', id, n: Math.round(n) });
-  if (cohesion) out.push({ k: 'cohesion', delta: cohesion });
+  // 결속은 화면에 정수로 (S2-c3: 평소값까지의 남은 몫이 소수라 "결속 +3.5555"가 보였다)
+  const cohesionInt = Math.round(cohesion);
+  if (cohesionInt) out.push({ k: 'cohesion', delta: cohesionInt });
   else if (capped) out.push({ k: 'cohesion', delta: 0, full: true });
   if (heal) out.push({ k: 'heal', n: heal });
   for (const id of facilities) out.push({ k: 'facility', id });

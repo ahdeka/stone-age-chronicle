@@ -12,7 +12,8 @@ import { band, laborUnits, living, villageHelpers, workingAdults } from '../peop
 import { formCrew, pickLeader, policyHint } from './candidates';
 import { villageHarvest } from '../month/upkeep';
 import { researchBoostOf, researchPolicyId, researchRate, startBlock } from '../tech/tech';
-import { cellWork, findCell, peekCell, researchPath } from '../tech/query';
+import { cellWork, findCell, peekCell } from '../tech/query';
+import { researchPath } from '../tech/path';
 
 /** 연구가 이번 턴 멈추는 까닭 (화면의 이유 한 줄) */
 export type ResearchStop =

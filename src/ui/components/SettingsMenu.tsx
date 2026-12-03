@@ -1,4 +1,4 @@
-// 설정: 속도, 움직임 줄이기, 결정 팝업 자동 열기, 글자 크기, 저장 파일 내보내기(S1-e: 언제든)
+// 설정: 속도, 움직임 줄이기, 결정 팝업 자동 열기, 글자 크기, 플레이 방법(S2-c3), 저장 파일 내보내기(S1-e: 언제든)
 
 import { useEffect, useRef, useState } from 'react';
 import type { GameState } from '../../engine';
@@ -6,6 +6,7 @@ import { downloadSave } from '../storage';
 import { useT } from '../i18n';
 import { useMotion, type AutoDelay, type Speed } from '../motion';
 import { Icon } from './bits';
+import { HowToPlayDialog } from './HowToPlay';
 import c from './chrome.module.css';
 
 /** state가 있으면 맨 아래에 "저장 파일 내보내기" (플레이 기록 분석용, `npm run replay`) */
@@ -13,6 +14,7 @@ export function SettingsMenu({ state }: { state?: GameState } = {}) {
   const tr = useT();
   const { settings, set } = useMotion();
   const [open, setOpen] = useState(false);
+  const [howto, setHowto] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -80,6 +82,17 @@ export function SettingsMenu({ state }: { state?: GameState } = {}) {
               </div>
             </div>
           )}
+          <button
+            type="button"
+            className={c.exportBtn}
+            onClick={() => {
+              setOpen(false);
+              setHowto(true);
+            }}
+            data-howto-open
+          >
+            {tr.t('ui.howto')}
+          </button>
           {state && (
             <button type="button" className={c.exportBtn} onClick={() => downloadSave(state)}>
               {tr.t('ui.export')}
@@ -87,6 +100,7 @@ export function SettingsMenu({ state }: { state?: GameState } = {}) {
           )}
         </div>
       )}
+      {howto && <HowToPlayDialog onClose={() => setHowto(false)} />}
     </div>
   );
 }

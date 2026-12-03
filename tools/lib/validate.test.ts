@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { chapters, commonStrings } from '../../src/data/registry';
 import { ch1, tweakDef } from '../../src/test/fixtures';
 import { SCENE_IDS } from '../../src/assets/sceneIds';
-import { deadYieldMods, notationIssues, uncoveredSeasons, validate } from './validate';
+import { deadYieldMods, notationIssues, seasonWordIssues, uncoveredSeasons, validate } from './validate';
 
 const strings = { ...commonStrings.ko, ...chapters['ch1']!.strings.ko };
 const msgs = (def: Parameters<typeof validate>[0], s = strings) => validate(def, s).map((i) => `${i.level}:${i.where}:${i.msg}`);
@@ -37,6 +37,34 @@ describe('콘텐츠 검증기', () => {
       d.content.events.find((e) => e.id === 'season_fireside')!.cooldown = 0;
     });
     expect(msgs(capped).some((x) => x.includes('season_fireside') && x.includes('상한(upTo)'))).toBe(false);
+  });
+
+  it('조건부 효과 칸이 그 조건 없이 연구 후보에 나오면 경고, 쌍둥이 칸 자리 (S2-c3, 천막에서 켠 굴 다지기)', () => {
+    const cond = (x: string) => msgs(ch1).filter((m) => m.includes(x));
+    expect(cond('조건부인데')).toEqual([]);
+    expect(cond('칸 자리가 겹친다')).toEqual([]);
+    // 예전 굴 다지기: 연구 후보 조건(when)이 없다
+    const old = tweakDef((d) => {
+      delete d.tech.cells.find((c) => c.id === 'cave_fortify')!.when;
+    });
+    const m = msgs(old);
+    expect(m.some((x) => x.startsWith('warn:tech.cave_fortify:') && x.includes('조건부인데'))).toBe(true);
+    // when을 잃은 쌍둥이 칸은 자리가 겹친다 (오류)
+    expect(m.some((x) => x.startsWith('error:') && x.includes('칸 자리가 겹친다'))).toBe(true);
+  });
+
+  it('화면 정보에 낱말 "철"이면 경고, 이야기 문장 · 다른 낱말은 그대로 (S2-c3)', () => {
+    const w = (k: string, t: string) => seasonWordIssues(k, t).length;
+    expect(w('ui.x', '이번 철 전략')).toBe(1);
+    expect(w('ui.x', '{n}철')).toBe(1);
+    expect(w('ui.x', '한 철에 하나')).toBe(1);
+    expect(w('policy.p.name', '한 철 숲 사냥')).toBe(1);
+    expect(w('policy.p.cost', '철마다 줄어든다')).toBe(1);
+    expect(w('ui.x', '철새가 돌아온다')).toBe(0);
+    expect(w('ui.x', '철기 시대')).toBe(0);
+    expect(w('ui.x', '이번 계절 전략')).toBe(0);
+    expect(w('nar.x.1', '철이 반쯤 지난 밤')).toBe(0);
+    expect(w('event.x.text', '이번 철')).toBe(0);
   });
 
   it('실제 1장 콘텐츠는 오류가 없다', () => {

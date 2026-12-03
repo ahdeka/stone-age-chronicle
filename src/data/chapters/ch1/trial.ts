@@ -7,6 +7,7 @@ import type { Condition, EventDef, Narrative, PolicyTemplate, TechCellDef } from
 
 const cellDone = (id: string): Condition => ({ type: 'tech', id, status: ['done'] });
 const inSeason: Condition = { type: 'turnKind', in: ['season'] };
+const notInCave: Condition = { type: 'not', of: { type: 'shelter', in: ['rock_cave'] } };
 
 export const ch1TrialCells: TechCellDef[] = [
   {
@@ -44,11 +45,28 @@ export const ch1TrialCells: TechCellDef[] = [
     scene: { bg: '{camp}', subjects: ['sub.gatherers', 'sub.fire_circle'], overlay: '{weather}' },
   },
   {
+    // 야영지 다지기 (S2-c3): 바위굴이 없을 때 집 갈래 둘째 칸 자리 (굴 다지기와 쌍둥이, 연구 후보 조건이 갈마든다).
+    // 원래 설계의 "강가에 고정 야영지" 길. 효과는 굴 다지기에 맞춘 작은 장작 절약: 천막 장작 ×0.85 (굴 다지기는 굴 0.5 × 0.67 → 천막 기준 약 17% 절약)
+    id: 'camp_fortify',
+    trial: '야영지 다지기 칸 (굴이 없을 때 집 둘째 칸, 여는 것: 늑대 울타리 선택지)',
+    branch: 'home',
+    order: 2,
+    requires: { all: ['tent_repair'] },
+    when: [notInCave],
+    seasons: 1,
+    crew: { adults: 4 },
+    cost: { goods: { hide: 2 } },
+    unlocks: [{ kind: 'option', event: 'wolves_circle_camp', option: 'fence' }],
+    mods: [{ stat: 'firewood.burnMul', op: 'mul', value: 0.85, when: [notInCave] }],
+    scene: { bg: 'bg.camp_tents', subjects: ['sub.gatherers', 'sub.firewood'], overlay: '{weather}' },
+  },
+  {
     id: 'pit_house',
     trial: '움집 칸 (여는 것: 움집 손질 마을 일)',
     branch: 'home',
     order: 3,
-    requires: { all: ['cave_fortify'] },
+    // 앞 칸: 굴 다지기 또는 야영지 다지기 (S2-c3)
+    requires: { any: ['cave_fortify', 'camp_fortify'] },
     seasons: 2,
     crew: { adults: 6 },
     unlocks: [{ kind: 'policy', id: 'trial_pit_upkeep' }],
@@ -181,6 +199,12 @@ export const ch1TrialKo: Record<string, string> = {
   'tech.grain_meadow.work': '{leader:이} 강가 풀밭에서 이삭이 여무는 풀을 골라 둘레의 잡풀을 뽑았다.',
   'tech.farm_tools.work': '{leader:이} 사슴뿔을 갈아 흙을 긁는 갈퀴를 만들었다.',
   'tech.first_harvest.work': '{leader:이} 사람들과 흩뿌린 씨 자리를 돌보며 이삭이 여물기를 기다렸다.',
+  'tech.camp_fortify': '야영지 다지기',
+  'tech.camp_fortify.extra': '천막 장작 15% 덜 든다',
+  'tech.camp_fortify.work': '사람들이 야영지 둘레에 가시나무 울타리를 두르고 천막 아래 바람막이 둑을 쌓았다.',
+  'policy.research_camp_fortify.name': '야영지 다지기',
+  'policy.research_camp_fortify.summary': '야영지 둘레에 울타리를 두르고 바람막이 둑을 쌓는다.',
+  'policy.research_camp_fortify.brief': '울타리와 바람막이 둑.',
   'tech.pit_house.work': '사람들이 땅을 무릎 깊이로 파고 기둥을 세워 흙을 덮었다.',
   'tech.village.work': '사람들이 움집 여러 채가 설 자리를 고르고 길을 다졌다.',
   'policy.research_grain_meadow.name': '이삭 풀밭',
@@ -204,11 +228,11 @@ export const ch1TrialKo: Record<string, string> = {
   'policy.trial_meadow_watch.brief': '풀밭의 새순을 지킨다.',
   'policy.trial_meadow_watch.cost': '2명이 먹을 것 일에서 빠진다.',
   'policy.trial_sowing.name': '씨 뿌리기',
-  'policy.trial_sowing.summary': '마을 가까이 흙을 일구고 씨를 뿌리며 한 철을 난다.',
+  'policy.trial_sowing.summary': '마을 가까이 흙을 일구고 씨를 뿌리며 한 계절을 난다.',
   'policy.trial_sowing.brief': '흙을 일구고 씨를 뿌린다.',
   'policy.trial_sowing.cost': '멀리 나가지 않아 고기는 얻지 못한다.',
   'policy.trial_field_expand.name': '밭 넓히기',
-  'policy.trial_field_expand.summary': '밭을 넓혀 거두며 한 철을 난다.',
+  'policy.trial_field_expand.summary': '밭을 넓혀 거두며 한 계절을 난다.',
   'policy.trial_field_expand.brief': '밭을 넓혀 거둔다.',
   'policy.trial_field_expand.cost': '멀리 나가지 않아 고기는 얻지 못한다.',
   'policy.trial_pit_upkeep.name': '움집 손질',

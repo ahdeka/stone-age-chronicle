@@ -1,7 +1,7 @@
 // 콘텐츠 검증 (npm run validate:content). DESIGN.md §12, §18, CLAUDE.md "재미 검증 도구"
 // 오류: 없는 id 참조, 중복 id, 없는 문자열, 고를 수 없는 구조 / 경고: 공짜 선택지, 문장 길이, 변형 부족, 도달 불가
 
-import type { BondRef, ChapterDefinition, Condition, Effect, EventDef, Id, Narrative, PolicyStep, PolicyTemplate, SceneSpec } from '../../src/engine';
+import type { BondRef, ChapterDefinition, Condition, Effect, EventDef, Id, Narrative, PolicyStep, PolicyTemplate, SceneSpec, TechCellDef } from '../../src/engine';
 import { GOAL_TESTS, PHASES } from '../../src/engine';
 
 /** 이웃과의 사이 (NeighborStanding) */
@@ -474,6 +474,9 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
     for (const f of cell.grants?.facility ?? []) need('facility', f, w);
     for (const g of Object.keys(cell.cost?.goods ?? {})) need('goods', g, w);
     for (const s of cell.startSeasons ?? []) need('season', s, w);
+    conds(cell.when, w);
+    // 효과가 조건부(when)인 칸이 그 조건 없이도 연구 후보에 나오면 경고 (S2-c3: 천막에서 켠 굴 다지기 = 효과 0)
+    for (const m of cell.mods ?? []) if (m.when?.length && !impliedBy(m.when, cell.when)) warn(w, `효과(${m.stat})는 조건부인데 칸이 그 조건 없이도 연구 후보에 나온다 (칸의 when에 같은 조건을 둔다)`);
     for (const m of cell.mods ?? []) {
       if (def.balance.stats[m.stat] === undefined) err(w, `없는 스탯: ${m.stat}`);
       conds(m.when, w);
@@ -522,7 +525,14 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
     if (slots.has(k)) err(`tech.${id}`, `칸 자리가 겹친다: ${branch} ${order}번째 (${slots.get(k)})`);
     slots.set(k, id);
   };
-  for (const cell of def.tech.cells) slot(cell.id, cell.branch, cell.order);
+  // 쌍둥이 칸 (S2-c3): 같은 자리의 엔진 칸 둘은 연구 후보 조건이 서로 갈마들어야 한다 (한쪽 when = 다른 쪽 when의 not)
+  const engineSlots = new Map<string, TechCellDef[]>();
+  for (const cell of def.tech.cells) engineSlots.set(`${cell.branch}#${cell.order}`, [...(engineSlots.get(`${cell.branch}#${cell.order}`) ?? []), cell]);
+  for (const [k, cells] of engineSlots) {
+    if (cells.length === 1) slot(cells[0]!.id, cells[0]!.branch, cells[0]!.order);
+    else if (cells.length > 2 || !twinWhen(cells[0]!, cells[1]!)) err(`tech.${cells[1]!.id}`, `칸 자리가 겹친다: ${k} (${cells.map((c) => c.id).join(', ')}) — 쌍둥이 칸은 둘이고 when이 서로 갈마들어야 한다`);
+    else slots.set(k, cells.map((c) => c.id).join('/'));
+  }
   for (const p of def.tech.planned ?? []) {
     const w = `tech.${p.id}`;
     if (def.tech.cells.some((c) => c.id === p.id)) err(w, '준비 중 칸과 엔진 칸의 id가 겹친다');
@@ -726,6 +736,7 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
     if (g.points.length !== 3) err(w, `점은 셋이어야 한다: ${g.points.length}`);
     g.points.forEach((pt, i) => {
       str(`${w}.point.${i + 1}`, w);
+      str(`${w}.short.${i + 1}`, w);
       if (!GOAL_TESTS[pt.test]) return err(w, `없는 판정기: ${pt.test}`);
       const p = pt.params ?? {};
       if (pt.test === 'branchCells' && !def.tech.branches.includes(String(p['branch']))) err(w, `없는 갈래: ${String(p['branch'])}`);
@@ -794,7 +805,7 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
 
   // ── 표기 규칙 (CLAUDE.md "화면 표기 원칙") ──
   const tribeNames = new Set(def.presets.flatMap((pr) => pr.presentation.nameSuggestions.map((k) => strings[k] ?? '')).filter(Boolean));
-  for (const [key, text] of Object.entries(strings)) issues.push(...notationIssues(key, text, tribeNames));
+  for (const [key, text] of Object.entries(strings)) issues.push(...notationIssues(key, text, tribeNames), ...seasonWordIssues(key, text));
   if (def.naming) for (const [key, text] of Object.entries(strings)) issues.push(...retiredNameIssues(key, text, def.naming));
 
   // ── 효과 0인 수확 스탯 (S1 ⚑ 1차: 얼음 낚시가 겨울 수확표에 없는 fish를 올리고 있었다) ──
@@ -841,6 +852,22 @@ export function deadYieldMods(def: ChapterDefinition): { where: string; msg: str
   return out;
 }
 
+/** 조건 목록 a의 조건이 모두 b에 그대로 들어 있는가 (모디파이어 when이 칸의 연구 후보 조건으로 보장되는가) */
+export function impliedBy(a: readonly Condition[], b: readonly Condition[] | undefined): boolean {
+  const have = new Set((b ?? []).map((c) => JSON.stringify(c)));
+  return a.every((c) => have.has(JSON.stringify(c)));
+}
+
+/** 쌍둥이 칸의 연구 후보 조건이 서로 갈마드는가: 한쪽 when이 조건 하나 x, 다른 쪽이 { not: x } */
+export function twinWhen(a: TechCellDef, b: TechCellDef): boolean {
+  const one = (c: TechCellDef) => (c.when?.length === 1 ? c.when[0]! : undefined);
+  const x = one(a);
+  const y = one(b);
+  if (!x || !y) return false;
+  const neg = (p: Condition, q: Condition) => q.type === 'not' && JSON.stringify(q.of) === JSON.stringify(p);
+  return neg(x, y) || neg(y, x);
+}
+
 /** 화면 정보용 키: 아라비아 숫자만 쓴다 (우리말 수 서식 금지) */
 export function isScreenKey(key: string): boolean {
   return (
@@ -870,6 +897,15 @@ export function retiredNameIssues(key: string, text: string, naming: NonNullable
   }
   return out;
 }
+
+/** 화면 정보에 낱말 "철" (S2-c3, 2026-12-03 결정: 화면 정보는 "계절", 이야기 문장의 "철"은 그대로).
+ *  낱말 경계: 앞이 한글이 아니고, 뒤가 한글이 아니거나 조사 · 붙는 말(에 · 을 · 이 · 의 · 은 · 도 · 로 · 마다 · 씩 · 부터 · 까지 · 에는)뿐.
+ *  "철새" · "철기" · "쇠철"은 걸리지 않는다. 화면용 키(isScreenKey)와 전략 카드 이름 · 줄 설명(policy.*.name · summary) */
+export function seasonWordIssues(key: string, text: string): Issue[] {
+  if (!isScreenKey(key) && !/^policy\.[^.]+\.(name|summary)$/.test(key)) return [];
+  return SEASON_WORD.test(text) ? [{ level: 'warn', where: `ko.${key}`, msg: '화면 정보에 낱말 "철"이 있다 (화면에는 "계절")' }] : [];
+}
+const SEASON_WORD = /(?<![가-힣])철(?:에는|마다|부터|까지|에|을|이|의|은|도|로|씩)?(?![가-힣])/u;
 
 export function notationIssues(key: string, text: string, tribeNames: ReadonlySet<string>): Issue[] {
   const out: Issue[] = [];

@@ -1,7 +1,7 @@
 // 조언자 관계 (DESIGN.md §C6.2 · §C6.4, S2-c): 셈 · 판정 · 경고 · 1년 규칙 · 자리 잇기 · 미는 카드 · 세이브
 
 import { describe, expect, it } from 'vitest';
-import { ch1, choose, foodCandidate, idleUid, pick, run, springGame, toFirstSeason, tweakDef } from '../../test/fixtures';
+import { ch1, choose, finishMonth, foodCandidate, idleUid, keepAlive, pick, pickFood, run, springGame, toFirstSeason, tweakDef } from '../../test/fixtures';
 import { findPolicy } from '../core/lookup';
 import { applyCommand } from '../core/reduce';
 import { applyEffects, killPerson } from '../effects/apply';
@@ -40,8 +40,8 @@ describe('셈', () => {
     const s = pick(ch1, springGame('bond-count'), 'river_gather');
     // 턴 셈(정산 전) 또는 창 셈(정산 뒤, 1년차는 부호)
     const total = (id: string) => s.bonds[id]!.tally + s.bonds[id]!.turnTally;
-    expect(total('seed')).toBe(1); // 강가 채집
-    expect(total('artisan')).toBe(-1); // 아무것도 하지 않음
+    expect(total('seed')).toBe(2); // 강가 채집 + 모두 먹을 것 모으기(아무것도 하지 않음, S2-c3에서 아샤 좋아함)
+    expect(total('artisan')).toBe(-1); // 모두 먹을 것 모으기 (모라 싫어함, 엇갈림)
   });
 
   it('사건 선택지도 한 항목: 모라의 제안을 미루면 모라 −1', () => {
@@ -215,7 +215,21 @@ describe('1년 규칙 · 자리 잇기', () => {
     killPerson(runCtx(ch1, s), s.people['kern']!, 'cough');
     expect(s.people['eru']!.advisor?.seat).toBe('elder');
     expect(s.bonds['elder']!.level).toBe('hurt');
-    expect(s.chronicle.some((c) => c.key === 'chron.seat.succeed')).toBe(true);
+    // 연대기 줄은 턴 정산에서 대표 줄 다음에 남는다 (S2-c3)
+    expect(s.work.chronicleAfter?.some((c) => c.key === 'chron.seat.succeed')).toBe(true);
+  });
+
+  it('연대기: 자리 잇기 줄은 앞사람의 죽음 줄 다음에 남는다 (S2-c3, 세이브 60달의 케른 → 에루)', () => {
+    let s = springGame('bond-chron');
+    s.month = 13;
+    keepAlive(ch1, s);
+    killPerson(runCtx(ch1, s), s.people['kern']!, 'cough');
+    s = finishMonth(ch1, pickFood(ch1, s));
+    expect(s.step).toBe('settlement');
+    const keys = s.chronicle.filter((c) => c.month === s.month).map((c) => c.key);
+    expect(keys.indexOf('chron.death')).toBeGreaterThanOrEqual(0);
+    expect(keys.indexOf('chron.seat.succeed')).toBeGreaterThan(keys.indexOf('chron.death'));
+    expect(s.work.chronicleAfter).toBeUndefined();
   });
 
   it('1년 안의 조언자는 굶주림 쓰러짐에서 빠지고, 1년 뒤에는 쓰러질 수 있다', () => {

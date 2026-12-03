@@ -8,6 +8,7 @@
 
 import type { ChapterDefinition, GameState, Id, PolicyTemplate, TechCellDef, TechCellState, TechLogEntry } from '../types';
 import { cellWork, EPS, findCell, freshCell, isBranchEnd, isCellDone, peekCell } from './query';
+import { cellAvailable, targetUnavailable } from './path';
 import { allTrue } from '../conditions/evaluate';
 import { findPolicy, monthDef } from '../core/lookup';
 import { addCohesion, currentReport, grantKnowledge, ledger, offerChronicle, raiseFacility, type RunCtx } from '../effects/apply';
@@ -171,6 +172,8 @@ export function startBlock(def: ChapterDefinition, state: GameState, id: Id): 'l
   const cell = findCell(def, id);
   const c = peekCell(state, id);
   if (c.status !== 'open' && c.status !== 'active') return 'locked';
+  // 연구 후보 조건이 깨진 칸 (S2-c3, 예: 굴을 떠난 뒤의 굴 다지기)
+  if (!cellAvailable(def, state, cell)) return 'locked';
   if (cell.startSeasons && c.progress <= EPS && !cell.startSeasons.includes(monthDef(def, state).season)) return 'season';
   if (c.costPaid || !cell.cost) return undefined;
   const k = cell.cost;
@@ -213,10 +216,21 @@ export function setResearchTarget(def: ChapterDefinition, state: GameState, targ
   if (target !== 'rest') {
     if (!def.tech.cells.some((c) => c.id === target)) return 'error.unknownCell';
     if (isCellDone(state, target)) return 'error.cellDone';
+    if (!cellAvailable(def, state, target)) return 'error.cellUnavailable';
   }
   state.research ??= { carry: 0 };
   state.research.target = target;
   return undefined;
+}
+
+/** 연구 목표가 지금 갈 수 없는 칸이면 목표를 푼다 (S2-c3): 칸마다 쌓인 진척은 남고, 다음 전략 팝업에서 ⓪단계가 뜬다.
+ *  턴 시작(월초 보고)과 턴 정산(턴 중에 거처가 바뀐 때)에서 부른다. 푼 칸을 돌려준다 */
+export function dropUnavailableTarget(def: ChapterDefinition, state: GameState): Id | undefined {
+  const t = targetUnavailable(def, state);
+  if (!t) return undefined;
+  delete state.research.target;
+  currentReport(state).lines.push({ key: 'line.research.dropped', params: { cell: cellLabel(t) }, group: 'growth' });
+  return t;
 }
 
 /** 이번 턴 연구 가속 (§C3.1): 고른 전략의 researchBoost 중 가장 큰 것 하나. 'crew'는 그 전략 무리 중 살아 있는 사람 수 */
@@ -245,8 +259,12 @@ export function settleResearch(ctx: RunCtx): void {
   const r = (state.research ??= { carry: 0 });
   const entry = state.work.plan.find((e) => e.slot === 'research');
   if (r.target === 'rest' && !entry) state.counters['research.rest'] = (state.counters['research.rest'] ?? 0) + 1;
-  if (entry) {
-    const id = findPolicy(def, entry.bound.policyId).tech!;
+  // 턴 중에 거처가 바뀌어 이번 턴 칸이 연구 후보가 아니게 되면 일을 붙이지 않고 목표를 푼다 (S2-c3)
+  const entryCell = entry ? findPolicy(def, entry.bound.policyId).tech! : undefined;
+  if (entryCell && !cellAvailable(def, state, entryCell)) {
+    if (!dropUnavailableTarget(def, state)) currentReport(state).lines.push({ key: 'line.research.dropped', params: { cell: cellLabel(entryCell) }, group: 'growth' });
+  } else if (entry) {
+    const id = entryCell!;
     const crewN = entry.bound.crew.filter((x) => state.people[x]?.alive).length;
     const work = (crewN + researchBoostOf(def, state)) * researchRate(def, state);
     const carried = r.carry;

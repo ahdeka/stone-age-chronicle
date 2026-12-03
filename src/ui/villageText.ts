@@ -27,7 +27,7 @@ export function villageEffectParts(tr: Translator, effects: readonly VillageEffe
         out.push(tr.t('ui.village.boost', { from: e.from, to: e.to }));
         break;
       case 'ration':
-        out.push(tr.t(`ui.village.ration.${e.per}`, { pct: e.pct, save: e.save, c: signed(e.cohesion) }));
+        out.push(tr.t(`ui.village.ration.${e.per}`, { pct: e.pct, save: e.save, c: signed(Math.round(e.cohesion)) }));
         break;
       case 'stat': {
         const t = statText(tr, e.stat, e.pct);
@@ -44,7 +44,7 @@ export function villageEffectParts(tr: Translator, effects: readonly VillageEffe
         out.push(tr.t('ui.village.goods', { name: tr.t(`res.${e.id}`), v: signed(e.n) }));
         break;
       case 'cohesion':
-        out.push(e.full ? tr.t('ui.village.cohesion.full') : tr.t('ui.village.cohesion', { v: signed(e.delta) }));
+        out.push(e.full ? tr.t('ui.village.cohesion.full') : tr.t('ui.village.cohesion', { v: signed(Math.round(e.delta)) }));
         break;
       case 'heal':
         out.push(tr.t(`ui.village.heal.${kind}`, { n: e.n }));

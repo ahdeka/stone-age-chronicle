@@ -64,11 +64,13 @@ export const ch1Tech: TechTreeDef = {
       scene: { bg: 'bg.camp_tents', subjects: ['sub.gatherers'], overlay: '{weather}' },
     },
     {
-      // 천막 보수가 켜졌거나 바위굴에 살고 있으면 열린다 (1년차에 굴을 얻은 부족이 1년차에 켤 수 있게)
+      // 천막 보수가 켜졌거나 바위굴에 살고 있으면 열린다 (1년차에 굴을 얻은 부족이 1년차에 켤 수 있게).
+      // 효과(장작 1/3 절감)가 바위굴에서만 작동하므로 바위굴에 살 때만 연구 후보 (S2-c3). 굴이 없으면 같은 자리에 야영지 다지기(trial.ts)
       id: 'cave_fortify',
       branch: 'home',
       order: 2,
       requires: { any: ['tent_repair'], or: [{ type: 'shelter', in: ['rock_cave'] }] },
+      when: [{ type: 'shelter', in: ['rock_cave'] }],
       seasons: 1,
       crew: { adults: 4 },
       cost: { firewoodKg: 100 },
@@ -249,7 +251,8 @@ export const ch1TechPolicies: PolicyTemplate[] = [
 export const fenceOption: EventOption = {
   id: 'fence',
   hint: 'sure',
-  requires: [cellDone('cave_fortify')],
+  // 굴 다지기 또는 야영지 다지기 (S2-c3): 굴 입구나 야영지 둘레의 가시 울타리
+  requires: [{ type: 'any', of: [cellDone('cave_fortify'), cellDone('camp_fortify')] }],
   effects: [
     { type: 'firewood', kg: -20 },
     { type: 'modifier', mod: { stat: 'yield.gather', op: 'mul', value: 0.85 }, months: 1 },
@@ -332,11 +335,11 @@ export const ch1TechKo: Record<string, string> = {
   'policy.bison_drive.name': '들소 몰이',
   'policy.bison_drive.summary': '손질한 창을 들고 동쪽 초원에서 큰 짐승을 몬다.',
   'policy.bison_drive.brief': '가까이서 큰 짐승을 몬다.',
-  'policy.bison_drive.cost': '사냥꾼이 한 철 내내 빠진다. 다칠 수 있다.',
+  'policy.bison_drive.cost': '사냥꾼이 한 계절 내내 빠진다. 다칠 수 있다.',
   'policy.far_hunt.name': '먼 사냥터 원정',
   'policy.far_hunt.summary': '끌개를 끌고 순록 여울까지 가서 잡은 것을 실어 온다.',
   'policy.far_hunt.brief': '끌개로 먼 사냥터까지.',
-  'policy.far_hunt.cost': '사냥꾼 여럿이 한 철 내내 빠진다. 다칠 수 있다.',
+  'policy.far_hunt.cost': '사냥꾼 여럿이 한 계절 내내 빠진다. 다칠 수 있다.',
   'policy.acorn_grind.name': '도토리 갈무리',
   'policy.acorn_grind.summary': '도토리를 주워 갈돌에 갈고 물에 우려 오래 두고 먹는다.',
   'policy.acorn_grind.brief': '도토리를 갈아 둔다.',
@@ -355,11 +358,12 @@ export const ch1TechKo: Record<string, string> = {
   // 굴 다지기가 연 선택지
   'event.wolves_circle_camp.opt.fence': '울타리 안에서 지킨다',
   'event.wolves_circle_camp.opt.fence.cost': '장작 20kg · 이번 달 채집이 조금 준다',
-  'event.wolves_circle_camp.opt.fence.lock': '굴 다지기를 마쳐야 한다',
+  'event.wolves_circle_camp.opt.fence.lock': '굴 다지기나 야영지 다지기를 마쳐야 한다',
   'event.wolves_circle_camp.res.fence': '사람들은 가시 울타리 안쪽에 모여 불을 지켰다. 늑대들은 울타리 밖을 돌다 새벽에 물러갔다.',
   // 진척과 켜짐 (정산 줄)
   'line.tech.work': '{cell} 진척 {pct}%',
 
+  'line.research.dropped': '{cell:은} 지금 사는 곳에서 할 수 없어 연구가 멈췄다. 쌓인 진척은 남는다.',
   'line.tech.done': '{cell:이} 켜졌다. 부족이 할 수 있는 일이 하나 늘었다.',
   'chron.tech.done': '{tribe:은} {cell:을} 익혔다.',
 };

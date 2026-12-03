@@ -106,14 +106,14 @@ export const ch1SeasonNarratives: Narrative[] = [
 ];
 
 export const ch1SeasonKo: Record<string, string> = {
-  'policy.season_camp_work.name': '마을 가까이에서 한 철',
-  'policy.season_camp_work.summary': '멀리 나가지 않고 한 철 내내 거처 둘레에서 캐고 줍고 낚는다.',
-  'policy.season_camp_work.brief': '거처 둘레에서 한 철을 난다.',
+  'policy.season_camp_work.name': '마을 가까이에서 한 계절',
+  'policy.season_camp_work.summary': '멀리 나가지 않고 한 계절 내내 거처 둘레에서 캐고 줍고 낚는다.',
+  'policy.season_camp_work.brief': '거처 둘레에서 한 계절을 난다.',
   'policy.season_camp_work.cost': '위험은 적지만 거두는 양도 많지 않다.',
-  'policy.season_forest_hunt.name': '한 철 숲 사냥',
-  'policy.season_forest_hunt.summary': '사냥대를 북쪽 숲에 한 철 두고 달마다 사슴을 몬다.',
+  'policy.season_forest_hunt.name': '한 계절 숲 사냥',
+  'policy.season_forest_hunt.summary': '사냥대를 북쪽 숲에 한 계절 두고 달마다 사슴을 몬다.',
   'policy.season_forest_hunt.brief': '숲에서 달마다 사슴을 몬다.',
-  'policy.season_forest_hunt.cost': '사냥꾼이 한 철 내내 마을 일에서 빠진다. 다칠 수 있다.',
+  'policy.season_forest_hunt.cost': '사냥꾼이 한 계절 내내 마을 일에서 빠진다. 다칠 수 있다.',
   'nar.season_camp.1': '사람들은 거처에서 반나절 걸음 안쪽만 오갔다. 뿌리를 캐고 덫을 살피며 날을 보냈다.',
   'nar.season_camp.2': '멀리 나가는 사람은 없었다. 아이들까지 나서서 강가의 돌 밑을 뒤졌다.',
   'event.season_fireside.title': '불가의 긴 밤',

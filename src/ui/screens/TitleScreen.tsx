@@ -1,9 +1,10 @@
-// 시작 화면 (시안에 없음 — 인트로 앞에 작게 둔다): 새로 시작(세계 번호), 이어 하기, 불러오기
+// 시작 화면 (시안에 없음 — 인트로 앞에 작게 둔다): 새로 시작(세계 번호), 이어 하기, 불러오기, 플레이 방법(S2-c3)
 // 부족 이름 입력은 보류했다(2026-11-24 플레이 피드백). 새 게임은 프리셋의 기본 이름으로 시작한다.
 // 기반(GameState.tribeName, {tribe} 서식)은 남아 있어 입력 화면은 나중에 여기 다시 붙이면 된다.
 
 import { useState } from 'react';
 import type { GameState } from '../../engine';
+import { HowToPlayButton } from '../components/HowToPlay';
 import { LoadButton } from '../components/SaveControls';
 import { SceneView } from '../components/SceneView';
 import { useT } from '../i18n';
@@ -52,6 +53,7 @@ export function TitleScreen({ scene, canContinue, onContinue, onStart, onLoad }:
               </button>
             )}
             <LoadButton onLoad={onLoad} />
+            <HowToPlayButton />
           </div>
           <label className={t.seed}>
             <span className={u.muted}>{tr.t('ui.seed')}</span>

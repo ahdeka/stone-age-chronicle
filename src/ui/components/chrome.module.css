@@ -217,3 +217,74 @@
 .exportBtn:focus-visible {
   border-color: var(--accent);
 }
+
+/* 플레이 방법 (S2-c3): 작은 단추와 가운데 팝업 */
+.howtoBtn {
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+.howtoBtn:hover,
+.howtoBtn:focus-visible {
+  border-color: var(--accent);
+}
+
+.howtoBack {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(6, 5, 4, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.howto {
+  width: min(560px, 100%);
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
+  padding: 24px 28px;
+  border-radius: 18px;
+  background: var(--sheet);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  color: var(--text);
+  text-align: left;
+}
+
+.howtoTitle {
+  margin: 0;
+  font-size: var(--fs-lg);
+}
+
+.howtoList {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: var(--fs-body);
+  line-height: 1.6;
+}
+
+.howtoClose {
+  align-self: flex-end;
+  min-height: 40px;
+  padding: 8px 18px;
+  border-radius: 8px;
+  border: 1px solid var(--accent);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}

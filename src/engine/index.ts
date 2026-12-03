@@ -18,7 +18,7 @@ export { SAVE_VERSION } from './save/version';
 export { replayCommands, type ReplayResult } from './save/replay';
 export { seedToState, nextFloat, nextInt, chance, weightedIndex, shuffled, cloneRng } from './rng/rng';
 export { playMonth, playMonths, playTurn, playTurns, availableOptions, firstChoice, candidatesBySlot, idleCandidate, planWith, type Strategy } from './headless';
-export { coldestMonthFirewood, cohesionBand, crewSplit, ailingCount, monthStartOf } from './display';
+export { coldestMonthFirewood, cohesionBand, crewSplit, ailingCount, monthStartOf, seasonsLeft } from './display';
 export { GOAL_TESTS, goalView, goalTests, refreshGoals, allGoalsDone, winterMonths, type GoalView, type GoalTest } from './goals/progress';
 export { chapterResult } from './goals/result';
 export { metNeighbors, neighborsWith } from './world/neighbors';
@@ -41,7 +41,8 @@ export {
 } from './tech/tech';
 export { refreshVillageCandidates } from './policy/candidates';
 export { villageEffects, type VillageEffect } from './policy/village';
-export { branchNext, branchesDone, cellShare, cellWork, findCell, isBranchEnd, nextCell, peekCell, researchCell, researchPath } from './tech/query';
+export { branchesDone, cellShare, cellWork, findCell, isBranchEnd, nextCell, peekCell } from './tech/query';
+export { branchNext, cellAvailable, researchCell, researchPath, targetUnavailable } from './tech/path';
 export { techView, type CellView, type LockReason, type OpenKind, type OpenView, type TechView } from './tech/view';
 export { previewPlan, expectedVillageFood, slotOf, workingAdults, type PlanLabor, type PlanPreview, type ResearchPreview, type ResearchStop } from './policy/plan';
 export { villageHelpers } from './people/people';

@@ -90,7 +90,7 @@ export function StatusBar({ def, state, mode, children, compact = false, treeOn 
           <span className={`${s.stat} ${v.cohesion < 25 ? s.warn : ''}`}>
             <b>{tr.t('ui.top.cohesion', { n: Math.round(v.cohesion) })}</b>
             {full && <span className={s.muted}>{tr.t(`cohesion.${cohesionBand(def, v.cohesion)}`)}</span>}
-            {delta && <Delta d={now.cohesion - start.cohesion} />}
+            {delta && <Delta d={Math.round(now.cohesion) - Math.round(start.cohesion)} />}
           </span>
           {tree && (
             <button

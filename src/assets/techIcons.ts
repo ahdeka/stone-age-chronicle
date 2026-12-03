@@ -13,6 +13,7 @@ export const TECH_ICONS: Record<string, string> = {
   first_harvest: 'M24 42 L16 14 M24 42 L24 12 M24 42 L32 14 M17 30 h14 M14 14 l2 -4 M24 12 v-4 M32 14 l2 -4',
   tent_repair: 'M6 40 L24 10 L42 40 Z M24 10 V40 M15 28 l6 4 M27 32 l6 -4',
   cave_fortify: 'M4 40 Q8 12 24 10 Q40 12 44 40 M16 40 Q16 26 24 24 Q32 26 32 40 M4 40 h40 M8 40 v-8 M11 40 v-10',
+  camp_fortify: 'M10 40 L22 20 L34 40 Z M22 20 V40 M4 40 h40 M38 40 v-10 M42 40 v-8 M6 40 v-9 M2 36 q8 -4 16 0',
   pit_house: 'M8 38 L24 14 L40 38 M14 38 q10 -6 20 0 M24 14 l-4 -6 M24 14 l4 -6 M4 38 h40',
   village: 'M4 40 L12 28 L20 40 M18 40 L28 22 L38 40 M34 40 L40 32 L46 40 M2 40 h46',
   lock: 'M15 22 v-5 a5 5 0 0 1 10 0 v5 M12 22 h16 v12 h-16 Z',

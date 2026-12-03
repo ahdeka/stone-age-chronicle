@@ -6,7 +6,7 @@
 // 아래 "전략 정하기" 버튼이 맥박 움직임으로 눈에 띈다.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { band, countBand, foodDays, goalView, laborUnits, living, personRole, seatRank, totalKg, workingAdults, type ChapterDefinition, type Command, type GameState, type LandIcon } from '../../engine';
+import { band, calendarDate, countBand, foodDays, goalView, monthDef, seasonsLeft, laborUnits, living, personRole, seatRank, totalKg, workingAdults, type ChapterDefinition, type Command, type GameState, type LandIcon } from '../../engine';
 import type { Translator } from '../../i18n';
 import { Caret } from '../components/bits';
 import { decisionModel, DecisionPopup, hungerNow, turnUseText, winterChip } from '../components/Decision';
@@ -241,29 +241,40 @@ function PeopleCard({ def, state }: { def: ChapterDefinition; state: GameState }
 function GoalsCard({ def, state }: { def: ChapterDefinition; state: GameState }) {
   const tr = useT();
   const goals = goalView(def, state);
-  // 세 과제 (§C5.1, S2-b 최소 화면): 이야기 이름 + 과제 이름, 점 셋, 다음 점(다 켜졌으면 "풀림"). 모양 다듬기는 S3
+  // 세 과제 (§C5.1, S2-b 최소 화면 → S2-c3 최소 개선): 이야기 이름 + "과제 이름 · 켜진 수/3", 점 셋에 짧은 이름, 다음 점 강조.
+  // 위에 남은 기한 한 줄(마지막 계절이면 경고색). 모양 다듬기는 S3
+  const left = seasonsLeft(def, state);
+  const year = calendarDate(def, state, def.balance.monthLimit).year;
+  const season = tr.t(`season.${monthDef(def, state, def.balance.monthLimit).season}`);
   return (
     <section className={`${u.cardSm} ${u.in} ${u.d2}`}>
       <h2 className={u.h2accent}>{tr.t('goals.era')}</h2>
-      {goals.map((g) => {
-        const next = g.points < 3 ? tr.t(`goal.${g.id}.point.${g.points + 1}`) : tr.t('ui.goal.done');
-        return (
-          <div key={g.id} className={v.goal}>
-            <div className={v.goalHead}>
-              <b>{tr.t(`goal.${g.id}`)}</b>
-              <span className={`${u.muted} ${u.small}`}>{tr.t(`goal.${g.id}.task`)}</span>
-            </div>
-            <div className={v.goalPoints}>
-              <span className={v.dots} role="img" aria-label={tr.t('ui.goal.points', { n: g.points })}>
-                {[1, 2, 3].map((i) => (
-                  <span key={i} className={i <= g.points ? v.dotOn : v.dot} title={tr.t(`goal.${g.id}.point.${i}`)} />
-                ))}
-              </span>
-              <span>{g.points < 3 ? tr.t('ui.goal.next', { what: next }) : next}</span>
-            </div>
+      <p className={`${v.deadline} ${left <= 1 ? v.deadlineLast : ''}`} data-seasons-left={left}>
+        {left <= 1 ? tr.t('ui.goal.deadline.last', { year, season }) : tr.t('ui.goal.deadline', { year, season, n: left })}
+      </p>
+      {goals.map((g) => (
+        <div key={g.id} className={v.goal}>
+          <div className={v.goalHead}>
+            <b>{tr.t(`goal.${g.id}`)}</b>
+            <span className={`${u.muted} ${u.small}`}>
+              {g.points >= 3 ? `${tr.t(`goal.${g.id}.task`)} · ${tr.t('ui.goal.done')}` : tr.t('ui.goal.task', { task: tr.t(`goal.${g.id}.task`), n: g.points })}
+            </span>
           </div>
-        );
-      })}
+          <ol className={v.goalPoints} aria-label={tr.t('ui.goal.points', { n: g.points })}>
+            {[1, 2, 3].map((i) => {
+              const on = i <= g.points;
+              const next = i === g.points + 1;
+              return (
+                <li key={i} className={on ? v.pointOn : next ? v.pointNext : v.point} title={tr.t(`goal.${g.id}.point.${i}`)} {...(next ? { 'aria-current': 'step' as const } : {})}>
+                  <span className={on ? v.dotOn : v.dot} aria-hidden="true" />
+                  {tr.t(`goal.${g.id}.short.${i}`)}
+                  {next && <span className="visually-hidden"> ({tr.t('ui.goal.nextMark')})</span>}
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      ))}
     </section>
   );
 }
