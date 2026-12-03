@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { chapters, commonStrings } from '../../src/data/registry';
 import { ch1, tweakDef } from '../../src/test/fixtures';
 import { SCENE_IDS } from '../../src/assets/sceneIds';
-import { deadYieldMods, notationIssues, seasonWordIssues, uncoveredSeasons, validate } from './validate';
+import { deadYieldMods, notationIssues, seasonWordIssues, SYMBOL_LEVEL, symbolIssues, uncoveredSeasons, validate } from './validate';
 
 const strings = { ...commonStrings.ko, ...chapters['ch1']!.strings.ko };
 const msgs = (def: Parameters<typeof validate>[0], s = strings) => validate(def, s).map((i) => `${i.level}:${i.where}:${i.msg}`);
@@ -65,6 +65,18 @@ describe('콘텐츠 검증기', () => {
     expect(w('ui.x', '이번 계절 전략')).toBe(0);
     expect(w('nar.x.1', '철이 반쯤 지난 밤')).toBe(0);
     expect(w('event.x.text', '이번 철')).toBe(0);
+  });
+
+  it('화살표 · 원 숫자는 모든 ko 문자열에서 잡는다, f 단계 전까지 경고 (2026-12-03)', () => {
+    const s = (k: string, t: string) => symbolIssues(k, t);
+    expect(s('ui.tree.back', '← 돌아가기')).toHaveLength(1);
+    expect(s('settle.food', '식량 {from} → {to}kg')[0]!.level).toBe(SYMBOL_LEVEL);
+    expect(s('nar.x.1', '바위가 ⇒ 가리켰다')).toHaveLength(1);
+    expect(s('event.x.opt.y.cost', '가죽 3장 ➔ 물고기')).toHaveLength(1);
+    expect(s('preset.x.tagline', '모라 3-B ① 뒤')).toHaveLength(1);
+    expect(s('ui.x', '⓪ ② ③')[0]!.msg).toContain('⓪');
+    expect(s('ui.x', '식량 +3 · 결속 −2 · 상황으로')).toEqual([]);
+    expect(symbolIssues('ui.x', '{a} → {b}', 'error')[0]!.level).toBe('error');
   });
 
   it('실제 1장 콘텐츠는 오류가 없다', () => {

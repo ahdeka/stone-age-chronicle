@@ -12,7 +12,7 @@
 | # | 결정 | 어디에 반영 |
 |---|---|---|
 | 1 | **진행 화면 장면 그림: 남긴다.** 새 그림은 만들지 않고, **바탕 땅 그림에서 그 장소를 잘라 계절 색만 입힌 작은 띠**로(같은 SVG를 viewBox만 장소 둘레로 좁혀 다시 씀). 장소가 없으면 야영지 둘레 | d 단계 · §4 |
-| 2 | **정산판 장부: "a → b"를 먼저, 줄을 펼치면 시작 → 얻은 것 → 쓴 것 → 최종.** 경고가 걸린 줄(굶주림 위험 · 장작 부족 등 — 상단 띠의 경고와 같은 잣대)은 **처음부터 펼친 상태** | f 단계 |
+| 2 | **정산판 장부: 남은 값을 크게 + 옆에 변화량(부호 · 색 — 증가 #9fd0a8, 경고 #f2a283)을 먼저, 줄을 펼치면 열 제목 처음 · 얻음 · 씀 · 남음.** 화살표는 쓰지 않는다(결정 7). 경고가 걸린 줄(굶주림 위험 · 장작 부족 등 — 상단 띠의 경고와 같은 잣대)은 **처음부터 펼친 상태** (2026-12-03 고침, 처음 결정은 "a → b"를 먼저) | f 단계 |
 | 3 | **"아직 남은 일": 땅 위 표식 + 기록 탭.** 단 **기한이 이번 계절인 것(미리 알림 · 막을 길)은 상황 글(SeasonBrief)에 한 줄로도** 보인다 | b · c 단계 · §2.1 |
 | 4 | **사건 선택지의 조언자: 엔진 읽기 함수 `optionBackers`**(동작 변화 없음, 단위 시험 하나). **엔진 변경은 이것뿐** — a 단계에서 넣음(`src/engine/events/backers.ts`) | e 단계 |
 | 5 | **글꼴 서브셋은 하지 않는다**(`subset-font` 승인 안 함, CLAUDE.md "나중에 할 일"). a 단계에서 용량 실측 | §6 |
@@ -20,6 +20,7 @@
 | 장소 | **야영지 표식은 고정 id가 아니라 지금 거처에서 읽는다**(`state.campPlace` — 시작 `river_bend`, 굴로 옮기면 `north_cave`). §5 최종 연결표 | §5 |
 | 1366×650 | **명령판 세 칸과 "한 계절을 보낸다" 버튼은 스크롤 없이 늘 보인다.** 안쪽 스크롤은 **상황 글과 기록 탭에만** | §7 · c 단계 |
 | 1년차 | 달 턴 변형(달 단위 표기, 같은 세 칸 구조)을 단계마다 명시 | §8 |
+| 7 | **화면 문자열에 화살표 · 기호 문자를 쓰지 않는다** (사용자 결정 2026-12-03). 금지: ← → ↑ ↓ ⇒ ➜ ↔ 등 화살표, ⓪①②③ 같은 원 숫자. 방향 · 변화 · 순서는 말, 숫자 부호(+3 / −2), 색(증가 #9fd0a8 · 경고 #f2a283), 배치, 표의 열 제목으로. 검사: `validate:content`의 `symbolIssues`(ko 문자열 전체 — 화면 키 · 콘텐츠 · 이야기 문장), **f 단계 전까지 경고, f에서 오류**(`SYMBOL_LEVEL`) | 모든 단계 · §11 · f 단계 |
 
 ### 0.1 처음 물은 것 (기록)
 
@@ -128,7 +129,7 @@ TitleScreen(왼쪽 판 + 오른쪽 땅 그림) → IntroScreen(서막 10초, 땅
 - `DecisionSheet.tsx`의 팝업 틀(`DecisionSheet`, `PlanSteps`, `ChipRow`, `ChipView`, 칩 접기 "외 n개" 팝오버), `ChoiceCard`(그림 100px 카드). **e 단계 끝에 `DecisionPopup` 전체.**
 - `SituationScreen.tsx`의 `LandCard`, `PeopleCard`, `MemoryCard`, `ChronicleCard`, `SituationNotes` 칩 줄(내용은 §2.1의 곳으로), "전략 정하기" 맥박 버튼.
 - `StatusBar.tsx`의 `StepTrail`(진행 단계는 오른쪽 위 StageTrail로), 지표 증감 모드 `result`(정산판이 직접 보임).
-- 나무 판의 겹쳐 뜨는 판 틀(탭이 됨), "← 전략으로 돌아가기"(탭 "상황"으로 바뀜 — 문구 "명령으로 돌아가기 (T)").
+- 나무 판의 겹쳐 뜨는 판 틀(탭이 됨), 돌아가기 버튼(2026-12-03 문구를 글자 버튼 "상황으로"로 바꿈 — 탭이 되면 탭 "상황"이 대신함).
 - 설정 `autoOpenPlan`.
 - CSS: `sheet.module.css`, `chrome.module.css`, `status.module.css`, `situation.module.css`, `progress.module.css`, `result.module.css`, `tree.module.css`의 상자 · 알약 규칙(단계마다 그 화면 것만, 남은 것은 g 끝에 정리).
 
@@ -194,6 +195,8 @@ TitleScreen(왼쪽 판 + 오른쪽 땅 그림) → IntroScreen(서막 10초, 땅
 
 - 지금 저장소의 글꼴: 12개 약 4.65MB(Noto Serif KR 약 3.04MB, Noto Sans KR 약 1.70MB).
 - 더할 것(fontsource 5.x 묶음, **추정** — a 단계에서 받아 실측해 보고): Hahmlet korean 한 굵기 약 0.7~1.1MB × 2, IBM Plex Sans KR korean 한 굵기 약 0.6~0.9MB × 2, latin 각 15~30KB → **+2.6~4.0MB**. 뺄 것 −2.75MB. **합 약 4.5~5.9MB(지금 대비 −0.1 ~ +1.3MB).**
+- **실측 (S3-B-a)**: woff2 12개 합 3.55MB(Hahmlet 600·700 약 0.48MB, IBM Plex Sans KR 400·600 약 1.11MB, Noto Serif KR 400·600 약 1.97MB).
+- **Hahmlet 글자 대조 (2026-12-03, 일회성 스크립트 — Node 내장 Brotli로 woff2를 풀어 cmap을 읽음, 새 의존성 없음)**: ko 문자열 전체(공통 + 1장, 콘텐츠 포함)에 쓰인 글자 731개 중 Hahmlet 600·700에 없는 것은 `←`(U+2190, `ui.tree.back` · `ui.tree.backPlan`), `→`(U+2192, `settle.food` · `settle.firewood` · `ui.result.tree.*` 등 19곳), `①`(U+2460, 개발용 프리셋 한 줄 2곳) 셋뿐. 한글은 모두 있음. → **화살표 · 기호 금지 원칙(§0 결정 7)으로 해소**: ← 2곳은 "상황으로", ① 2곳은 문장("첫 장면")으로 바꿨고(2026-12-03), → 19곳은 f 단계에서 없앤다.
 - 파일은 `src/assets/fonts/`에, 라이선스 `OFL.txt`에 Hahmlet(SIL OFL 1.1) · IBM Plex Sans KR(SIL OFL 1.1) 저작권 줄을 더함. `fonts.css`의 @font-face만 고침, 실행 중 외부 요청 없음(시안 html의 Google Fonts 연결은 옮기지 않음).
 - 서브셋(Q5): 쓰는 글자는 ko 문자열 전체에서 나온다(문자열이 모두 데이터라 모을 수 있음). Hahmlet은 제목에만 쓰므로 서브셋하면 수십 KB. 도구가 필요하다(python 없음 → npm `subset-font` 개발 의존성, 승인 필요). 하면 g 단계 끝.
 
@@ -226,7 +229,7 @@ TitleScreen(왼쪽 판 + 오른쪽 땅 그림) → IntroScreen(서막 10초, 땅
 | **c 상황(명령)** | CommandScreen 전체, 탭 셋(사람들 · 기록 · 발전 나무는 아직 지금 판), 키보드, 계절 끝 예상 | 1366×650 · 1920×950 × (봄 시작 3월 · year1_feb · year2_spring · kern_warn2 · mora_turned) 페이지 스크롤 0, 펼친 칸 안쪽 스크롤 위치 기록. **popupSweep을 CommandPanel 훑기로 옮김** |
 | **d 진행** | ProgressView(땅 어둡게 · 무리 표식 · 단계 띠 그림(Q1) · 결정 띠 → 사건 화면) | 자동 진행 · 일시정지 · 빨리 보기 · 다시 그림 없음(§21.4 측정 다시 만듦) |
 | **e 사건** | EventView(아치 둘 / 하나 / 없음), 계승 · 애도 · 남은 고기 처리, `DecisionPopup` · `DecisionSheet` 지움 | chief_succession · rokan_demand · 모든 사건 렌더 시험(누락 문자열 없음) |
-| **f 정산** | SettlementBoard(세 칸 · 장부 펼침(Q2) · 아래 띠) | 이달 말 상자 시험 · 장부 순서 시험 옮김 |
+| **f 정산** | SettlementBoard(세 칸 · 장부 펼침(결정 2) · 아래 띠), ko 문자열의 → 19곳 없앰(§8.2) | 이달 말 상자 시험 · 장부 순서 시험 옮김, `validate:content` 기호 검사를 오류로(경고 0 → 오류 0) |
 | **g 나무 · 타이틀** | TechBoard(마름모, 탭), Title, 서막 모양, 결말 모양, 남은 CSS 정리, (승인되면) 글꼴 서브셋 | **test:sweep**, 키보드만으로 서막 → 1년차 → 넘어가기 → 계절 턴 한 바퀴 |
 
 **1년차 달 턴 변형 (단계마다 함께 만든다)**: 같은 세 칸 구조(연구 · 식량 · 마을 일)에 달 단위 표기.
@@ -235,6 +238,25 @@ TitleScreen(왼쪽 판 + 오른쪽 땅 그림) → IntroScreen(서막 10초, 땅
 - d: 단계 이름 상순 · 중순 · 하순, 소제목 "상순 · 1~10일", OrderSummary "달 초부터 지금까지".
 - f: 정산판 제목 "1년차 · 봄 · 3월이 끝났다", 아래 버튼 "4월을 맞는다", 2월 정산은 "2년차 봄을 맞는다"(넘어가기 자리).
 - g: 발전 나무 달 눈금(1년차) / 계절 눈금.
+
+### 8.1 플레이 후기 반영 (2026-12-03 S3-B-a 플레이, 기록만 — 그 단계에서 구현)
+
+세이브 `docs/playtest/s3b-a-play-y5winter.json`, 요약은 `docs/playtest-log.md` "S3-B-a 사람 플레이".
+
+| 단계 | 할 일 |
+|---|---|
+| **c 명령판** | **"연구에 박차" 칸에 손해 미리 보기.** 박차 없이도 이번 턴에 목표 칸이 켜지면 한 줄: "박차 없이도 이번 계절에 {칸}이 켜진다 · 남는 몫은 절반만 다음 칸으로"(1년차는 "이번 달"). 계산은 엔진 `previewPlan`의 연구 미리 보기 값(`PlanPreview.research`)으로 — 박차 없는 미리 보기와 비교. 자동으로 사람을 돌리지는 않는다. 새 문자열은 `ui.*` 키 |
+| **c 명령판** | **"묶인 일" 줄 자리.** 식량 · 마을 일 칸 위에 여러 턴 사람이 빠져 있는 일 한 줄이 들어갈 자리를 비워 둔다(지금 표시할 것은 없음 — S4a 밭 구조, CLAUDE.md "나중에 정할 것"). 1366×650 높이 계산(§7)에 이 줄 22를 넣어 둔다 |
+| **e 사건** | **첫 갈래 선물이 보이게.** 4월 첫 갈래 사건의 선택지와 결과 줄에 누가 준 몫인지 적는다(예: "아샤가 이미 알던 것 · 갈돌 1/3"). 플레이어가 연구 33% 시작을 버그로 오해했다. 결과판 · 연구 칸의 시작 몫에도 같은 출처 한 줄 |
+
+### 8.2 화살표 · 기호 없애기 (§0 결정 7)
+
+- **지금 바꾼 것 (2026-12-03)**: `ui.tree.back` · `ui.tree.backPlan` → "상황으로", `preset.mora_turned.tagline` · `preset.rokan_demand.tagline`의 ① → "첫 장면".
+- **f 단계에서 바꿀 것 — ko 문자열의 → 19곳** (`validate:content` 경고 19):
+  - 정산 · 결과 · 명령 줄 7곳: `settle.food` · `settle.firewood` · `settle.population` · `ui.result.tree.doneFrom` · `ui.result.tree.work` · `ui.plan.research.run` · `ui.village.boost` → "남은 값을 크게 + 변화량(부호 · 색)", 펼치면 열 처음 · 얻음 · 씀 · 남음(결정 2). 연구는 "{칸} 67% · +33"처럼.
+  - 사건 선택지 대가 12곳(교역 · 맞바꿈, 콘텐츠 문자열): `event.reed_lake_first_meeting.opt.trade_hides` · `event.reed_lake_trade.opt.hides_for_fish` · `.ask_bark` · `event.reed_lake_return.opt.trade` · `event.reed_lake_autumn.opt.trade_big` · `.trade_small` · `.meat_for_fish` · `event.strangers_smoke.opt.trade_hides` · `.bear_hide` · `event.reed_lake_winter_visit.opt.trade` · `.ask_bark` · `event.firewood_night.opt.burn_hides`의 `.cost` → 말로("가죽 3장을 주고 말린 물고기 약 70kg"). 데이터 문자열만 고치고 효과는 그대로.
+  - 끝나면 `tools/lib/validate.ts`의 `SYMBOL_LEVEL`을 `'error'`로.
+- **ko 밖, UI 코드에 박힌 기호 2곳** (검사기가 보지 않음 — 그 화면을 다시 짤 때 없앤다): `TechTree.tsx`의 연구 길 `join(' → ')`(g 단계, "길: 갈돌, 끌개 순서로"처럼 말로), `ProgressScreen.tsx`의 "새 글 아래에 있음 ↓"(d 단계, 글만).
 
 각 단계 끝: typecheck · npm test · validate:content · build, 캡처(헤드리스 Chrome + CDP, prefers-reduced-motion, 스크립트 끝에서 Chrome 닫음) → `docs/design/ui-b/review/<단계>-<화면>-<폭>.png`, 보고 끝 "사람이 직접 볼 것".
 
@@ -269,4 +291,5 @@ TitleScreen(왼쪽 판 + 오른쪽 땅 그림) → IntroScreen(서막 10초, 땅
 - 관계 수치 · 단계 이름(믿음 · 보통 …)은 화면에 없음. 결속은 말(단단함 · 보통 · 흔들림 · 무너짐 — 지금 `cohesion.*` 키).
 - 빛은 하나: 황토(불 · 해 · 고른 것 · 큰 버튼)만 색, 나머지는 명도. 상자는 화면당 몇 개, 고른 것만 강조, 알약 칩 없음.
 - 숫자는 아라비아 숫자, 식량은 "15일" 먼저 · "430kg" 작게.
+- 화살표 · 원 숫자 없음(§0 결정 7). 변화는 숫자 부호와 색, 순서는 배치와 열 제목. 시안의 "⓪①②" 단계 표시 · "a → b"도 바꿔 읽는다.
 - 다시 그림 · 깜빡임 없음, 빨리 보기, prefers-reduced-motion, 키보드만으로 한 바퀴.

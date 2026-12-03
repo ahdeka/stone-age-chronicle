@@ -933,7 +933,7 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
 
   // ── 표기 규칙 (CLAUDE.md "화면 표기 원칙") ──
   const tribeNames = new Set(def.presets.flatMap((pr) => pr.presentation.nameSuggestions.map((k) => strings[k] ?? '')).filter(Boolean));
-  for (const [key, text] of Object.entries(strings)) issues.push(...notationIssues(key, text, tribeNames), ...seasonWordIssues(key, text));
+  for (const [key, text] of Object.entries(strings)) issues.push(...notationIssues(key, text, tribeNames), ...seasonWordIssues(key, text), ...symbolIssues(key, text));
   if (def.naming) for (const [key, text] of Object.entries(strings)) issues.push(...retiredNameIssues(key, text, def.naming));
 
   // ── 효과 0인 수확 스탯 (S1 ⚑ 1차: 얼음 낚시가 겨울 수확표에 없는 fish를 올리고 있었다) ──
@@ -1034,6 +1034,18 @@ export function seasonWordIssues(key: string, text: string): Issue[] {
   return SEASON_WORD.test(text) ? [{ level: 'warn', where: `ko.${key}`, msg: '화면 정보에 낱말 "철"이 있다 (화면에는 "계절")' }] : [];
 }
 const SEASON_WORD = /(?<![가-힣])철(?:에는|마다|부터|까지|에|을|이|의|은|도|로|씩)?(?![가-힣])/u;
+
+/** 화살표 · 기호 문자 (2026-12-03 사용자 결정: 화면 문자열에 화살표 · 원 숫자를 쓰지 않는다).
+ *  방향 · 변화 · 순서는 말, 숫자 부호(+3 / −2), 색, 배치, 표의 열 제목으로. ko 문자열 전체(화면 키 · 콘텐츠 · 이야기 문장)를 본다.
+ *  S3-B-f(정산판) 전까지는 남은 오른쪽 화살표 19곳 때문에 경고, f에서 SYMBOL_LEVEL을 'error'로 올린다 (docs/plan/s3-ui-b.md f 단계) */
+export const SYMBOL_LEVEL: Issue['level'] = 'warn';
+/** 화살표(U+2190~21FF · 27A1 · 2794~27BF · 2B05~2B07 · 2B60~2B95) · 원 숫자(U+2460~24FF · 2776~2793) */
+const SYMBOL_CHARS = /[←-⇿➡➔-➿⬅-⬇⭠-⮕①-⓿❶-➓]/gu;
+export function symbolIssues(key: string, text: string, level: Issue['level'] = SYMBOL_LEVEL): Issue[] {
+  const found = [...new Set(text.match(SYMBOL_CHARS) ?? [])];
+  if (found.length === 0) return [];
+  return [{ level, where: `ko.${key}`, msg: `화살표 · 기호 문자가 있다: ${found.join(' ')} (말 · 숫자 부호 · 색 · 배치로)` }];
+}
 
 export function notationIssues(key: string, text: string, tribeNames: ReadonlySet<string>): Issue[] {
   const out: Issue[] = [];

@@ -65,7 +65,7 @@ export const ch1ContentKo: Record<string, string> = {
   'preset.mora_turned.intro.2': '천막 {tents:count}채, {pop}명. 작업 자리에는 손대지 않은 돌날이 쌓여 있다.',
   'preset.mora_turned.intro.3': '남은 식량은 {days:days}. 모라의 마음을 돌릴 때는 지금이다.',
   'preset.mora_turned.intro.4': '당신은 {tribe}의 족장이다.',
-  'preset.mora_turned.tagline': '개발용: 모라 3-B ① 뒤, 박차를 고르면 화해',
+  'preset.mora_turned.tagline': '개발용: 모라 3-B 첫 장면 뒤, 박차를 고르면 화해',
   'preset.mora_turned.chronicle': '두 번째 봄, {tribe} {pop}명 곁에서 모라의 발길이 갈대호수로 향하고 있었다.',
   'preset.kern_warn2.intro.1': '두 번째 가을이다. 케른의 기침이 밤마다 길어진다.',
   'preset.kern_warn2.intro.2': '천막 {tents:count}채, {pop}명. 앓는 사람이 셋이고 장작 더미는 낮다.',
@@ -77,7 +77,7 @@ export const ch1ContentKo: Record<string, string> = {
   'preset.rokan_demand.intro.2': '천막 {tents:count}채, {pop}명. 창은 날이 서 있는데 쓸 데가 없다.',
   'preset.rokan_demand.intro.3': '남은 식량은 {days:days}. 로칸이 할 말이 있다고 한다.',
   'preset.rokan_demand.intro.4': '당신은 {tribe}의 족장이다.',
-  'preset.rokan_demand.tagline': '개발용: 로칸 1-A ① 요구가 이번 계절에',
+  'preset.rokan_demand.tagline': '개발용: 로칸 1-A 첫 장면(요구)이 이번 계절에',
   'preset.rokan_demand.chronicle': '두 번째 여름, {tribe} {pop}명 가운데 사냥꾼들이 로칸 곁으로 모여 앉았다.',
   // ── 족장 계승 개발용 시작 (S2-d-4 마무리, ?preset=chief_succession) ──
   'preset.chief_succession.intro.1': '두 번째 봄이다. 족장이 얼음이 풀리기 전에 숨을 거뒀다.',

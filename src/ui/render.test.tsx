@@ -197,15 +197,15 @@ describe('화면', () => {
     expect(h).not.toContain('0 / 2');
     expect(h).toContain('data-fit="research"');
     expect(h).toContain('첫 달은 살아남기');
-    expect(h).toContain('← 돌아가기');
+    expect(h).toContain('상황으로');
     expect(h).not.toContain('⟨');
   });
 
-  it('발전 나무: 계절 턴은 철 눈금, 전략 팝업에서 오면 "← 전략으로 돌아가기"와 보는 칸', () => {
+  it('발전 나무: 계절 턴은 철 눈금, 전략 팝업에서 오면 "상황으로"와 보는 칸', () => {
     const s = toFirstSeason();
     const h = html(withTree(<TechTree def={ch1} state={s} focus="grinding_stone" fromPlan barMode="live" onClose={noop} />));
     expect(h).toContain('눈금 한 칸 = 한 계절');
-    expect(h).toContain('← 전략으로 돌아가기');
+    expect(h).toContain('상황으로');
     expect(h).toContain('보는 칸');
     expect(h).toContain('칸 자세히 · 씨앗 1번째 칸');
     expect(h).not.toContain('⟨');
