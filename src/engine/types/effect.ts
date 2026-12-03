@@ -65,6 +65,8 @@ export type Effect =
   /** 미리 알림 (§C6.4, S2-d-2): 그 자리에 앉은 사람에게 알림 하나 (같은 턴 두 번은 하나), 결과 줄 line.omen.<자리>.<1|2>
    *  (quiet: 줄 없이 — 줄기 장면이 같은 일을 이미 말할 때) */
   | { type: 'omen'; seat: Id; quiet?: boolean }
+  /** 족장을 세운다 (S2-d-4 계승): 그 사람이 족장이 된다 (빈 자리일 때만) */
+  | { type: 'chief'; who: WhoRef }
   /** 연구 목표를 정한다 (4월 첫 갈래 사건 등, §C3.3) */
   | { type: 'research'; target: Id | 'rest' }
   /** 은닉물: recover = 남은 것을 짐으로 꺼낸다 / check = 상태만 확인한다 */

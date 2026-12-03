@@ -28,6 +28,8 @@ export interface Person {
   skills: Partial<Record<Id, number>>;
   advisor?: { seat: Id; stance: Id };
   isChief?: boolean;
+  /** 족장이었다가 죽은 달 (S2-d-4, 세이브 v17). 글에서는 "옛 족장"으로 부른다 */
+  chiefUntil?: number;
   ailments: Ailment[];
   /** 덜 먹은 날의 누적 (정상 배급이면 줄어든다) */
   hungerDays: number;
@@ -149,8 +151,8 @@ export interface SavingLine {
 
 /** 사람에게 일어난 일 (진행 화면의 알림 카드) */
 export interface Alert {
-  /** departed · returned: 줄기로 떠남 · 돌아옴 (S2-d-3, what = 떠난 까닭) */
-  kind: 'injury' | 'sick' | 'death' | 'healed' | 'departed' | 'returned';
+  /** departed · returned: 줄기로 떠남 · 돌아옴 (S2-d-3, what = 떠난 까닭). chief: 족장 자리 (S2-d-4, what = 'vacant') */
+  kind: 'injury' | 'sick' | 'death' | 'healed' | 'departed' | 'returned' | 'chief';
   personId: Id;
   /** 부상·병 id, 죽음의 원인 id, 떠난 까닭 */
   what: Id;
@@ -367,6 +369,18 @@ export interface ArcState {
   closedBy?: 'end' | 'reconcile';
 }
 
+/** 족장의 자리 (DESIGN.md §C6.4 "족장", S2-d-4) */
+export interface ChiefSeat {
+  /** 지금 족장이 자리에 앉은 달 (1년 규칙, 처음 족장은 1) */
+  seatedSince: number;
+  /** 미리 알림을 받은 턴 (조언자의 BondState.omens와 같다) */
+  omens: number[];
+  /** 알림이 남은 채 다 먹은 턴이 이어진 수 */
+  fedStreak?: number;
+  /** 족장이 죽어 자리가 비었다: 죽은 달 · 죽은 족장. 다음 턴 시작(전략 고르기 전)에 계승 사건 */
+  vacant?: { month: number; prev: Id };
+}
+
 /** 조언자 관계 5단계 (DESIGN.md §C6.2): 믿음 · 따름 · 보통 · 서운함 · 등 돌림 */
 export type BondLevel = 'trust' | 'follow' | 'normal' | 'hurt' | 'turned';
 
@@ -450,7 +464,10 @@ export interface GameState {
   /** units: 거처 채 수 (천막 다섯 채) */
   shelter: { kind: Id; place: Id; units: number };
   people: Record<Id, Person>;
+  /** 몇 대 족장인가 (처음 1, 계승마다 +1) */
   chiefLine: number;
+  /** 족장의 자리 (S2-d-4, 세이브 v17): 1년 규칙 · 미리 알림 (조언자와 같은 규칙), 비었을 때 계승 */
+  chiefSeat: ChiefSeat;
   stores: Stores;
   cohesion: number;
   /** 0 정상, 1 배급 감축, 2 굶주림 */

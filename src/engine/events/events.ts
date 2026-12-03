@@ -72,7 +72,8 @@ export function optionStatuses(def: ChapterDefinition, state: GameState, ev: Eve
   const leaderId = actors['leader'] ?? chosen?.leaderId;
   const leader = leaderId ? state.people[leaderId] : undefined;
   const all = { ...(chosen?.leaderId ? { leader: chosen.leaderId } : {}), ...actors };
-  return ev.options.map((option) => ({
+  // actor가 있는 선택지는 그 인물 슬롯이 묶였을 때만 (S2-d-4 계승 사건의 후보마다 한 선택지)
+  return ev.options.filter((option) => !option.actor || actors[option.actor] !== undefined).map((option) => ({
     option,
     available: allTrue(def, state, option.requires, all),
     hint: option.activity ? hintFor(def, state, option.activity, { crew, ...(leader ? { leader } : {}), actors: all }) : (option.hint ?? 'sure'),
@@ -98,6 +99,11 @@ export function eventText(def: ChapterDefinition, state: GameState, ev: EventDef
     if (p) params[`actor_${slot}`] = personLabel(def, state, p);
   }
   distinguish(params, Object.entries(actors).map(([s, id]) => [`actor_${s}`, id] as [string, string]));
+  // 조언자 자리에 앉은 사람 (seat_<자리>, S2-d-4 계승 사건의 대가 문구 "로칸이 반김"). 빈 자리면 "빈 자리"
+  for (const seat of def.seats) {
+    const holder = present(state).find((p) => p.advisor?.seat === seat.id);
+    params[`seat_${seat.id}`] = holder ? personLabel(def, state, holder) : { key: 'desc.seat.empty' };
+  }
   const dead = Object.values(state.people).filter((p) => !p.alive && p.diedMonth === state.month - 1);
   const named = new Set(Object.values(actors));
   params['deaths_last'] = dead.length;

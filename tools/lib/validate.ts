@@ -110,6 +110,8 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
 
   // ── 참조 사용 기록 (도달 가능성 검사용) ──
   const scheduledEvents = new Set<string>();
+  // 족장 계승 사건 (S2-d-4): 엔진이 연다
+  if (def.succession) scheduledEvents.add(def.succession.event);
   const pooledEvents = new Set<string>();
   const usedNarratives = new Set<string>();
   const flagsSet = new Set<string>();
@@ -417,12 +419,20 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
       const line = str(sp.line, w);
       if (line.length > MAX_SPEECH) warn(w, `대사 ${line.length}자 (최대 ${MAX_SPEECH}): ${sp.line}`);
     }
-    if (ev.options.length < 2 || ev.options.length > 4) err(w, `선택지 ${ev.options.length}개 (2~4개)`);
+    // actor가 있는 선택지는 그 슬롯이 묶였을 때만 보인다 (S2-d-4 계승 사건): 한 번에 보이는 수의 최댓값으로 센다
+    const actorOpts = ev.options.filter((o) => o.actor);
+    const isSuccession = ev.id === def.succession?.event;
+    const shown = ev.options.length - actorOpts.length + (actorOpts.length > 0 && isSuccession ? Math.min(actorOpts.length, def.balance.chief.candidates.total) : actorOpts.length);
+    if (actorOpts.length === 0 ? ev.options.length < 2 || ev.options.length > 4 : shown > 4) err(w, `선택지 ${shown}개 (2~4개)`);
+    const succSlots = new Set(['child', 'eldest', ...(def.succession?.named ?? [])]);
+    for (const o of actorOpts) if (!(isSuccession ? succSlots.has(o.actor!) : o.actor! in (ev.actors ?? {}))) err(`${w}.${o.id}`, `묶이지 않는 인물 슬롯: ${o.actor}`);
     const sigs = new Set<string>();
     for (const o of ev.options) {
       const ow = `${w}.${o.id}`;
       const label = str(`event.${ev.id}.opt.${o.id}`, ow);
-      if (label.length > MAX_LABEL) warn(ow, `선택지 라벨 ${label.length}자 (최대 ${MAX_LABEL}): ${label}`);
+      // 변수({actor_tir:을} 등)는 네 글자로 센다
+      const labelLen = label.replace(/{[^}]+}/g, '사람이름').length;
+      if (labelLen > MAX_LABEL) warn(ow, `선택지 라벨 ${labelLen}자 (최대 ${MAX_LABEL}): ${label}`);
       conds(o.requires, ow);
       effects(o.effects, ow);
       if (o.narrative) {
@@ -899,6 +909,18 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
     }
   }
   for (const k of ['line.omen.clear', 'line.seat.succeed.follow', 'line.bond.mourned', 'chron.bond.mourned']) str(k, 'seats');
+  // 족장 (S2-d-4): 미리 알림 줄 · 돌보기 대상, 계승 사건과 줄
+  for (const n of [1, 2]) {
+    str(`line.omen.chief.${n}`, 'chief');
+    str(`ui.omen.who.chief.${n}`, 'chief');
+  }
+  for (const k of ['line.chief.vacant', 'line.chief.crowned', 'chron.chief.death', 'chron.chief.crowned', 'chief.vacant', 'desc.chief.former']) str(k, 'chief');
+  if (def.succession) {
+    const ev = def.content.events.find((e) => e.id === def.succession!.event);
+    if (!ev) err('succession', `없는 계승 사건: ${def.succession.event}`);
+    else if (!ev.options.every((o) => o.actor && o.effects.some((e) => e.type === 'chief'))) err('succession', '계승 사건의 선택지는 모두 후보 슬롯(actor)과 chief 효과를 가진다');
+    for (const id of def.succession.named) if (!namedPeople.has(id)) err('succession', `이름 있는 사람이 아니다: ${id}`);
+  }
   dupCheck('bondTags', def.bondTags ?? []);
   for (const p of def.content.policies) for (const t of p.tags ?? []) if (!bondTagIds.has(t)) err(`policy.${p.id}`, `bondTags에 없는 태그: ${t}`);
   for (const ev of def.content.events) for (const o of ev.options) for (const t of o.tags ?? []) if (!bondTagIds.has(t)) err(`event.${ev.id}.${o.id}`, `bondTags에 없는 태그: ${t}`);
@@ -1117,7 +1139,12 @@ export function hasCost(es: readonly Effect[]): boolean {
       case 'random':
       // 사람이 떠난다 (S2-d-3)
       case 'depart':
+      // 족장을 세운다: 다른 후보를 세우지 않는 기회비용 (S2-d-4)
+      case 'chief':
         return true;
+      // 조언자 관계가 내려간다
+      case 'bond':
+        return (e.tally ?? 0) < 0 || (e.step ?? 0) < 0;
       case 'modifier':
         // 오르면 나쁜 스탯(부패, 짐승의 습격, 장작 소모)은 올리는 것이 비용이다
         if (BAD_WHEN_UP.has(e.mod.stat)) return e.mod.op === 'add' ? e.mod.value > 0 : e.mod.value > 1;

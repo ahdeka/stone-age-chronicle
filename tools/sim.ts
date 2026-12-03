@@ -115,6 +115,9 @@ for (const [id, v] of Object.entries(as.opened)) {
 }
 console.log(`  떠나 있는 사람 (판 끝): 있는 판 ${f(as.departedEndAny)} · p50 ${as.departedEndP50}명`);
 console.log('  열림 조건 닿음 (자리.단계):', Object.entries(as.reach).map(([k, v]) => `${k} ${f(v.rate)}`).join(' · '));
+const cs = report.chief;
+console.log(`
+족장 (S2-d-4) — 죽음 ${cs.deaths} (죽은 판 ${f(cs.gamesWithDeath)}, 첫 턴 p50 ${turnLabel(cs.firstDeathTurnP50)}) · 까닭 ${Object.entries(cs.causes).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(' · ') || '없음'} · 알림 두 번 뒤 ${cs.omened}/${cs.deaths} · 알림 준 수 ${cs.omensGiven} · 계승 ${cs.successions} (${Object.entries(cs.picks).map(([k, v]) => `${k} ${v}`).join(' · ') || '-'}) · 이을 사람 없음 결말 ${f(cs.leaderless)}`);
 console.log('자세한 결과: sim-report.json');
 
 if (atMonth !== undefined) {

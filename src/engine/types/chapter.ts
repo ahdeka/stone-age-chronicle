@@ -595,6 +595,10 @@ export interface ChapterBalance {
     /** 애도 의례 (§C6.4, S2-d-2): 이 태그 · 범주를 고르면 자리를 서운함으로 이은 사람이 보통으로 */
     mourn: { tags: Id[]; categories: Id[] };
   };
+  /** 족장 (S2-d-4, DESIGN.md §C6.4 "족장"): 1년 규칙 · 미리 알림은 bonds의 protectMonths · protectInjury · omen을 그대로 쓴다.
+   *  candidates: 계승 후보 수 — 족장의 어른 자식 child명 · 자리에 앉지 않은 이름 있는 사람 named명 · 가장 나이 많은 어른 eldest명, 합 total명까지.
+   *  어른이 없으면 가장 나이 많은 노인 하나. deathImportance: 족장 죽음의 연대기 중요도 */
+  chief: { candidates: { child: number; named: number; eldest: number; total: number }; deathImportance: number };
   /** 여러 턴 줄기 (DESIGN.md §C6.3, S2-d) */
   arcs: {
     /** 한가운데 자리의 우선순위 (작을수록 먼저): 줄기 종류마다, season = 철 사건(인물 사건 scope 'person') */
@@ -671,6 +675,9 @@ export interface ChapterDefinition {
   arcs: StoryArcDef[];
   /** 턴 셈 (S2-d-3): 턴 정산(관계 판정 뒤, 줄기 열림 전)에 조건이 맞으면 counters[id] +1. 등 돌림 줄기의 열림 계기 (연구를 쉰 철 등) */
   turnCounters?: { id: Id; when: Condition[] }[];
+  /** 족장 계승 (S2-d-4): 사건 id(scope 'scheduled', 엔진이 연다)와 이름 있는 후보 차례. 사건의 인물 슬롯은 엔진이 묶는다:
+   *  'child'(족장의 어른 자식), 이름 있는 사람은 그 id, 'eldest'(가장 나이 많은 어른 · 없으면 노인). 선택지의 actor로 그 후보가 있을 때만 보인다 */
+  succession?: { event: Id; named: Id[] };
   /** 이름 체계 (2026-12-02): 이름 있는 사람 상한과, 글에 사람으로 나오면 안 되는 옛 이름 (검증기).
    *  retired: 어디에 나와도 오류. retiredWords: 보통 낱말이기도 한 옛 이름 — 사람 조사(이 · 가 · 은 · 는 · 와 · 과 · 에게 · 의)가 붙어 사람처럼 쓰일 때만 오류 */
   naming?: { maxNamed: number; retired: string[]; retiredWords: string[]; wordPhrases?: string[] };

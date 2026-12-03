@@ -6,6 +6,7 @@ import { ch1AgeBands, ch1Balance } from './balance';
 import { ch1Briefing } from './briefing';
 import { ch1Goals } from './goals';
 import { ch1ArcEvents, ch1Arcs, ch1TurnCounters } from './arcs';
+import { ch1SuccessionEvent } from './chief';
 import { ch1Months } from './calendar';
 import { ch1Events } from './events';
 import { ch1Narratives } from './narratives';
@@ -53,10 +54,12 @@ export const ch1: ChapterDefinition = {
   clues: ch1Clues,
   content: {
     policies: [...ch1Policies, ...ch1SeasonPolicies, ...ch1TechPolicies, ...ch1VillagePolicies, ...ch1TrialPolicies, ...researchPolicies({ tech: ch1Tech, balance: ch1Balance })],
-    events: [...ch1Events, ...ch1SeasonEvents, ...ch1VillageEvents, ...ch1TrialEvents, ...ch1ArcEvents],
+    events: [...ch1Events, ...ch1SeasonEvents, ...ch1VillageEvents, ...ch1TrialEvents, ...ch1ArcEvents, ch1SuccessionEvent],
     narratives: [...ch1Narratives, ...ch1SeasonNarratives, ...ch1TechNarratives, ...ch1VillageNarratives, ...ch1TrialNarratives],
     endings: [
       { id: 'ruin_extinct', kind: 'defeat', priority: 100, check: [{ type: 'population', max: 0 }] },
+      // 족장이 죽었는데 불가를 이을 사람이 없다 (S2-d-4, 정산에서 깃발 chief_none)
+      { id: 'ruin_leaderless', kind: 'defeat', priority: 95, check: [{ type: 'flag', id: 'chief_none' }] },
       { id: 'ruin_split', kind: 'defeat', priority: 90, check: [{ type: 'counter', id: 'low_cohesion_months', min: 3 }] },
       // 신석기 (§C5.3): 세 과제가 모두 풀린 턴의 끝 (settleGoals가 깃발 neolithic을 세운다). 전환 장면 · 결말 변형은 S4b
       { id: 'neolithic', kind: 'victory', priority: 80, check: [{ type: 'flag', id: 'neolithic' }] },
@@ -85,6 +88,8 @@ export const ch1: ChapterDefinition = {
   neighbors: ch1Neighbors,
   arcs: ch1Arcs,
   turnCounters: ch1TurnCounters,
+  // 족장 계승 (S2-d-4): 이름 있는 후보 차례 (자리에 앉지 않은 어른만)
+  succession: { event: ch1SuccessionEvent.id, named: ['tir', 'bar', 'eru', 'ruma'] },
   goals: ch1Goals,
   hooks: { villageNarrative: 'village_work' },
   globalMods: ch1GlobalMods,

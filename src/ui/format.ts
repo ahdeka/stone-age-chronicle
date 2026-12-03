@@ -78,6 +78,7 @@ function isLabel(v: LineParamValue): v is Label {
 export function alertWhat(tr: Translator, a: Alert): string {
   if (a.kind === 'death') return tr.t(`cause.${a.what}`);
   if (a.kind === 'departed' || a.kind === 'returned') return tr.t(`depart.${a.what}`);
+  if (a.kind === 'chief') return tr.t(`chief.${a.what}`);
   return tr.t(`ailment.${a.what}`);
 }
 

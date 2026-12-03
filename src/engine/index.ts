@@ -46,6 +46,8 @@ export { branchNext, cellAvailable, researchCell, researchPath, targetUnavailabl
 export { techView, type CellView, type LockReason, type OpenKind, type OpenView, type TechView } from './tech/view';
 export { previewPlan, expectedVillageFood, slotOf, workingAdults, type PlanLabor, type PlanPreview, type ResearchPreview, type ResearchStop } from './policy/plan';
 export { villageHelpers } from './people/people';
+export { omenHolders, type OmenRecord } from './people/bonds';
+export { chiefCandidates } from './people/chief';
 export { currentEntry, currentPlace, planCrew } from './policy/current';
 export { BONUS_PREFIXES } from './month/upkeep';
 export { winterPrep, winterPrepShown, probeTurn, turnEat, turnFirewood, durableKinds, policyDurable, type WinterPrep, type ProbeResult } from './month/forecast';

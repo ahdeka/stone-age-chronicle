@@ -81,6 +81,7 @@ export function createGame(def: ChapterDefinition, opts: NewGameOptions): GameSt
     shelter: { kind: preset.shelter, place: preset.campPlace, units: preset.shelterUnits },
     people,
     chiefLine: 1,
+    chiefSeat: { seatedSince: 1, omens: [] },
     stores: { food, firewood: preset.firewood, goods: { ...preset.goods } },
     cohesion: preset.cohesion,
     hungerStage: 0,

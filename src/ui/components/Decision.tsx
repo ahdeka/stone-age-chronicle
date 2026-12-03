@@ -34,6 +34,7 @@ import {
   turnEat,
   winterPrep,
   winterPrepShown,
+  omenHolders,
   type ProbeResult,
   type BoundPolicy,
   type CellView,
@@ -43,6 +44,7 @@ import {
   type PlanPreview,
   type Command,
   type GameState,
+  type LineParamValue,
   type Hint,
   type PolicySlot,
   type SceneSpec,
@@ -162,6 +164,13 @@ export interface DecisionModel {
 }
 
 const opt = (tr: Translator, key: string) => (tr.has(key) ? tr.t(key) : undefined);
+const optWith = (tr: Translator, key: string, params: Record<string, string | number>) => (tr.has(key) ? tr.t(key, params) : undefined);
+/** 문장 변수 (Label은 글로 푼다) */
+function textParams(tr: Translator, params: Record<string, LineParamValue>): Record<string, string | number> {
+  const out: Record<string, string | number> = {};
+  for (const [k, v] of Object.entries(params)) out[k] = typeof v === 'object' && v !== null ? tr.label(v) : v;
+  return out;
+}
 
 /** 이번 턴을 돌려 본 결과 (S1-d B6 · B7). 상태(불변 객체)마다 기억해 다시 그릴 때 다시 돌리지 않는다 */
 const probeCache = new WeakMap<GameState, Map<string, ProbeResult[]>>();
@@ -400,10 +409,10 @@ function researchStatus(tr: Translator, def: ChapterDefinition, s: GameState, id
 
 /** 막을 길 (S2-d-3): 미리 알림이 남은 조언자 — "누워 있는 케른을 돌봄", 여럿이면 묶는다. 없으면 undefined */
 export function omenCareText(tr: Translator, def: ChapterDefinition, s: GameState): string | undefined {
-  const who = def.seats.flatMap((seat) => {
-    const n = Math.min(s.bonds[seat.id]?.omens.length ?? 0, def.balance.bonds.omen.need);
-    const p = present(s).find((x) => x.advisor?.seat === seat.id);
-    return n > 0 && p ? [tr.t(`ui.omen.who.${seat.id}.${n}`, { name: personText(tr, s, p) })] : [];
+  // 조언자 자리 차례 → 족장 (S2-d-4: 족장도 같은 규칙으로 알림을 받는다)
+  const who = omenHolders(def, s).flatMap(({ person: p, base, rec }) => {
+    const n = Math.min(rec.omens.length, def.balance.bonds.omen.need);
+    return n > 0 ? [tr.t(`ui.omen.who.${base}.${n}`, { name: personText(tr, s, p) })] : [];
   });
   return who.length > 0 ? tr.t('ui.village.omenCare', { who: who.join(' · ') }) : undefined;
 }
@@ -575,6 +584,9 @@ export function decisionModel(tr: Translator, def: ChapterDefinition, s: GameSta
     if (!isPresent(p)) continue;
     quotes.push({ key: `${sp.line}-${p.id}`, seat: p.advisor?.seat, name: personTitledText(tr, s, p), text: tr.t(sp.line), ailing: p.ailments.length > 0 });
   }
+  // 선택지 · 대가 문구에도 사건 본문의 변수(묶인 인물 actor_<슬롯>, 자리에 앉은 사람 seat_<자리>)를 쓴다 (S2-d-4 계승 사건)
+  const text = eventText(def, s, ev, d.actors);
+  const tp = textParams(tr, text.params);
   return {
     kind: 'event',
     key: d.uid,
@@ -582,12 +594,12 @@ export function decisionModel(tr: Translator, def: ChapterDefinition, s: GameSta
     title: tr.t(`event.${ev.id}.title`),
     chips: keyChips(tr, def, s, d.slot),
     quotes,
-    intro: { text: lineText(tr, eventText(def, s, ev, d.actors)), scene: resolveSceneSpec(def, s, ev.scene, currentPlace(s) ?? s.campPlace, s.work.weather[1] ?? '') },
+    intro: { text: lineText(tr, text), scene: resolveSceneSpec(def, s, ev.scene, currentPlace(s) ?? s.campPlace, s.work.weather[1] ?? '') },
     lead: eventLead(tr, ev.id),
     choices: optionStatuses(def, s, ev, d.actors).map(({ option, available, hint }) => ({
       id: option.id,
-      title: tr.t(`event.${ev.id}.opt.${option.id}`),
-      cost: opt(tr, optionCostKey(def, s, ev, option, d.actors)),
+      title: tr.t(`event.${ev.id}.opt.${option.id}`, tp),
+      cost: optWith(tr, optionCostKey(def, s, ev, option, d.actors), tp),
       hint,
       disabled: !available,
       lockText: available ? undefined : (opt(tr, `event.${ev.id}.opt.${option.id}.lock`) ?? tr.t('ui.sheet.locked')),

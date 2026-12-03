@@ -15,5 +15,6 @@
  *  13: S2-c2 — 관계 셈을 턴 셈(turnTally)과 창 셈으로 나눔(1년차는 달마다 부호), 미는 카드가 받아들여진 횟수(pushTaken), 단계가 바뀐 턴(changedAt)
  *  14: S2-d-1 — 줄기 상태(arcs: 다음 단계 · 기다린 턴 · 열린 턴 · 밀린 철 수 · 지나간 단계 · 어떻게 끝났나), 사건 결정의 줄기(work.decision.arc)
  *  15: S2-d-2 — 미리 알림(bonds.omens: 알림을 받은 턴), 다 먹은 턴 이어짐(fedStreak), 애도로 회복할 자리(mourn)
- *  16: S2-d-3 — 떠난 사람(people.*.departed: 떠난 턴 · 달 · 순 · 줄기 · 까닭 · 따라간 사람 · 비운 자리) */
-export const SAVE_VERSION = 16;
+ *  16: S2-d-3 — 떠난 사람(people.*.departed: 떠난 턴 · 달 · 순 · 줄기 · 까닭 · 따라간 사람 · 비운 자리)
+ *  17: S2-d-4 — 족장의 자리(chiefSeat: 앉은 달 · 미리 알림 · 빈 자리), 옛 족장(people.*.chiefUntil) */
+export const SAVE_VERSION = 17;

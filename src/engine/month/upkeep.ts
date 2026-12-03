@@ -6,7 +6,7 @@ import { byId, findAilment, findPlace, findPolicy, monthDef, phaseNo } from '../
 import { planCrew } from '../policy/current';
 import { ageYears, bandDef, dailyFood, isVulnerable, laborUnits, present } from '../people/people';
 import { personLabel, pushPeopleLine } from '../people/names';
-import { isProtectedAdvisor } from '../people/bonds';
+import { isProtectedPerson } from '../people/bonds';
 import { chance } from '../rng/rng';
 import { PHASES } from '../types';
 import { firewoodPerDay, getStat, stat, type SourceFilter } from '../stats/stats';
@@ -317,8 +317,8 @@ export function health(ctx: RunCtx): void {
     const vulnerable = bandDef(def, ageYears(state, p)).vulnerable || p.ailments.length > 0;
     const th = vulnerable ? r.collapseDays.vulnerable : r.collapseDays.others;
     // 다 먹은 순에는 쓰러지지 않는다 (S1-d B2). 굶은 날은 그대로 남아 다음에 모자라면 바로 판정된다
-    // 1년 안의 조언자는 굶주림 쓰러짐에서 빠진다 (§C6.4)
-    if (p.hungerDays >= th && state.hungerStage !== 0 && !isProtectedAdvisor(def, state, p)) {
+    // 1년 안의 조언자 · 족장은 굶주림 쓰러짐에서 빠진다 (§C6.4, 족장 S2-d-4)
+    if (p.hungerDays >= th && state.hungerStage !== 0 && !isProtectedPerson(def, state, p)) {
       const pr = Math.min(r.collapseMax, r.collapseChance * (1 + (p.hungerDays - th) / r.collapseSlopeDays));
       if (chance(state.rng, pr)) {
         killPerson(ctx, p, 'hunger');

@@ -88,6 +88,9 @@ export const ch1Balance: ChapterBalance = {
     // 믿음 유지 규칙 (S2-d 안 (다)): 기본 끔. sim --trust-keep로 켜서 잰다 (docs/plan/s2-d.md §1)
     trustKeep: false,
   },
+  /** 족장 (S2-d-4): 1년 규칙 · 미리 알림은 bonds 값 그대로. 계승 후보: 족장의 어른 자식 1 · 이름 있는 사람 2 · 가장 나이 많은 어른 1, 합 3까지.
+   *  족장의 죽음은 그 턴 연대기의 대표 줄 (다른 죽음 50 · 과제 점보다 앞서게) */
+  chief: { candidates: { child: 1, named: 2, eldest: 1, total: 3 }, deathImportance: 95 },
   /** 여러 턴 줄기 (§C6.3 · arcs.md §0, S2-d) */
   arcs: {
     // 한가운데 자리: ① 죽음 · 경고 → ② 등 돌림 → ③ 이웃 → ④ 믿음 → ⑤ 작은 부탁 → ⑥ 철 사건

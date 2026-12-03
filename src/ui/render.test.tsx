@@ -5,7 +5,7 @@ import { renderToString } from 'react-dom/server';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { chapters, commonStrings } from '../data/registry';
-import { availableOptions, createGame, reduce, seasonsLeft, type GameState } from '../engine';
+import { applyCommand, availableOptions, createGame, reduce, seasonsLeft, type GameState } from '../engine';
 import { HOWTO_LINES, HowToPlayDialog } from './components/HowToPlay';
 import { createTranslator } from '../i18n';
 import { ch1, choose, finishMonth, keepAlive, newGame, pick, pickFood, run, springGame, toFirstSeason } from '../test/fixtures';
@@ -585,6 +585,32 @@ describe('화면', () => {
     const result = html(<ResultScreen def={ch1} state={s} onNext={noop} />);
     expect(result).toContain('로칸 · 떠남 · 북쪽으로');
     expect(result).not.toContain('⟨');
+  });
+
+  it('족장 (S2-d-4): 돌보기 카드에 족장, 죽은 턴의 결과 사람 칸에 빈 자리 · 언제 정하는지, 다음 턴 계승 팝업', () => {
+    const s0 = toFirstSeason();
+    // 막을 길: 족장의 알림도 돌보기 카드에
+    s0.chiefSeat.omens = [s0.turn - 1];
+    s0.people['naru']!.ailments = [{ kind: 'weak', severity: 2, healsAt: 9999 }];
+    s0.work.candidates = generateCandidates(ch1, s0);
+    expect(decisionModel(tr, ch1, s0)!.choices.find((c) => c.policyId === 'village_care')!.meta).toContain('비틀거리는 족장을 돌봄');
+    // 족장이 죽은 턴
+    s0.chiefSeat.omens = [s0.turn - 2, s0.turn - 1];
+    expect(applyCommand(ch1, s0, { type: 'debug', debug: { op: 'kill', personId: 'naru' } })).toBeUndefined();
+    keepAlive(ch1, s0);
+    const s = finishMonth(ch1, pick(ch1, s0, 'season_camp_work'));
+    const result = html(<ResultScreen def={ch1} state={s} onNext={noop} />);
+    expect(result).toContain('족장 · 자리가 빔 · 다음 전략을 정하기 전에 이을 사람을 고름');
+    expect(result).not.toContain('⟨');
+    // 다음 턴: 계승 팝업 — 후보 이름이 선택지에, 자리에 앉은 사람이 대가 문구에
+    const next = run(ch1, s, { type: 'nextMonth' });
+    const pop = sheet(next);
+    expect(pop).toContain('누가 불가를 이을까');
+    expect(pop).toContain('티르를 세운다');
+    expect(pop).toContain('바르를 세운다');
+    expect(pop).toContain('로칸이 반김 · 아샤가 꺼림 · 사냥 자리를 이을 사람이 없어짐');
+    expect(pop).not.toContain('{');
+    expect(pop).not.toContain('⟨');
   });
 
   it('계절 턴 최소 표시 (R1-a): 소제목 "초입 · 3월", 한가운데 결정 팝업, 이 철의 결과', () => {

@@ -4,6 +4,8 @@
 export const commonKo: Record<string, string> = {
   // ── 사람을 부르는 말 (2026-12-02 이름 체계): 이름은 핵심 인물만, 나머지는 핵심 인물과의 관계 → 역할과 나이 ──
   'desc.chief': '족장',
+  'desc.chief.former': '옛 족장',
+  'desc.seat.empty': '빈 자리',
   'desc.titled': '{title} {name}',
   'desc.rel.wife': '{who}의 아내',
   'desc.rel.husband': '{who}의 남편',
@@ -401,6 +403,7 @@ export const commonKo: Record<string, string> = {
   'ui.result.person.sick': '{name} · {what}',
   'ui.result.person.healed': '{name} · {what}에서 회복',
   'ui.result.person.departed': '{name} · 떠남 · {what}',
+  'ui.result.person.chief': '{name} · {what}',
   'ui.result.person.returned': '{name} · 돌아옴',
   'ui.result.bonus': '{what} +{kg}kg',
   'ui.result.saving.firewood': '{what} 덕분에 장작 {kg}kg 아낌',
@@ -467,6 +470,7 @@ export const commonKo: Record<string, string> = {
   'alert.healed.detail': '다시 일할 수 있다.',
   'alert.departed': '{name} — 마을을 떠났다',
   'alert.returned': '{name} — 돌아왔다',
+  'alert.chief': '{name} — {what}',
 
   // ── 인트로와 결말 ──
   'ui.intro.skip': '건너뛰기',

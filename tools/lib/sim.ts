@@ -244,6 +244,15 @@ export interface GameRecord {
   bonds: BondRecord;
   /** 줄기 (S2-d) */
   arcs: ArcRecord;
+  /** 족장 (S2-d-4) */
+  chief: ChiefRecord;
+}
+
+/** 족장 기록 (S2-d-4): 족장 죽음(까닭 · 턴 · 알림 두 번 뒤였나), 새로 준 알림, 계승(누구를 세웠나: child · named · eldest) */
+export interface ChiefRecord {
+  deaths: { cause: string; turn: number; omened: boolean }[];
+  omensGiven: number;
+  successions: string[];
 }
 
 /** 줄기 기록 (S2-d): 열린 턴, 1년차(달 턴)에 나온 장면, 밀려서 장면 변형으로 지나간 단계, 화해로 닫힘.
@@ -431,6 +440,7 @@ export function playGame(
       warn2Turn: null,
     },
     arcs: { opened: {}, stagesShown: 0, passed: 0, reconciled: 0, y1Scenes: 0, y1SceneTurn: {}, reach: {}, closedBy: {}, departTurn: {}, departedEnd: 0 },
+    chief: { deaths: [], omensGiven: 0, successions: [] },
   };
   let winterNo = 0;
   let inWinter = false;
@@ -453,6 +463,8 @@ export function playGame(
     const startNeed = dailyFoodTotal(def, s) * def.balance.daysPerPhase * 9;
     const startWorkers = workingAdults(def, s);
     // 관계: 턴 전 자리마다 앉은 사람 · 단계 · 앉은 달
+    // 족장: 턴 전 족장 · 앞선 알림 · 몇 대
+    const chiefBefore = { id: present(s).find((p) => p.isChief)?.id, omens: [...s.chiefSeat.omens], line: s.chiefLine, prev: s.chiefSeat.vacant?.prev };
     const seatedBefore = def.seats.map((x) => ({
       seat: x.id,
       who: present(s).find((p) => p.advisor?.seat === x.id)?.id,
@@ -582,6 +594,17 @@ export function playGame(
     for (const x of def.seats) {
       const b = s.bonds[x.id];
       if (b && (b.level === 'trust' || b.level === 'turned') && b.stayed >= 2) rec.arcs.reach[`${x.id}.${b.level}`] ??= s.turn;
+    }
+    // 족장 (S2-d-4)
+    {
+      const c = chiefBefore.id ? s.people[chiefBefore.id] : undefined;
+      if (c && !c.alive) rec.chief.deaths.push({ cause: c.cause ?? '?', turn: s.turn, omened: chiefBefore.omens.length >= def.balance.bonds.omen.need });
+      else if (c?.isChief) rec.chief.omensGiven += s.chiefSeat.omens.filter((t) => t === s.turn).length;
+      if (s.chiefLine > chiefBefore.line) {
+        const now = present(s).find((p) => p.isChief);
+        const prev = chiefBefore.prev ?? chiefBefore.id;
+        rec.chief.successions.push(!now ? '?' : prev && now.parents.includes(prev) ? 'child' : now.named !== undefined ? now.id : 'eldest');
+      }
     }
     // 떠난 사람 (S2-d-3): 줄기마다 처음 떠난 턴
     for (const p of departedPeople(s)) if (p.departed!.arc) rec.arcs.departTurn[p.departed!.arc] ??= s.turn;
@@ -735,6 +758,28 @@ export function summarize(def: ChapterDefinition, recs: GameRecord[]) {
     economy,
     bonds: bondSummary(def, recs),
     arcs: arcSummary(def, recs),
+    chief: chiefSummary(recs),
+  };
+}
+
+/** 족장 요약 (S2-d-4): 100판당 죽음 · 까닭 · 알림 두 번 뒤 비율 · 첫 죽음 턴 p50, 계승 · 누구를, 이을 사람 없음 결말 */
+export function chiefSummary(recs: GameRecord[]) {
+  const deaths = recs.flatMap((r) => r.chief.deaths);
+  const causes: Record<string, number> = {};
+  for (const d of deaths) causes[d.cause] = (causes[d.cause] ?? 0) + 1;
+  const picks: Record<string, number> = {};
+  for (const r of recs) for (const k of r.chief.successions) picks[k] = (picks[k] ?? 0) + 1;
+  const firsts = recs.map((r) => r.chief.deaths[0]?.turn).filter((x): x is number => x !== undefined);
+  return {
+    deaths: deaths.length,
+    gamesWithDeath: recs.filter((r) => r.chief.deaths.length > 0).length / Math.max(1, recs.length),
+    firstDeathTurnP50: firsts.length ? pct(firsts, 0.5) : null,
+    causes,
+    omened: deaths.filter((d) => d.omened).length,
+    omensGiven: recs.reduce((a, r) => a + r.chief.omensGiven, 0),
+    successions: recs.reduce((a, r) => a + r.chief.successions.length, 0),
+    picks,
+    leaderless: recs.filter((r) => r.ending === 'ruin_leaderless').length / Math.max(1, recs.length),
   };
 }
 

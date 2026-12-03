@@ -25,7 +25,8 @@ import { addTechProgress, setResearchTarget } from '../tech/tech';
 import { cellWork, findCell } from '../tech/query';
 import { applyNeighbor } from '../world/neighbors';
 import { departPerson, returnPeople } from '../people/departure';
-import { addOmen, applyBondEffect, isProtectedAdvisor, omenGuards, omenInjury, protectInjury, succeedSeat } from '../people/bonds';
+import { addOmen, applyBondEffect, isProtectedPerson, omenGuards, omenInjury, protectInjury, succeedSeat } from '../people/bonds';
+import { crownChief, vacateChief } from '../people/chief';
 
 export interface RunCtx {
   def: ChapterDefinition;
@@ -132,12 +133,13 @@ export function resolveWho(ctx: RunCtx, who: WhoRef): Person | undefined {
   return pool.slice().sort((a, b) => b.hungerDays - a.hungerDays || b.ailments.length - a.ailments.length || (a.id < b.id ? -1 : 1))[0];
 }
 
-/** force: 1년 규칙 · 미리 알림을 넘는다 (디버그). 조언자가 죽으면 자리의 다음 사람이 잇는다 (§C6.4) */
+/** force: 1년 규칙 · 미리 알림을 넘는다 (디버그). 조언자가 죽으면 자리의 다음 사람이 잇는다 (§C6.4).
+ *  족장도 1년 규칙 · 미리 알림을 받고, 죽으면 자리가 빈다 (다음 턴 시작에 계승 사건, S2-d-4) */
 export function killPerson(ctx: RunCtx, p: Person, cause: Id, force = false): void {
   const { def, state } = ctx;
   if (!p.alive) return;
-  // 1년 규칙 (§C6.4): 자리에 앉은 지 1년이 안 된 조언자는 죽지 않고 다친다 (앓던 병이면 고비만 넘긴다)
-  if (!force && isProtectedAdvisor(def, state, p)) {
+  // 1년 규칙 (§C6.4): 자리에 앉은 지 1년이 안 된 조언자 · 족장은 죽지 않고 다친다 (앓던 병이면 고비만 넘긴다)
+  if (!force && isProtectedPerson(def, state, p)) {
     const injury = protectInjury(def, p, cause);
     pushPeopleLine(currentReport(state).lines, { key: 'line.spared', params: { name: personLabel(def, state, p) }, group: 'people' });
     if (injury) injurePerson(ctx, p, injury, 2);
@@ -162,7 +164,8 @@ export function killPerson(ctx: RunCtx, p: Person, cause: Id, force = false): vo
   addCohesion(state, def, -def.balance.cohesion.deathCost, `death.${cause}`);
   pushPeopleLine(currentReport(state).lines, { key: 'line.death', params: { name: personLabel(def, state, p), cause: { key: `cause.${cause}` } }, group: 'people' });
   alert(state, { kind: 'death', personId: p.id, what: cause });
-  offerChronicle(state, 'chron.death', def.balance.chronicle.deathImportance, { name: personLabel(def, state, p), cause: { key: `cause.${cause}` } });
+  offerChronicle(state, p.isChief ? 'chron.chief.death' : 'chron.death', p.isChief ? def.balance.chief.deathImportance : def.balance.chronicle.deathImportance, { name: personLabel(def, state, p), cause: { key: `cause.${cause}` } });
+  if (p.isChief) vacateChief(state, p, currentReport(state).lines);
   if (p.advisor) {
     succeedSeat(def, state, p, currentReport(state).lines);
     delete p.advisor;
@@ -385,6 +388,11 @@ export function applyEffect(ctx: RunCtx, e: Effect): void {
     case 'return':
       returnPeople(def, state, { ...(e.arc ? { arc: e.arc } : {}), ...(e.person ? { person: e.person } : {}) }, currentReport(state).lines);
       return;
+    case 'chief': {
+      const p = resolveWho(ctx, e.who);
+      if (p) crownChief(def, state, p, currentReport(state).lines);
+      return;
+    }
     case 'omen': {
       const p = present(state).find((x) => x.advisor?.seat === e.seat);
       if (p) addOmen(def, state, p, currentReport(state).lines, e.quiet);

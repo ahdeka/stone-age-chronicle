@@ -26,8 +26,10 @@ import {
   ledger,
   pushLine,
   raiseFacility,
+  setFlag,
   type RunCtx,
 } from '../effects/apply';
+import { chiefCandidates } from '../people/chief';
 import { currentEntry, currentHaul, currentPlace, planCrew } from '../policy/current';
 import { previewPlan } from '../policy/plan';
 import { findEvent, findPlace, findPolicy, monthDef, nextUid } from '../core/lookup';
@@ -163,6 +165,24 @@ export function startTurn(def: ChapterDefinition, state: GameState): void {
   state.work.advice = buildAdvice(def, state);
   state.step = 'policy';
 
+  // 족장 계승 (S2-d-4): 족장이 죽어 자리가 비었으면 전략을 고르기 전에 계승 사건부터. 고른 뒤 다른 월초 사건(애도 등)이 이어진다
+  if (openSuccession(def, state)) return;
+  openBriefingEvents(def, state);
+}
+
+/** 계승 사건을 연다 (자리가 비었고 후보가 있으면). 열었으면 true */
+function openSuccession(def: ChapterDefinition, state: GameState): boolean {
+  const ev = def.succession?.event;
+  if (!ev || !state.chiefSeat.vacant) return false;
+  const cands = chiefCandidates(def, state);
+  if (cands.length === 0) return false;
+  openEvent(def, state, ev, 'briefing', Object.fromEntries(cands.map((c) => [c.slot, c.id])));
+  return true;
+}
+
+/** 월초 사건: 기한이 된 예약 사건, 없으면 조건이 맞는 월초 사건 (애도 등) */
+function openBriefingEvents(def: ChapterDefinition, state: GameState): void {
+  const turn = state.work.turn;
   // 기억: 기한이 된 예약 사건. 계절 턴은 지난 철의 둘째·셋째 달에 기한이 끝난 것도 본다 (그 달에는 월초 보고가 없었다)
   const lookBehind = turn.kind === 'season' ? def.balance.turn.maxSeasonMonths - 1 : 0;
   const due = state.scheduled.filter((x) => x.from <= state.month);
@@ -408,6 +428,11 @@ export function chooseOption(def: ChapterDefinition, state: GameState, uid: Id, 
 
   if (d.slot === 'briefing') {
     state.step = 'policy';
+    // 계승 사건 다음에는 이 턴의 다른 월초 사건(애도 등)이 이어진다 (S2-d-4)
+    if (ev.id === def.succession?.event) {
+      openBriefingEvents(def, state);
+      if (state.step !== 'policy') return undefined;
+    }
     // 월초 사건의 결과로 상황이 바뀌었을 수 있다
     state.work.candidates = generateCandidates(def, state);
     state.work.advice = buildAdvice(def, state);
@@ -683,6 +708,8 @@ function settle(def: ChapterDefinition, state: GameState): void {
   });
 
   state.step = 'settlement';
+  // 족장 자리가 비었는데 이을 사람이 없다 (S2-d-4): 결말 깃발
+  if (state.chiefSeat.vacant && population(state) > 0 && chiefCandidates(def, state).length === 0) setFlag(state, 'chief_none', true);
   const ending = checkEndings(def, state);
   if (ending) {
     state.ending = { id: ending.id, kind: ending.kind, month: state.month };

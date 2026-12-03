@@ -139,7 +139,8 @@ describe('세이브 v16', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.state.saveVersion).toBe(SAVE_VERSION);
-    expect(SAVE_VERSION).toBe(16);
+    // v17(S2-d-4 족장의 자리)부터는 v16 → v17 마이그레이션도 거친다 — 산 족장이 있으면 기본 자리라 모양은 같다
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(16);
     expect(r.state).toEqual({ ...v15, saveVersion: SAVE_VERSION });
   });
 });

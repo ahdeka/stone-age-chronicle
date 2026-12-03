@@ -212,7 +212,29 @@ export const migrations: Record<number, Migration> = {
   14: (st) => migrateOmens(st),
   /** v15 → v16 (S2-d-3): 떠난 사람(Person.departed). v15까지 떠난 사람이 없었으므로 모양은 그대로다 (필드는 있을 때만) */
   15: (st) => st,
+  16: (st) => migrateChiefSeat(st),
 };
+
+// ── v16 → v17 족장의 자리 (S2-d-4) ──
+
+/** 족장의 자리(chiefSeat): 처음 족장이 1달부터 앉아 있었다, 알림 없음. v16까지는 족장이 죽어도 계승이 없었다 —
+ *  산 족장이 없고 죽은 족장(isChief)이 있으면 그 사람을 옛 족장으로 돌리고 자리를 비운다 (다음 턴 시작에 계승 사건) */
+function migrateChiefSeat(st: Rec): Rec {
+  const people = { ...((st['people'] ?? {}) as Record<string, Rec>) };
+  const seat: Rec = { seatedSince: 1, omens: [] };
+  const all = Object.values(people);
+  const livingChief = all.some((p) => p['isChief'] === true && p['alive'] === true);
+  if (!livingChief) {
+    const dead = all.filter((p) => p['isChief'] === true && p['alive'] === false).sort((a, b) => Number(b['diedMonth'] ?? 0) - Number(a['diedMonth'] ?? 0))[0];
+    if (dead) {
+      const id = String(dead['id']);
+      const { isChief: _gone, ...rest } = dead;
+      people[id] = { ...rest, chiefUntil: Number(dead['diedMonth'] ?? 0) };
+      seat['vacant'] = { month: Number(dead['diedMonth'] ?? 0), prev: id };
+    }
+  }
+  return { ...st, people, chiefSeat: seat };
+}
 
 // ── v14 → v15 미리 알림 (S2-d-2) ──
 

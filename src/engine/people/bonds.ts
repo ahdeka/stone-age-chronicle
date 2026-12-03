@@ -258,6 +258,13 @@ export function isProtectedAdvisor(def: ChapterDefinition, state: GameState, p: 
   return state.month - since < def.balance.bonds.protectMonths;
 }
 
+/** 1년 규칙 (§C6.4): 1년 안의 조언자, 또는 족장 자리에 앉은 지 1년이 안 된 족장 (S2-d-4) */
+export function isProtectedPerson(def: ChapterDefinition, state: GameState, p: Person): boolean {
+  if (!p.alive) return false;
+  if (p.isChief) return state.month - state.chiefSeat.seatedSince < def.balance.bonds.protectMonths;
+  return isProtectedAdvisor(def, state, p);
+}
+
 /** 1년 안 죽음 효과가 바꾸는 다침. 앓던 병(까닭이 그 사람의 병)으로 죽을 고비는 다침 없이 넘긴다 (undefined) */
 export function protectInjury(def: ChapterDefinition, p: Person, cause: Id): Id | undefined {
   if (p.ailments.some((a) => a.kind === cause)) return undefined;
@@ -298,30 +305,58 @@ export function succeedSeat(def: ChapterDefinition, state: GameState, dead: Pers
   return next;
 }
 
-// ── 미리 알림 (§C6.4, S2-d-2) ──
+// ── 미리 알림 (§C6.4, S2-d-2 · 족장은 S2-d-4) ──
+
+/** 알림 기록 (조언자는 자리의 관계 BondState, 족장은 족장의 자리 ChiefSeat) */
+export interface OmenRecord {
+  omens: number[];
+  fedStreak?: number;
+}
 
 /** 앞선 턴(이번 턴 전)에 받은 알림 수 */
-function omensBefore(b: BondState, turn: number): number {
+function omensBefore(b: OmenRecord, turn: number): number {
   return b.omens.filter((t) => t < turn).length;
 }
 
-/** 조언자에게 알림 하나 (같은 턴 두 번은 하나). 새 알림이면 결과 줄 line.omen.<자리>.<1|2>. 알림을 남겼으면 true */
-export function addOmen(def: ChapterDefinition, state: GameState, p: Person, lines: Line[], quiet = false): boolean {
+/** 알림을 받는 사람의 기록과 문장 키 앞부분: 조언자는 자리의 관계(자리 id), 족장은 족장의 자리('chief') */
+function omenRecord(state: GameState, p: Person): { rec: OmenRecord; base: string } | undefined {
+  if (p.isChief) return { rec: state.chiefSeat, base: 'chief' };
   const seatId = p.advisor?.seat;
   const b = seatId ? state.bonds[seatId] : undefined;
-  if (!b || !seatId) return false;
+  return b && seatId ? { rec: b, base: seatId } : undefined;
+}
+
+/** 알림을 받을 수 있는 사람 (조언자 자리 차례 → 족장). base = 문장 키 앞부분 (자리 id 또는 'chief').
+ *  정산의 풀림과 화면의 막을 길 표시에 쓴다 */
+export function omenHolders(def: ChapterDefinition, state: GameState): { person: Person; base: string; rec: OmenRecord }[] {
+  const out: { person: Person; base: string; rec: OmenRecord }[] = [];
+  for (const seat of def.seats) {
+    const b = state.bonds[seat.id];
+    const p = seatHolder(state, seat.id);
+    if (b && p) out.push({ person: p, base: seat.id, rec: b });
+  }
+  const c = present(state).find((p) => p.isChief);
+  if (c) out.push({ person: c, base: 'chief', rec: state.chiefSeat });
+  return out;
+}
+
+/** 조언자 · 족장에게 알림 하나 (같은 턴 두 번은 하나). 새 알림이면 결과 줄 line.omen.<자리 | chief>.<1|2>. 알림을 남겼으면 true */
+export function addOmen(def: ChapterDefinition, state: GameState, p: Person, lines: Line[], quiet = false): boolean {
+  const r = omenRecord(state, p);
+  if (!r) return false;
+  const b = r.rec;
   if (b.omens.includes(state.turn)) return false;
   b.omens.push(state.turn);
   b.fedStreak = 0;
   const n = Math.min(b.omens.length, def.balance.bonds.omen.need);
-  if (!quiet) pushPeopleLine(lines, { key: `line.omen.${seatId}.${n}`, params: { name: personLabel(def, state, p) }, group: 'people' });
+  if (!quiet) pushPeopleLine(lines, { key: `line.omen.${r.base}.${n}`, params: { name: personLabel(def, state, p) }, group: 'people' });
   state.work.notable = true;
   return true;
 }
 
-/** 죽음을 막아야 하는가: 조언자가 서로 다른 앞선 턴에 알림을 need번 받지 않았으면 (디버그 죽이기 · 1년 규칙은 앞에서 다룬다) */
+/** 죽음을 막아야 하는가: 조언자 · 족장이 서로 다른 앞선 턴에 알림을 need번 받지 않았으면 (디버그 죽이기 · 1년 규칙은 앞에서 다룬다) */
 export function omenGuards(def: ChapterDefinition, state: GameState, p: Person): boolean {
-  const b = p.advisor ? state.bonds[p.advisor.seat] : undefined;
+  const b = omenRecord(state, p)?.rec;
   return !!b && omensBefore(b, state.turn) < def.balance.bonds.omen.need;
 }
 
@@ -337,10 +372,8 @@ export function settleOmens(def: ChapterDefinition, state: GameState, lines: Lin
   const o = def.balance.bonds.omen;
   const cared = planHas(def, state, def.balance.bonds.warn.careCategories);
   const fed = state.work.maxHunger === 0;
-  for (const seat of def.seats) {
-    const b = state.bonds[seat.id];
-    const p = seatHolder(state, seat.id);
-    if (!b || !p || b.omens.length === 0) continue;
+  for (const { person: p, rec: b } of omenHolders(def, state)) {
+    if (b.omens.length === 0) continue;
     const well = p.ailments.length === 0;
     b.fedStreak = fed && well ? (b.fedStreak ?? 0) + 1 : 0;
     let clear = 0;

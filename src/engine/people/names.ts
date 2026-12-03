@@ -19,7 +19,9 @@ function namedPeople(state: GameState): Person[] {
 
 /** 관계 설명에서 핵심 인물을 가리키는 말: 족장은 "족장", 나머지는 이름 */
 function whoLabel(q: Person): Label {
-  return q.isChief ? key('desc.chief') : key(`person.${q.id}`);
+  if (q.isChief) return key('desc.chief');
+  if (q.chiefUntil !== undefined) return key('desc.chief.former');
+  return key(`person.${q.id}`);
 }
 
 const parentsOf = (state: GameState, p: Person) => p.parents.map((id) => state.people[id]).filter((x): x is Person => x !== undefined);
@@ -116,6 +118,8 @@ export function describePerson(def: ChapterDefinition, state: GameState, p: Pers
 /** 글과 화면에서 이 사람을 부르는 말: 족장은 "족장", 핵심 인물은 이름, 나머지는 설명 */
 export function personLabel(def: ChapterDefinition, state: GameState, p: Person, month = state.month): Label {
   if (p.isChief) return key('desc.chief');
+  // 죽은 족장 (S2-d-4): 자리가 빈 동안은 그대로 "족장", 새 족장이 선 뒤에는 "옛 족장"
+  if (p.chiefUntil !== undefined) return key(state.chiefSeat?.vacant?.prev === p.id ? 'desc.chief' : 'desc.chief.former');
   if (p.named !== undefined) return key(`person.${p.id}`);
   return describePerson(def, state, p, month);
 }

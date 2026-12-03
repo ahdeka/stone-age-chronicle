@@ -135,6 +135,8 @@ export interface PolicyTemplate {
 
 export interface EventOption {
   id: Id;
+  /** 이 인물 슬롯이 묶였을 때만 보이는 선택지 (S2-d-4 계승 사건: 후보마다 한 선택지) */
+  actor?: string;
   requires?: Condition[];
   /** 판정(activity)이 없는 선택지의 위험 단서 (작가가 정한다). 판정이 있으면 엔진이 계산한다 */
   hint?: Hint;
