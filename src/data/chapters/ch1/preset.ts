@@ -282,3 +282,13 @@ export const ch1RokanDemandPreset: StartPreset = {
   arcs: { rokan_north: { stage: 'demand', since: 0, opened: 0, pushed: 0, history: [] } },
   counters: { rokan_kept_home: 2 },
 };
+
+/** ?preset=chief_succession (S2-d-4 마무리): 2년차 봄 초입, 족장 나루가 시작 직전에 죽어 자리가 비었다.
+ *  첫 턴 시작(전략 고르기 전)에 계승 사건이 열리고 후보 셋이 나온다: 이름 있는 사람 둘(티르 · 바르) + 가장 나이 많은 어른
+ *  (족장의 아이들은 아직 어른이 아니라 핏줄 후보는 없다) */
+export const ch1ChiefSuccessionPreset: StartPreset = {
+  ...ch1Year2SpringPreset,
+  id: 'chief_succession',
+  presentation: devPresentation('preset.chief_succession'),
+  chiefVacant: true,
+};

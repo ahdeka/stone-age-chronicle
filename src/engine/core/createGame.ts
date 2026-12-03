@@ -126,6 +126,17 @@ export function createGame(def: ChapterDefinition, opts: NewGameOptions): GameSt
   for (const [id, a] of Object.entries(preset.arcs ?? {})) state.arcs[id] = structuredClone(a);
   Object.assign(state.counters, preset.counters ?? {});
   for (const id of preset.flags ?? []) state.flags[id] = elapsed;
+  // 족장 계승 개발용 프리셋: 족장이 시작 직전 달에 죽었다 (vacateChief와 같은 모양, 결과 줄 · 알림은 없음)
+  if (preset.chiefVacant) {
+    const chief = Object.values(state.people).find((p) => p.isChief);
+    if (chief) {
+      chief.alive = false;
+      chief.diedMonth = elapsed;
+      chief.chiefUntil = elapsed;
+      delete chief.isChief;
+      state.chiefSeat = { seatedSince: 1, omens: [], vacant: { month: elapsed, prev: chief.id } };
+    }
+  }
   startTurn(def, state);
   // 연대기의 첫 문장 (기록자 시점)
   state.chronicle.push({ month: state.month, monthId: monthDef(def, state).id, key: preset.presentation.chronicleOpening, params: { pop: population(state) } });

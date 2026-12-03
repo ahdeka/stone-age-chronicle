@@ -79,6 +79,13 @@ export const ch1ContentKo: Record<string, string> = {
   'preset.rokan_demand.intro.4': '당신은 {tribe}의 족장이다.',
   'preset.rokan_demand.tagline': '개발용: 로칸 1-A ① 요구가 이번 계절에',
   'preset.rokan_demand.chronicle': '두 번째 여름, {tribe} {pop}명 가운데 사냥꾼들이 로칸 곁으로 모여 앉았다.',
+  // ── 족장 계승 개발용 시작 (S2-d-4 마무리, ?preset=chief_succession) ──
+  'preset.chief_succession.intro.1': '두 번째 봄이다. 족장이 얼음이 풀리기 전에 숨을 거뒀다.',
+  'preset.chief_succession.intro.2': '천막 {tents:count}채, {pop}명. 족장의 자리에 아무도 앉지 않았다.',
+  'preset.chief_succession.intro.3': '남은 식량은 {days:days}. 불가에 사람들이 모여 누가 이을지 기다린다.',
+  'preset.chief_succession.intro.4': '당신은 {tribe}의 다음 족장이 될 사람을 고른다.',
+  'preset.chief_succession.tagline': '개발용: 족장이 죽은 뒤, 첫 턴에 계승 사건',
+  'preset.chief_succession.chronicle': '두 번째 봄, {tribe} {pop}명은 족장을 잃고 불가에 모였다.',
 
   // ── 월초 보고: 머리글 ──
   'head.starving': '먹을 것이 바닥났다',

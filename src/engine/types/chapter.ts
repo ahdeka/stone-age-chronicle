@@ -271,6 +271,8 @@ export interface StartPreset {
   arcs?: Record<Id, ArcState>;
   counters?: Record<Id, number>;
   flags?: Id[];
+  /** 족장 계승 개발용 프리셋 (S2-d-4 마무리): 족장이 시작 직전에 죽어 자리가 빈 채로 시작한다 → 첫 턴 시작에 계승 사건 */
+  chiefVacant?: boolean;
 }
 
 /** 월초 보고 규칙 (DESIGN.md §4.1). 조건은 위에서부터, 처음 맞는 것 */

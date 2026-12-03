@@ -56,4 +56,21 @@ describe('줄기 개발용 프리셋', () => {
     expect(out.arcs['rokan_north']).toMatchObject({ stage: 'leave' });
     expect(turnKeys(out)).toContain('event.rokan_demand.title');
   });
+
+  it('chief_succession: 2년차 봄, 족장 자리가 빔 → 첫 턴 시작에 계승 사건, 후보 셋', () => {
+    const s = start('chief_succession');
+    expect(season(s)).toBe('season.spring');
+    expect(s.people['naru']).toMatchObject({ alive: false, chiefUntil: s.chiefSeat.vacant!.month });
+    expect(s.chiefSeat.vacant?.prev).toBe('naru');
+    expect(s.step).toBe('decision');
+    const d = s.work.decision!;
+    expect(d).toMatchObject({ kind: 'event', eventId: 'chief_succession' });
+    if (d.kind !== 'event') return;
+    expect(Object.keys(d.actors)).toEqual(['tir', 'bar', 'eldest']);
+    const out = choose(ch1, s, 'tir');
+    expect(out.people['tir']!.isChief).toBe(true);
+    expect(out.chiefSeat.vacant).toBeUndefined();
+    // 고른 뒤에는 전략 고르기, 또는 다른 월초 사건(애도 등)이 이어진다 — 계승 사건은 다시 열리지 않는다
+    expect(out.work.decision?.kind === 'event' ? out.work.decision.eventId : out.step).not.toBe('chief_succession');
+  });
 });
