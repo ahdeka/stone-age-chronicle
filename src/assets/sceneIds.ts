@@ -50,8 +50,34 @@ export const SCENE_ID_LIST = [
   'portrait.seed',
   'portrait.artisan',
   'portrait.chief',
+  // 다친 모습 (S3-B-b: 실루엣 + 테두리빛, 메달 · 아치 액자)
+  'portrait.hunt_leader.hurt',
+  'portrait.elder.hurt',
+  'portrait.seed.hurt',
+  'portrait.artisan.hurt',
+  'portrait.chief.hurt',
+  // 이름 없는 사람 · 잇는 사람 (계승 후보, 떠난 조언자를 잇는 사람) — 나이대 공통 실루엣
+  'portrait.generic.young',
+  'portrait.generic.adult',
+  'portrait.generic.elder',
 ] as const;
 
 export type SceneId = (typeof SCENE_ID_LIST)[number];
 
 export const SCENE_IDS: ReadonlySet<string> = new Set(SCENE_ID_LIST);
+
+/** 땅 그림 id (S3-B-b, docs/plan/s3-ui-b.md §4). 바탕 · 겨울 덧층 · 거처별 야영지 · 계절 색 묶음 */
+export const LAND_ID_LIST = [
+  'map.base',
+  'map.snow',
+  'map.camp.tent',
+  'map.camp.rock_cave',
+  'map.camp.pit_house',
+  'map.camp.village',
+  'map.season.spring',
+  'map.season.summer',
+  'map.season.autumn',
+  'map.season.winter',
+] as const;
+
+export type LandId = (typeof LAND_ID_LIST)[number];

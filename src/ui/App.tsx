@@ -11,6 +11,7 @@ import { MotionProvider } from './motion';
 import { GameView } from './screens/GameView';
 import { IntroScreen } from './screens/IntroScreen';
 import { TitleScreen } from './screens/TitleScreen';
+import { LandGallery, PortraitGallery } from './dev/LandGallery';
 import { autosave, clearAutosave, loadAutosave } from './storage';
 import { applyTheme } from './theme/applyTheme';
 
@@ -46,8 +47,13 @@ export function App() {
     setScreen('title');
   };
 
+  // 개발 모드에서만 ?dev=land · ?dev=portraits로 그림 보기 (S3-B-b)
+  const devView = import.meta.env.DEV ? new URLSearchParams(window.location.search).get('dev') : null;
+
   let body;
-  if (screen === 'intro' && state) body = <IntroScreen def={def} state={state} onStart={() => setScreen('game')} />;
+  if (devView === 'land') body = <LandGallery def={def} />;
+  else if (devView === 'portraits') body = <PortraitGallery />;
+  else if (screen === 'intro' && state) body = <IntroScreen def={def} state={state} onStart={() => setScreen('game')} />;
   else if (screen === 'game' && state) body = <GameView def={def} state={state} onChange={update} onQuit={quit} />;
   else
     body = (

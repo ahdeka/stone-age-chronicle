@@ -51,6 +51,8 @@ export const ch1Ko: Record<string, string> = {
   'place.river_bend': '잿빛강 굽이', 'place.reindeer_ford': '초원의 여울', 'place.east_steppe': '동쪽 초원',
   'place.north_forest': '북쪽 소나무 숲', 'place.north_cave': '북쪽 숲의 바위굴', 'place.south_marsh': '남쪽 늪지',
   'place.reed_lake': '갈대호수',
+  // 땅 그림의 강 이름 (S3-B-b, 장소가 아니라 물줄기)
+  'ui.land.river': '잿빛강',
   'animal.reindeer.migrating': '순록 떼가 초원을 지나 남쪽으로 내려가고 있다. 오래 머물지 않는다.',
   'animal.reindeer.north': '순록 떼는 북쪽 먼 곳에 있다.',
   'animal.reindeer.south': '순록 떼는 남쪽으로 떠났다.',

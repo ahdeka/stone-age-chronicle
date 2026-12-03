@@ -162,17 +162,20 @@ TitleScreen(왼쪽 판 + 오른쪽 땅 그림) → IntroScreen(서막 10초, 땅
 - **강(`river`)은 엔진의 장소가 아니라 땅 그림의 물줄기**다. 물고기 · 얼음 소식은 UI 쪽 닻 `@river`(야영지 옆 물줄기 위 한 점)에 단다. 닻은 장소 id와 섞이지 않게 `@`로 시작한다.
 - **`reindeer_ford`(여울)는 위쪽 물줄기의 다른 곳**이다(순록 대사냥 · 사슴 건넘).
 
+**b 단계 확정 (2026-12-04)**: 화면을 채우며 위아래가 잘린다(1366×650에서 땅 y 약 120~880만 보임). 그래서 표식 자리는 y 190~800 안으로 옮겼다(숲 · 굴 · 늪 · 갈대호수). 같은 자리의 표식은 아래로 95씩 쌓인다(`MARK_STACK`).
+
 | 장소 id / 닻 | 땅 위 자리(1600×1000) | 표식 이름 |
 |---|---|---|
-| `state.campPlace` (야영지) | 장소 자리를 따름 — `river_bend`면 700, 420 | "강 굽이 야영지" 등 장소 이름 |
-| `river_bend` | 700, 420 | 강 굽이 |
-| `@river` (닻) | 860, 400 | 강 |
-| `north_forest` | 420, 180 | 북쪽 소나무 숲 |
-| `north_cave` | 540, 110 | 바위굴 |
+| `state.campPlace` (야영지) | 장소 자리를 따름 — `river_bend`면 700, 420 | `ui.land.camp.<거처>`: "잿빛강 굽이 야영지" · 굴이면 장소 이름 |
+| `river_bend` | 700, 420 | 잿빛강 굽이 |
+| `@river` (닻) | 860, 405 | 잿빛강 (`ui.land.river`) |
+| `@snare` (닻, 올가미 자리) | 600, 300 | 야영지 이름 |
+| `north_forest` | 400, 240 (처음 420, 180) | 북쪽 소나무 숲 |
+| `north_cave` | 560, 190 (처음 540, 110) | 북쪽 숲의 바위굴 |
 | `east_steppe` | 1250, 560 | 동쪽 초원 |
-| `reindeer_ford` | 1080, 300 | 여울 |
-| `south_marsh` | 450, 830 | 남쪽 늪지 |
-| `reed_lake` | 가장자리 화살표 (1560, 900 쪽) | 갈대호수 쪽 |
+| `reindeer_ford` | 1080, 300 | 초원의 여울 |
+| `south_marsh` | 470, 800 (처음 450, 830) | 남쪽 늪지 |
+| `reed_lake` | 가장자리 1590, 780 (자리 = 표식의 오른쪽 끝, 처음 1560, 900) | "갈대호수 쪽" (`ui.land.edge`) |
 
 연결:
 - **식량 전략 → 경로**: 출발은 `state.campPlace`, 도착은 전략 데이터의 `place`(`forest_hunt` → `north_forest`, `reindeer_big_hunt` → `reindeer_ford`, `season_forest_hunt` → `north_forest` …). `place`가 없는 전략(채집 · 어로 · 버티기)은 범주 → 닻 표(UI 데이터: `gather` → 야영지 둘레 짧은 고리, `fish` · `winter_fish` → `@river`, `snare` → 야영지 가까운 숲 가장자리). 없으면 경로 없이. 도착이 야영지 자신이면(굴에 살며 굴 근처 일) 경로 없이 야영지 표식만 강조.
@@ -180,6 +183,13 @@ TitleScreen(왼쪽 판 + 오른쪽 땅 그림) → IntroScreen(서막 10초, 땅
 - **남은 일 → 표식**: 묻어 둔 고기 `cache.place` → 뼈 아이콘, 예약 손님(`scheduled`) → 사건 장소가 있으면 그곳, 없으면 `reed_lake` 가장자리.
 - **진행 중 무리**: 고른 식량 전략의 장소 위 "사냥대 n명 · 이끄는 사람"(이끄는 사람이 없으면 "n명").
 - 연결표 시험: 표에 있는 장소 id가 모두 `def.places`에 있음, 소식 키가 모두 ko에 있음(검증기는 콘텐츠용이라 UI 시험으로).
+
+**b 단계 구현 (2026-12-04)** — `src/ui/b/landMarks.ts` · 시험 `landMarks.test.tsx`:
+- 소식: 표식 표 `NEWS_MARKS` 11개 + 표식 없음 `NEWS_NO_MARK` 13개. **장 정의의 모든 소식 키가 둘 중 하나에만** 있어야 시험이 통과한다(새 소식을 넣으면 어느 쪽인지 정해야 함). 위 예에 더한 것: `news.bear.denning` → 굴 · 곰, `news.reindeer.north` → 여울 · 순록, `news.river_ice` → 강 · 눈송이(물고기 아님).
+- 예약 사건: 손님 표식 `SCHEDULED_MARKS`(갈대호수 셋 → 가장자리 "손님이 온다") + 숨김 `SCHEDULED_HIDDEN`(`bear_wakes` · `bear_returns` — 플레이어가 모르는 일). 콘텐츠의 모든 예약 사건이 둘 중 하나에만(시험).
+- 경로: 전략 `place` → id 표(`move_to_cave` → 굴, `recover_cache` → 묶인 은닉물 자리, `ice_hole_fishing` → 강) → 범주 표(`fish` → 강, `trap` → 올가미 자리, `gather` · `hold` · `store` → `$camp` 야영지 강조, `hunt` → 숲). 모든 식량 · 큰 일 전략에 경로가 정해짐(시험).
+- 그림: `tools/land/genLand.ts`(시드 고정, 다시 돌리면 같은 파일)가 `src/assets/land/`에 `land.base.svg` 51KB · `land.camp.tent.svg` 1.5KB · `land.snow.svg` 11KB를 만든다. 계절 색은 `src/assets/land/palette.ts`(변수 26개 × 계절 넷), 매니페스트 `landManifest`(id 10개, `LAND_ID_LIST`). 굴 · 움집 · 마을 야영지 그림은 아직 천막을 가리킨다.
+- 개발용 보기: `?dev=land`(`season=` · `camp=cave`), `?dev=portraits`. 캡처 도구 `tools/probe/capture.ts`(Vite를 스크립트 안에서 열고 닫음).
 
 ---
 
@@ -228,8 +238,8 @@ TitleScreen(왼쪽 판 + 오른쪽 땅 그림) → IntroScreen(서막 10초, 땅
 | **b 땅 그림** | `land.base` · `land.camp.tent` · 계절 색 넷 · 겨울 덧층, `LandMap`(바탕 + 표식 + 경로 + 무리) 부품, 연결표(§5) + 시험, 초상 다시 그림(메달 · 아치용) | 계절 넷 × 표식 캡처, 파일 크기 |
 | **c 상황(명령)** | CommandScreen 전체, 탭 셋(사람들 · 기록 · 발전 나무는 아직 지금 판), 키보드, 계절 끝 예상 | 1366×650 · 1920×950 × (봄 시작 3월 · year1_feb · year2_spring · kern_warn2 · mora_turned) 페이지 스크롤 0, 펼친 칸 안쪽 스크롤 위치 기록. **popupSweep을 CommandPanel 훑기로 옮김** |
 | **d 진행** | ProgressView(땅 어둡게 · 무리 표식 · 단계 띠 그림(Q1) · 결정 띠 → 사건 화면) | 자동 진행 · 일시정지 · 빨리 보기 · 다시 그림 없음(§21.4 측정 다시 만듦) |
-| **e 사건** | EventView(아치 둘 / 하나 / 없음), 계승 · 애도 · 남은 고기 처리, `DecisionPopup` · `DecisionSheet` 지움 | chief_succession · rokan_demand · 모든 사건 렌더 시험(누락 문자열 없음) |
-| **f 정산** | SettlementBoard(세 칸 · 장부 펼침(결정 2) · 아래 띠), ko 문자열의 → 19곳 없앰(§8.2) | 이달 말 상자 시험 · 장부 순서 시험 옮김, `validate:content` 기호 검사를 오류로(경고 0 → 오류 0) |
+| **e 사건** | EventView(아치 둘 / 하나 / 없음), 계승 · 애도 · 남은 고기 처리, `DecisionPopup` · `DecisionSheet` 지움, 사건 대가의 → 12곳을 문장으로(§8.2) | chief_succession · rokan_demand · 모든 사건 렌더 시험(누락 문자열 없음) |
+| **f 정산** | SettlementBoard(세 칸 · 장부 펼침(결정 2) · 아래 띠), 정산 · 결과 · 명령 줄의 → 7곳 없앰(§8.2) | 이달 말 상자 시험 · 장부 순서 시험 옮김, `validate:content` 기호 검사를 오류로(경고 0 → 오류 0) |
 | **g 나무 · 타이틀** | TechBoard(마름모, 탭), Title, 서막 모양, 결말 모양, 남은 CSS 정리, (승인되면) 글꼴 서브셋 | **test:sweep**, 키보드만으로 서막 → 1년차 → 넘어가기 → 계절 턴 한 바퀴 |
 
 **1년차 달 턴 변형 (단계마다 함께 만든다)**: 같은 세 칸 구조(연구 · 식량 · 마을 일)에 달 단위 표기.
@@ -252,11 +262,11 @@ TitleScreen(왼쪽 판 + 오른쪽 땅 그림) → IntroScreen(서막 10초, 땅
 ### 8.2 화살표 · 기호 없애기 (§0 결정 7)
 
 - **지금 바꾼 것 (2026-12-03)**: `ui.tree.back` · `ui.tree.backPlan` → "상황으로", `preset.mora_turned.tagline` · `preset.rokan_demand.tagline`의 ① → "첫 장면".
-- **f 단계에서 바꿀 것 — ko 문자열의 → 19곳** (`validate:content` 경고 19):
-  - 정산 · 결과 · 명령 줄 7곳: `settle.food` · `settle.firewood` · `settle.population` · `ui.result.tree.doneFrom` · `ui.result.tree.work` · `ui.plan.research.run` · `ui.village.boost` → "남은 값을 크게 + 변화량(부호 · 색)", 펼치면 열 처음 · 얻음 · 씀 · 남음(결정 2). 연구는 "{칸} 67% · +33"처럼.
-  - 사건 선택지 대가 12곳(교역 · 맞바꿈, 콘텐츠 문자열): `event.reed_lake_first_meeting.opt.trade_hides` · `event.reed_lake_trade.opt.hides_for_fish` · `.ask_bark` · `event.reed_lake_return.opt.trade` · `event.reed_lake_autumn.opt.trade_big` · `.trade_small` · `.meat_for_fish` · `event.strangers_smoke.opt.trade_hides` · `.bear_hide` · `event.reed_lake_winter_visit.opt.trade` · `.ask_bark` · `event.firewood_night.opt.burn_hides`의 `.cost` → 말로("가죽 3장을 주고 말린 물고기 약 70kg"). 데이터 문자열만 고치고 효과는 그대로.
-  - 끝나면 `tools/lib/validate.ts`의 `SYMBOL_LEVEL`을 `'error'`로.
-- **ko 밖, UI 코드에 박힌 기호 2곳** (검사기가 보지 않음 — 그 화면을 다시 짤 때 없앤다): `TechTree.tsx`의 연구 길 `join(' → ')`(g 단계, "길: 갈돌, 끌개 순서로"처럼 말로), `ProgressScreen.tsx`의 "새 글 아래에 있음 ↓"(d 단계, 글만).
+- **ko 문자열의 → 19곳** (`validate:content` 경고 19) — 2026-12-03 나눔:
+  - **e 단계(사건)에서 — 사건 선택지 대가 12곳**(교역 · 맞바꿈, 콘텐츠 문자열): `event.reed_lake_first_meeting.opt.trade_hides` · `event.reed_lake_trade.opt.hides_for_fish` · `.ask_bark` · `event.reed_lake_return.opt.trade` · `event.reed_lake_autumn.opt.trade_big` · `.trade_small` · `.meat_for_fish` · `event.strangers_smoke.opt.trade_hides` · `.bear_hide` · `event.reed_lake_winter_visit.opt.trade` · `.ask_bark` · `event.firewood_night.opt.burn_hides`의 `.cost` → 문장으로("가죽 3장을 주고 말린 물고기 약 70kg을 받는다"). 데이터 문자열만 고치고 효과는 그대로.
+  - **f 단계(정산)에서 — 정산 · 결과 · 명령 줄 7곳**: `settle.food` · `settle.firewood` · `settle.population` · `ui.result.tree.doneFrom` · `ui.result.tree.work` · `ui.plan.research.run` · `ui.village.boost` → "남은 값을 크게 + 변화량(부호 · 색)", 펼치면 열 처음 · 얻음 · 씀 · 남음(결정 2). 연구는 "{칸} 67% · +33"처럼.
+  - **f 끝**에 `tools/lib/validate.ts`의 `SYMBOL_LEVEL`을 `'error'`로(e · f가 끝나면 ko 문자열의 금지 문자 0).
+- **ko 밖, UI 코드에 박힌 기호 2곳**: 시험 `src/ui/symbols.test.ts`(src/ui의 .ts/.tsx 문자열 리터럴 · JSX 글자, 주석 제외)의 **예외 목록**에 있다. 고치는 단계에서 예외에서 뺀다: `TechTree.tsx`의 연구 길 `join(' → ')`(g 단계, "길: 갈돌, 끌개 순서로"처럼 말로), `ProgressScreen.tsx`의 "새 글 아래에 있음 ↓"(d 단계, 글만).
 
 각 단계 끝: typecheck · npm test · validate:content · build, 캡처(헤드리스 Chrome + CDP, prefers-reduced-motion, 스크립트 끝에서 Chrome 닫음) → `docs/design/ui-b/review/<단계>-<화면>-<폭>.png`, 보고 끝 "사람이 직접 볼 것".
 

@@ -523,20 +523,6 @@ export function OvRain() {
   );
 }
 
-// ── 초상 (viewBox 0 0 56 56) ──
-
-export function makePortrait(color: string) {
-  return function Portrait() {
-    return (
-      <g>
-        <circle cx="28" cy="28" r="27" fill="#14110e" stroke={color} />
-        <circle cx="28" cy="22" r="9" fill={color} opacity="0.85" />
-        <path d="M12 48 C14 36 21 32 28 32 C35 32 42 36 44 48 Z" fill={color} opacity="0.85" />
-      </g>
-    );
-  };
-}
-
 // ── 계절 지면 (배경 위, 대상 아래에 겹친다. 봄 시작 2026-11-20) ──
 
 export function GroundSpring() {

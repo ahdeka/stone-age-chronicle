@@ -4,7 +4,12 @@
 
 import type { ComponentType } from 'react';
 import * as L from './scenes/layers';
-import type { SceneId } from './sceneIds';
+import { makeSilhouette } from './portraits/portraits';
+import { LAND_PALETTES, type LandPalette } from './land/palette';
+import landBase from './land/land.base.svg?raw';
+import landSnow from './land/land.snow.svg?raw';
+import landCampTent from './land/land.camp.tent.svg?raw';
+import type { LandId, SceneId } from './sceneIds';
 
 export type LayerKind = 'bg' | 'ground' | 'subject' | 'overlay' | 'portrait';
 
@@ -61,12 +66,40 @@ export const manifest: Record<SceneId, SceneAsset> & Record<string, SceneAsset |
   'ov.blizzard': { kind: 'overlay', svg: L.OvBlizzard },
   'ov.fog': { kind: 'overlay', svg: L.OvFog },
   'ov.rain': { kind: 'overlay', svg: L.OvRain },
-  // 초상 (조언자 자리별 색)
-  'portrait.hunt_leader': { kind: 'portrait', svg: L.makePortrait('#c9813a') },
-  'portrait.elder': { kind: 'portrait', svg: L.makePortrait('#a9b8c9') },
-  'portrait.seed': { kind: 'portrait', svg: L.makePortrait('#b9a35a') },
-  'portrait.artisan': { kind: 'portrait', svg: L.makePortrait('#8fa87a') },
-  'portrait.chief': { kind: 'portrait', svg: L.makePortrait('#e0a15a') },
+  // 초상 (S3-B-b: 실루엣 + 테두리빛, 그림은 100×130 — portraits/portraits.tsx)
+  'portrait.hunt_leader': { kind: 'portrait', svg: makeSilhouette('hunt_leader') },
+  'portrait.elder': { kind: 'portrait', svg: makeSilhouette('elder') },
+  'portrait.seed': { kind: 'portrait', svg: makeSilhouette('seed') },
+  'portrait.artisan': { kind: 'portrait', svg: makeSilhouette('artisan') },
+  'portrait.chief': { kind: 'portrait', svg: makeSilhouette('chief') },
+  'portrait.hunt_leader.hurt': { kind: 'portrait', svg: makeSilhouette('hunt_leader', true) },
+  'portrait.elder.hurt': { kind: 'portrait', svg: makeSilhouette('elder', true) },
+  'portrait.seed.hurt': { kind: 'portrait', svg: makeSilhouette('seed', true) },
+  'portrait.artisan.hurt': { kind: 'portrait', svg: makeSilhouette('artisan', true) },
+  'portrait.chief.hurt': { kind: 'portrait', svg: makeSilhouette('chief', true) },
+  'portrait.generic.young': { kind: 'portrait', svg: makeSilhouette('young') },
+  'portrait.generic.adult': { kind: 'portrait', svg: makeSilhouette('adult') },
+  'portrait.generic.elder': { kind: 'portrait', svg: makeSilhouette('old') },
 };
 
-export { SCENE_IDS } from './sceneIds';
+/**
+ * 땅 그림 (S3-B-b, docs/plan/s3-ui-b.md §4). SVG 파일은 글자 그대로(raw) 읽어 화면 SVG 안에 넣는다 —
+ * 계절 색(CSS 변수)이 그림 속 면까지 닿게 하려고. 래스터로 바꿀 때는 { kind: 'map', image: '<파일>' }로.
+ * 야영지 그림은 자기 좌표계(가운데 0,0)라 LandMap이 야영지 자리로 옮긴다. 아직 그리지 않은 거처는 천막을 가리킨다.
+ */
+export type LandAsset = { kind: 'map'; svg: string } | { kind: 'map'; image: string } | { kind: 'palette'; vars: LandPalette };
+
+export const landManifest: Record<LandId, LandAsset> = {
+  'map.base': { kind: 'map', svg: landBase },
+  'map.snow': { kind: 'map', svg: landSnow },
+  'map.camp.tent': { kind: 'map', svg: landCampTent },
+  'map.camp.rock_cave': { kind: 'map', svg: landCampTent },
+  'map.camp.pit_house': { kind: 'map', svg: landCampTent },
+  'map.camp.village': { kind: 'map', svg: landCampTent },
+  'map.season.spring': { kind: 'palette', vars: LAND_PALETTES.spring },
+  'map.season.summer': { kind: 'palette', vars: LAND_PALETTES.summer },
+  'map.season.autumn': { kind: 'palette', vars: LAND_PALETTES.autumn },
+  'map.season.winter': { kind: 'palette', vars: LAND_PALETTES.winter },
+};
+
+export { LAND_ID_LIST, SCENE_IDS } from './sceneIds';

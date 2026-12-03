@@ -5,6 +5,7 @@ import { useId } from 'react';
 import type { SceneSpec } from '../../engine';
 import { manifest } from '../../assets/manifest';
 import s from '../../assets/scenes/scene.module.css';
+import { PORTRAIT_MEDAL_VIEWBOX } from '../../assets/portraits/portraits';
 
 interface Props {
   scene: SceneSpec;
@@ -20,7 +21,9 @@ export function Layer({ id, uid }: { id: string; uid: string }) {
     const C = a.svg;
     return <C uid={uid} />;
   }
-  return <image href={a.image} x="0" y="0" width="1200" height="440" preserveAspectRatio="xMidYMid slice" />;
+  // 초상은 100×130 좌표계 (assets/portraits), 장면은 1200×440
+  const [w, h] = a.kind === 'portrait' ? [100, 130] : [1200, 440];
+  return <image href={a.image} x="0" y="0" width={w} height={h} preserveAspectRatio="xMidYMid slice" />;
 }
 
 export function SceneView({ scene, className, align = 'xMidYMid' }: Props) {
@@ -35,14 +38,27 @@ export function SceneView({ scene, className, align = 'xMidYMid' }: Props) {
   );
 }
 
-/** 조언자 초상 (자리별 색). 다치거나 아프면 작은 표시를 단다 */
+/** 초상 그림 id: 자리 + 다침 (그림이 없으면 족장 그림) */
+export function portraitId(seat: string | undefined, hurt = false): string {
+  const base = manifest[`portrait.${seat}`] ? `portrait.${seat}` : seat && manifest[`portrait.generic.${seat}`] ? `portrait.generic.${seat}` : 'portrait.chief';
+  return hurt && manifest[`${base}.hurt`] ? `${base}.hurt` : base;
+}
+
+/** 조언자 초상 (S3-B-b 실루엣, 원 안 머리와 어깨). 다치거나 아프면 다친 모습 + 작은 표시 */
 export function Portrait({ seat, size = 44, ailing = false, label }: { seat?: string; size?: number; ailing?: boolean; label: string }) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
-  const id = `portrait.${seat ?? 'chief'}`;
+  const [x, y, w] = PORTRAIT_MEDAL_VIEWBOX.split(' ').map(Number) as [number, number, number, number];
+  const r = w / 2;
   return (
-    <svg width={size} height={size} viewBox="0 0 56 56" role="img" aria-label={label} style={{ flex: 'none' }}>
-      <Layer id={manifest[id] ? id : 'portrait.chief'} uid={uid} />
-      {ailing && <path d="M40 40 h12 M46 34 v12" stroke="#f2a283" strokeWidth="3" strokeLinecap="round" />}
+    <svg width={size} height={size} viewBox={PORTRAIT_MEDAL_VIEWBOX} role="img" aria-label={label} style={{ flex: 'none' }}>
+      <clipPath id={`pc-${uid}`}>
+        <circle cx={x + r} cy={y + r} r={r - 1} />
+      </clipPath>
+      <g clipPath={`url(#pc-${uid})`}>
+        <Layer id={portraitId(seat, ailing)} uid={uid} />
+      </g>
+      <circle cx={x + r} cy={y + r} r={r - 1} fill="none" stroke="#b8935a" strokeWidth="1.5" />
+      {ailing && <path d={`M${x + w - 16} ${y + w - 10} h12 M${x + w - 10} ${y + w - 16} v12`} stroke="#f2a283" strokeWidth="3" strokeLinecap="round" />}
     </svg>
   );
 }

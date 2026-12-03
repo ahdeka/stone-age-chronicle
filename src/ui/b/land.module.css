@@ -1,0 +1,201 @@
+/* 땅 그림 (S3-B-b). 그림 속 면은 class(l-*)마다 계절 색 변수(--land-*, assets/land/palette.ts)로 칠한다.
+   class 규칙이 SVG의 기본 fill 속성보다 앞선다 — 파일만 열면 기본 색, 게임에서는 계절 색. */
+
+.land {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--bg-deep);
+  container-type: size;
+}
+
+/* SVG slice와 같은 방식: 1600×1000 상자를 화면을 덮는 크기로 키워 가운데에 둔다. 표식은 이 상자 안의 % 자리 */
+.box {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100cqw, 160cqh);
+  aspect-ratio: 1600 / 1000;
+  transform: translate(-50%, -50%);
+  transition: filter 400ms ease;
+}
+
+.dim .box {
+  filter: brightness(0.55) saturate(0.8);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .box {
+    transition: none;
+  }
+}
+
+.svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* ── 그림 속 면 ── */
+.land :global(.l-ground) { fill: var(--land-ground); }
+.land :global(.l-steppe) { fill: var(--land-steppe); }
+.land :global(.l-marsh) { fill: var(--land-marsh); }
+.land :global(.l-forest-floor) { fill: var(--land-forest-floor); }
+.land :global(.l-mount) { fill: var(--land-mount); }
+.land :global(.l-mount-hi) { fill: var(--land-mount-hi); }
+.land :global(.l-stone) { fill: var(--land-stone); }
+.land :global(.l-stone-dark) { fill: var(--land-stone-dark); }
+.land :global(.l-grass) { fill: var(--land-grass); }
+.land :global(.l-pool) { fill: var(--land-pool); }
+.land :global(.l-reed) { fill: var(--land-reed); }
+.land :global(.l-clearing) { fill: var(--land-clearing); }
+.land :global(.l-cliff) { fill: var(--land-cliff); }
+.land :global(.l-cliff-sh) { fill: var(--land-cliff-sh); }
+.land :global(.l-tree-sh) { fill: var(--land-tree-sh); }
+.land :global(.l-tree-a) { fill: var(--land-tree-a); }
+.land :global(.l-tree-b) { fill: var(--land-tree-b); }
+.land :global(.l-tree-c) { fill: var(--land-tree-c); }
+.land :global(.l-bank) { stroke: var(--land-bank); }
+.land :global(.l-water) { stroke: var(--land-water); }
+.land :global(.l-water-hi) { stroke: var(--land-water-hi); }
+.land :global(.l-ford) { fill: var(--land-ford); }
+.land :global(.l-floe) { opacity: var(--land-floe-op); }
+.land :global(.l-snowdot) { fill-opacity: var(--land-snow-op); }
+.land :global(.l-tent) { fill: var(--land-tent); }
+.land :global(.l-camp-ground) { fill: var(--land-camp-ground); }
+
+/* ── 경로 · 야영지 ── */
+.route {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3;
+  stroke-dasharray: 2 9;
+  stroke-linecap: round;
+  opacity: 0.9;
+}
+
+.campRing {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-dasharray: 4 6;
+  opacity: 0.7;
+}
+
+/* ── 글자 (넓은 땅 이름 · 야영지 이름) ── */
+.region {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-family: var(--font-title);
+  font-size: var(--fs-lg);
+  letter-spacing: 0.32em;
+  color: #e8dcc2;
+  opacity: 0.55;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.campName {
+  position: absolute;
+  transform: translate(-50%, 0);
+  font-family: var(--font-title);
+  font-size: var(--fs-sm);
+  letter-spacing: 0.24em;
+  color: var(--bone);
+  opacity: 0.9;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* ── 표식: 원(면 아이콘) + 아래 글 ── */
+.mark {
+  --tone: var(--water);
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  transform: translate(-50%, -22px);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+button.mark {
+  cursor: pointer;
+}
+
+button.mark:focus-visible {
+  outline: none;
+}
+
+button.mark:focus-visible .disc {
+  box-shadow: 0 0 0 3px var(--bg-deep), 0 0 0 5px var(--accent);
+}
+
+.mark[data-tone='danger'] { --tone: var(--warn-text); }
+.mark[data-tone='memory'] { --tone: var(--bone); }
+.mark[data-tone='guest'] { --tone: var(--accent); }
+
+.disc {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--tone);
+  box-shadow:
+    0 0 0 1.5px var(--tone),
+    0 0 14px color-mix(in srgb, var(--tone) 40%, transparent);
+}
+
+.tag {
+  padding: 3px 9px 4px;
+  background: var(--panel-glass);
+  border: 1px solid var(--bronze-line);
+  border-radius: 3px;
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.tagText {
+  color: var(--text);
+}
+
+.tagPlace {
+  color: var(--text-muted);
+}
+
+/* 땅 밖 장소: 자리 = 원의 오른쪽 끝(가장자리). 가장자리 쪽이 각진 원 + 글은 안쪽(왼쪽)에 */
+.edge {
+  flex-direction: row-reverse;
+  transform: translate(-100%, -50%);
+}
+
+.edge .disc {
+  border-radius: 50% 8px 8px 50%;
+}
+
+/* ── 진행 중 무리 ── */
+.party {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transform: translate(-50%, -100%);
+  padding: 3px 8px;
+  border-radius: 3px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}

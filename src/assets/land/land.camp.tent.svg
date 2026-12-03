@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-240 -240 480 480" aria-hidden="true">
+<defs><radialGradient id="land-camp-glow"><stop offset="0%" stop-color="#e0a15a" stop-opacity=".34"/><stop offset="60%" stop-color="#e0a15a" stop-opacity=".10"/><stop offset="100%" stop-color="#e0a15a" stop-opacity="0"/></radialGradient></defs>
+<circle class="l-glow" r="240" fill="url(#land-camp-glow)"/>
+<path class="l-camp-ground" d="M-150 20 Q-176 -48 -100 -72 Q-6 -98 92 -80 Q170 -60 160 6 Q138 -18 84 -22 Q-6 -30 -82 -16 Q-122 -6 -132 26Z" fill="#3e372d"/>
+<polygon class="l-tent" points="-126,6 -104,-36 -82,6" fill="#5a4129"/>
+<polygon class="l-tent-door" points="-110,6 -104,-9 -98,6" fill="#e0a15a"/>
+<polygon class="l-tent" points="-76,-14 -54,-56 -32,-14" fill="#5a4129"/>
+<polygon class="l-tent-door" points="-60,-14 -54,-29 -48,-14" fill="#e0a15a"/>
+<polygon class="l-tent" points="-22,-18 0,-60 22,-18" fill="#5a4129"/>
+<polygon class="l-tent-door" points="-6,-18 0,-33 6,-18" fill="#e0a15a"/>
+<polygon class="l-tent" points="32,-12 54,-54 76,-12" fill="#5a4129"/>
+<polygon class="l-tent-door" points="48,-12 54,-27 60,-12" fill="#e0a15a"/>
+<polygon class="l-tent" points="82,4 104,-38 126,4" fill="#5a4129"/>
+<polygon class="l-tent-door" points="98,4 104,-11 110,4" fill="#e0a15a"/>
+<path class="l-fire" d="M-9 42 Q-11 22 0 6 Q5 18 12 22 Q15 32 10 42Z" fill="#f0b36a"/>
+<path class="l-fire-core" d="M-3 42 Q-3 32 2 24 Q6 32 6 42Z" fill="#fbe2b8"/>
+</svg>

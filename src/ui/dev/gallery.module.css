@@ -1,0 +1,74 @@
+/* 개발용 그림 보기 (S3-B-b) */
+
+.page {
+  position: fixed;
+  inset: 0;
+}
+
+.bar {
+  position: absolute;
+  left: 16px;
+  top: 16px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 6px;
+  background: var(--panel-glass);
+  border: 1px solid var(--bronze-line);
+  border-radius: 4px;
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+}
+
+.bar button {
+  padding: 4px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.bar button.on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.note {
+  color: var(--text-muted);
+  padding: 0 6px;
+}
+
+.portraits {
+  min-height: 100dvh;
+  padding: 24px;
+  display: grid;
+  gap: 24px;
+  align-content: start;
+  background: var(--bg);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+
+.fig {
+  margin: 0;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.arch {
+  width: 120px;
+  height: 156px;
+  border: 1px solid var(--bronze);
+  border-radius: 60px 60px 3px 3px;
+  background: var(--panel);
+}

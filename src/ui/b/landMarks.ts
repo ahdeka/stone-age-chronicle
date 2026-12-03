@@ -1,0 +1,195 @@
+// 땅 위 표식 연결표 (S3-B-b, docs/plan/s3-ui-b.md §5). UI 쪽 데이터 — 엔진 · 콘텐츠는 바꾸지 않는다.
+// 장소 id는 엔진의 장소 id 그대로(ch1 world.ts). `@`로 시작하는 것은 땅 그림 위의 닻(장소가 아닌 점),
+// `$camp`는 지금 야영지(state.campPlace — 시작 river_bend, 굴로 옮기면 north_cave).
+// 좌표는 땅 그림 좌표계 1600×1000 (tools/land/genLand.ts와 맞춤). 화면을 채우며 위아래가 잘리므로(1366×650에서 y 약 120~880만 보임)
+// 표식 자리는 y 190~800 안에 둔다.
+
+import type { ChapterDefinition, GameState, Id } from '../../engine';
+
+export const LAND_W = 1600;
+export const LAND_H = 1000;
+
+export interface Pt {
+  x: number;
+  y: number;
+}
+
+/** 장소 · 닻의 자리 */
+export const LAND_POINTS: Record<string, Pt> = {
+  river_bend: { x: 700, y: 420 },
+  north_forest: { x: 400, y: 240 },
+  north_cave: { x: 560, y: 190 },
+  east_steppe: { x: 1250, y: 560 },
+  reindeer_ford: { x: 1080, y: 300 },
+  south_marsh: { x: 470, y: 800 },
+  /** 갈대호수는 땅 그림 밖 — 오른쪽 가장자리 표식 (자리 = 표식의 오른쪽 끝) */
+  reed_lake: { x: 1590, y: 780 },
+  /** 강 (야영지 옆 물줄기 위) */
+  '@river': { x: 860, y: 405 },
+  /** 올가미 자리 (야영지 가까운 숲 가장자리) */
+  '@snare': { x: 600, y: 300 },
+};
+
+/** 땅 그림 밖에 있는 장소 (가장자리 표식) */
+export const EDGE_PLACES: ReadonlySet<string> = new Set(['reed_lake']);
+
+/** 넓은 땅 이름 (흐린 글자, 표식과 겹치지 않는 자리) — 글자 키 */
+export const REGION_LABELS: { key: string; x: number; y: number; rotate?: number }[] = [
+  { key: 'place.north_forest', x: 190, y: 300 },
+  { key: 'place.east_steppe', x: 1330, y: 720 },
+  { key: 'place.south_marsh', x: 220, y: 850 },
+  { key: 'ui.land.river', x: 1000, y: 380, rotate: -30 },
+];
+
+export type MarkTone = 'danger' | 'info' | 'memory' | 'guest';
+
+export interface MarkSpec {
+  /** 장소 id · 닻 · $camp */
+  at: string;
+  icon: string;
+  tone: MarkTone;
+  /** 표식 글자 (ui.land.mark.*) */
+  label: string;
+  /** 같은 자리에서 비켜 놓기 */
+  dx?: number;
+  dy?: number;
+}
+
+/** 소식 키 → 표식. 장소가 없는 소식은 NEWS_NO_MARK에 (모든 소식 키는 둘 중 하나에 — 시험) */
+export const NEWS_MARKS: Record<string, MarkSpec> = {
+  'news.bear.awake': { at: 'north_forest', icon: 'bear', tone: 'danger', label: 'ui.land.mark.bear_awake' },
+  'news.bear.denning': { at: 'north_cave', icon: 'bear', tone: 'info', label: 'ui.land.mark.bear_den' },
+  'news.wolves.near': { at: '$camp', icon: 'wolf', tone: 'danger', label: 'ui.land.mark.wolves', dx: -150, dy: -40 },
+  'news.reindeer.migrating': { at: 'east_steppe', icon: 'reindeer', tone: 'info', label: 'ui.land.mark.reindeer' },
+  'news.reindeer.north': { at: 'reindeer_ford', icon: 'reindeer', tone: 'info', label: 'ui.land.mark.reindeer_north' },
+  'news.thaw': { at: '@river', icon: 'fish', tone: 'info', label: 'ui.land.mark.fish' },
+  'news.river_ice': { at: '@river', icon: 'snow', tone: 'info', label: 'ui.land.mark.ice' },
+  'news.reed_lake.known': { at: 'reed_lake', icon: 'stranger', tone: 'info', label: 'ui.land.mark.strangers' },
+  'news.deer.crossing': { at: 'reindeer_ford', icon: 'deer', tone: 'info', label: 'ui.land.mark.deer' },
+  'news.birds': { at: 'south_marsh', icon: 'bird', tone: 'info', label: 'ui.land.mark.birds' },
+  'news.nuts': { at: 'north_forest', icon: 'nut', tone: 'info', label: 'ui.land.mark.nuts' },
+};
+
+/** 장소가 없는 소식 — 표식 없이 상황 글에만 (굶주림 · 날씨 · 앓는 사람 · 케른의 옛이야기 …) */
+export const NEWS_NO_MARK: ReadonlySet<string> = new Set([
+  'news.ailing',
+  'news.blizzard',
+  'news.cache.unknown',
+  'news.cold_snap',
+  'news.firewood_low',
+  'news.food_low',
+  'news.hides',
+  'news.hunger',
+  'news.kern.early_frost',
+  'news.kern.thaw',
+  'news.summer_spoil',
+  'news.winter_coming',
+  'brief.news.quiet',
+]);
+
+/** 예약 사건 → 표식 (기다리는 손님 · 약속만. 플레이어가 모르는 예약은 보이지 않는다) */
+export const SCHEDULED_MARKS: Record<string, MarkSpec> = {
+  reed_lake_return: { at: 'reed_lake', icon: 'stranger', tone: 'guest', label: 'ui.land.mark.guest' },
+  reed_lake_autumn: { at: 'reed_lake', icon: 'stranger', tone: 'guest', label: 'ui.land.mark.guest' },
+  reed_lake_winter_visit: { at: 'reed_lake', icon: 'stranger', tone: 'guest', label: 'ui.land.mark.guest' },
+};
+/** 표식으로 보이지 않는 예약 (곰이 깨어남처럼 플레이어가 모르는 일) */
+export const SCHEDULED_HIDDEN: ReadonlySet<string> = new Set(['bear_wakes', 'bear_returns']);
+
+/**
+ * 식량 · 큰 일 전략 → 경로의 도착점. 전략의 `place`가 먼저, 그다음 id 표, 그다음 범주 표.
+ * `$camp` = 야영지 둘레 일(경로 없이 야영지 표식만 강조), null = 경로 없음.
+ * `$cache` = 묶인 은닉물 자리(부르는 쪽이 넘김).
+ */
+export const ROUTE_BY_POLICY: Record<string, string | null> = {
+  move_to_cave: 'north_cave',
+  recover_cache: '$cache',
+  ice_hole_fishing: '@river',
+};
+export const ROUTE_BY_CATEGORY: Record<string, string | null> = {
+  fish: '@river',
+  trap: '@snare',
+  gather: '$camp',
+  hold: '$camp',
+  store: '$camp',
+  hunt: 'north_forest',
+};
+
+export interface LandMark {
+  /** 같은 표식이 둘 생기지 않게 (소식 키 · 은닉물 id · 예약 uid) */
+  id: string;
+  at: string;
+  x: number;
+  y: number;
+  icon: string;
+  tone: MarkTone;
+  label: string;
+  /** 장소 이름 글자 키 (닻은 강 이름) */
+  placeKey: string;
+  edge: boolean;
+}
+
+/** 자리 → 좌표 ($camp는 야영지) */
+export function pointOf(state: GameState, at: string): Pt {
+  const id = at === '$camp' ? state.campPlace : at;
+  return LAND_POINTS[id] ?? LAND_POINTS[state.campPlace] ?? LAND_POINTS.river_bend!;
+}
+
+function placeKeyOf(state: GameState, at: string): string {
+  if (at === '@river') return 'ui.land.river';
+  if (at.startsWith('@')) return `place.${state.campPlace}`;
+  return `place.${at === '$camp' ? state.campPlace : at}`;
+}
+
+/** 같은 자리 표식끼리 세로 간격 (원 44 + 글 한 줄이 1366×650에서 겹치지 않는 값) */
+export const MARK_STACK = 95;
+
+/** 이번 턴 땅 위 표식: 소식 + 묻어 둔 고기 + 기다리는 손님. 같은 자리에 여럿이면 아래로 쌓는다 */
+export function landMarks(state: GameState, newsKeys: readonly string[]): LandMark[] {
+  const specs: { id: string; spec: MarkSpec }[] = [];
+  for (const k of newsKeys) {
+    const spec = NEWS_MARKS[k];
+    if (spec) specs.push({ id: k, spec });
+  }
+  for (const c of state.caches) specs.push({ id: `cache:${c.id}`, spec: { at: c.place, icon: 'bone', tone: 'memory', label: 'ui.land.mark.cache' } });
+  for (const s of state.scheduled) {
+    const spec = SCHEDULED_MARKS[s.event];
+    if (spec) specs.push({ id: `guest:${s.event}`, spec });
+  }
+  const seen = new Set<string>();
+  const perPoint = new Map<string, number>();
+  const out: LandMark[] = [];
+  for (const { id, spec } of specs) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const p = pointOf(state, spec.at);
+    const key = `${p.x},${p.y},${spec.dx ?? 0},${spec.dy ?? 0}`;
+    const n = perPoint.get(key) ?? 0;
+    perPoint.set(key, n + 1);
+    const atId = spec.at === '$camp' ? state.campPlace : spec.at;
+    out.push({
+      id,
+      at: atId,
+      x: p.x + (spec.dx ?? 0),
+      y: p.y + (spec.dy ?? 0) + n * MARK_STACK,
+      icon: spec.icon,
+      tone: spec.tone,
+      label: spec.label,
+      placeKey: placeKeyOf(state, spec.at),
+      edge: EDGE_PLACES.has(atId),
+    });
+  }
+  return out;
+}
+
+/** 전략 → 경로 도착점 (경로를 그리지 않으면 null, 야영지 둘레 일이면 '$camp') */
+export function routeTarget(def: ChapterDefinition, policyId: Id, cachePlace?: Id): string | null {
+  const p = def.content.policies.find((x) => x.id === policyId);
+  if (!p) return null;
+  if (p.place) return p.place;
+  if (policyId in ROUTE_BY_POLICY) {
+    const t = ROUTE_BY_POLICY[policyId] ?? null;
+    return t === '$cache' ? (cachePlace ?? null) : t;
+  }
+  return ROUTE_BY_CATEGORY[p.category] ?? null;
+}
