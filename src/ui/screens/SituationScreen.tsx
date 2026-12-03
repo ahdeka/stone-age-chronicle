@@ -1,23 +1,50 @@
-// 월초 상황 화면 (화면 시안 Situation, 2026-11-24 3차 피드백). 스크롤을 허용하는 유일한 진행 화면이다.
-// 순서: 지표 바 → 그림(높이 약 240) → 그림 아래 소식 → 사람들 → 옆줄(시대 목표, 아직 남은 일, 부족의 기록) → 맨 아래 땅.
-// 사람들은 주요 인물 4명과 성인·노인·아이 비율, 일할 사람·아픈 사람·다친 사람 수, 거처만 보인다.
+// 상황 화면 = 명령 화면 (B안 「부족의 땅」, S3-B-c-1: 땅 · 배치 · 패널 틀). docs/plan/s3-ui-b.md §2 · §7.
+// 바탕은 땅 그림(LandMap, 화면 전체), 위에 상단 띠, 왼쪽 기둥(연구 · 세 길 / 불가의 회의 / 이번 계절의 상황),
+// 오른쪽 기둥(명령판 / 큰 버튼). 패널 사이 가운데가 안전 영역이다(표식 · 장소 이름 · 경로 끝점, layout.ts · layout.test.ts).
+// 페이지 스크롤 없음 — 안쪽 스크롤은 상황 글과 탭 판(사람들 · 기록)에만.
+// c-1에서는 명령판이 지금 고른 것을 보여 주는 틀뿐이고, 고르는 일은 큰 버튼이 여는 전략 팝업에서 한다(c-2에서 명령판으로 옮긴다).
 // 부족원 개인 기록(이름·나이·건강)은 엔진에만 둔다 (이름 있는 죽음·부상 서술에 쓴다).
-// 결정은 결정 팝업에서 한다. 월초에는 저절로 열지 않고(2026-11-25 4차 피드백, 설정으로 켤 수 있다)
-// 아래 "전략 정하기" 버튼이 맥박 움직임으로 눈에 띈다.
 
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { band, calendarDate, countBand, foodDays, goalView, monthDef, seasonsLeft, laborUnits, present, personRole, seatRank, totalKg, workingAdults, type ChapterDefinition, type Command, type GameState, type LandIcon } from '../../engine';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  band,
+  calendarDate,
+  countBand,
+  foodDays,
+  goalView,
+  laborUnits,
+  monthDef,
+  personRole,
+  present,
+  researchClosed,
+  seasonsLeft,
+  seatRank,
+  techView,
+  totalKg,
+  workingAdults,
+  type ChapterDefinition,
+  type Command,
+  type GameState,
+  type LandIcon,
+} from '../../engine';
 import type { Translator } from '../../i18n';
 import { Caret } from '../components/bits';
 import { decisionModel, DecisionPopup, hungerNow, turnUseText, winterChip } from '../components/Decision';
 import { ChipView, type Chip } from '../components/DecisionSheet';
-import { Portrait, SceneView } from '../components/SceneView';
+import { Portrait } from '../components/SceneView';
 import { TopBand } from '../b/TopBand';
-import { lineText, personText, personTitledText, shortDateText } from '../format';
+import { LandMap } from '../b/LandMap';
+import { landMarks } from '../b/landMarks';
+import { layoutVars } from '../b/layout';
+import { BigButton, Diamond, Kicker, Medal, Panel, PointDots, Ring } from '../b/parts';
+import { FaceIcon } from '../b/icons';
+import { dateText, lineText, personText, personTitledText, shortDateText } from '../format';
 import { typedLines, typeSchedule, useClock } from '../hooks/useClock';
 import { useInView } from '../hooks/useInView';
 import { useT } from '../i18n';
 import { useMotion } from '../motion';
+import { cellName, cellPct, workDur } from '../techText';
+import c from './command.module.css';
 import v from './situation.module.css';
 import u from '../ui.module.css';
 
@@ -26,6 +53,8 @@ interface Props {
   state: GameState;
   send: (c: Command) => void;
 }
+
+export type SituationTab = 'situation' | 'people' | 'record';
 
 export function SituationScreen({ def, state, send }: Props) {
   const tr = useT();
@@ -39,6 +68,7 @@ export function SituationScreen({ def, state, send }: Props) {
   const newsSeen = useInView(newsRef, state.turn);
   const clock = useClock(sched.end, `brief-${state.turn}`, { hold: !newsSeen });
   const typed = typedLines(news, sched, clock.elapsed, 32 * mul);
+  const [tab, setTab] = useState<SituationTab>('situation');
 
   const model = decisionModel(tr, def, state);
   const [open, setOpen] = useState(false);
@@ -50,46 +80,207 @@ export function SituationScreen({ def, state, send }: Props) {
     }
   }, [clock.done, settings.autoOpenPlan, autoDone, state.turn, model]);
 
+  const season = monthDef(def, state).season;
+  const marks = useMemo(() => landMarks(state, (brief?.news ?? []).map((n) => n.key)), [state, brief]);
+  const seasonTurn = state.work.turn.kind === 'season';
+  const isPolicy = state.step === 'policy';
+
   return (
-    <div className={v.page}>
-      <TopBand def={def} state={state} mode="live" />
-      <div className={v.layout}>
-        <main className={v.main}>
-          <section className={`${v.hero} ${u.in} ${u.d1}`} onClick={clock.skip}>
-            <div className={v.heroScene}>{brief && <SceneView scene={brief.scene} />}</div>
-            <div className={v.heroText}>
-              <span className={u.label}>{tr.t('ui.briefingLabel')}</span>
-              <h1 ref={newsRef} className={`${v.headline} ${u.serif}`}>
-                {brief ? lineText(tr, brief.headline) : ''}
-              </h1>
-              <div className={`${v.news} ${u.serif}`} aria-live="polite">
-                {typed.map((l, i) => (
-                  <p key={i}>
-                    {l.text}
-                    {l.typing && <Caret />}
-                  </p>
-                ))}
-              </div>
-              {/* 화면 읽기 프로그램에는 소식 전체를 바로 준다 */}
-              <div className="visually-hidden">{news.join(' ')}</div>
-              <SituationNotes def={def} state={state} />
+    <div className={c.screen} style={layoutVars()} data-screen="command">
+      <LandMap state={state} season={season} marks={marks} dim={tab !== 'situation'} />
+      <TopBand def={def} state={state} mode="live" tab={{ active: tab, onPick: (id) => setTab(id as SituationTab) }} />
+
+      <div className={c.left}>
+        <ResearchGoals def={def} state={state} />
+        <Council def={def} state={state} />
+        <Panel className={c.brief} label={tr.t(seasonTurn ? 'ui.cmd.brief.season' : 'ui.cmd.brief.month')}>
+          <div className={c.briefScroll} onClick={clock.skip}>
+            <Kicker>{tr.t(seasonTurn ? 'ui.cmd.brief.season' : 'ui.cmd.brief.month')}</Kicker>
+            <h1 ref={newsRef} className={c.headline}>
+              {brief ? lineText(tr, brief.headline) : ''}
+            </h1>
+            <div className={c.news} aria-live="polite">
+              {typed.map((l, i) => (
+                <p key={i}>
+                  {l.text}
+                  {l.typing && <Caret />}
+                </p>
+              ))}
             </div>
-          </section>
-          <PeopleCard def={def} state={state} />
-        </main>
-        <aside className={v.side}>
-          <GoalsCard def={def} state={state} />
-          <MemoryCard def={def} state={state} />
-          <ChronicleCard def={def} state={state} />
-        </aside>
-        <LandCard def={def} state={state} />
+            {/* 화면 읽기 프로그램에는 소식 전체를 바로 준다 */}
+            <div className="visually-hidden">{news.join(' ')}</div>
+          </div>
+        </Panel>
       </div>
-      {model && <DecisionPopup model={model} open={open} setOpen={setOpen} send={send} />}
+
+      <div className={c.right}>
+        <CommandFrame def={def} state={state} />
+        {model && (
+          <BigButton
+            title={isPolicy ? tr.t('ui.bar.open') : tr.t('ui.bar.decide')}
+            sub={isPolicy ? tr.t('ui.cmd.sub', { date: dateText(tr, def, state) }) : tr.t('ui.bar.eventPending')}
+            onClick={() => setOpen(true)}
+          />
+        )}
+      </div>
+
+      <TabSheet id="people" active={tab} label={tr.t('ui.tab.people')}>
+        <PeopleCard def={def} state={state} />
+      </TabSheet>
+      <TabSheet id="record" active={tab} label={tr.t('ui.tab.record')}>
+        <MemoryCard def={def} state={state} />
+        <ChronicleCard def={def} state={state} />
+        <LandCard def={def} state={state} />
+      </TabSheet>
+
+      {model && <DecisionPopup model={model} open={open} setOpen={setOpen} send={send} bar={false} />}
     </div>
   );
 }
 
-/** 소식 아래 칩: 이번 턴 쓰는 양 · 지금 저장분(S1-e), 겨울 준비(S1-d B1), 굶은 날(B7). 누르면 계산 줄 · 규칙 줄 */
+/** 탭 판: 가운데 안전 영역에 겹쳐 뜬다. 고르지 않은 탭도 DOM에 두고 숨긴다(화면 읽기 · 렌더 시험) */
+function TabSheet({ id, active, label, children }: { id: SituationTab; active: SituationTab; label: string; children: ReactNode }) {
+  return (
+    <div className={c.sheet} role="tabpanel" aria-label={label} hidden={active !== id} data-tabpanel={id}>
+      <Panel className={c.sheetPanel}>{children}</Panel>
+    </div>
+  );
+}
+
+/** 왼쪽 위: 연구 다이얼 + 신석기로 가는 세 길 + 남은 기한 */
+function ResearchGoals({ def, state }: { def: ChapterDefinition; state: GameState }) {
+  const tr = useT();
+  const view = techView(def, state);
+  const target = view.research.target;
+  const cell = target && target !== 'rest' ? view.cells.find((x) => x.id === target) : undefined;
+  const pct = cell ? cellPct(cell) : 0;
+  const closed = researchClosed(def, state);
+  const head = closed ? tr.t('ui.cmd.research.closed') : target === 'rest' ? tr.t('ui.cmd.research.rest') : cell ? cellName(tr, cell.id) : tr.t('ui.cmd.research.none');
+  const sub = cell ? tr.t('ui.cmd.research.left', { left: workDur(tr, Math.max(0, cell.work - cell.progress), view.rate, view.turnKind), pct }) : undefined;
+  const goals = goalView(def, state);
+  const left = seasonsLeft(def, state);
+  const year = calendarDate(def, state, def.balance.monthLimit).year;
+  const lastSeason = tr.t(`season.${monthDef(def, state, def.balance.monthLimit).season}`);
+  return (
+    <Panel className={c.research} label={tr.t('ui.cmd.research')}>
+      <div className={c.researchHead}>
+        <Ring pct={pct} size={56} label={tr.t('ui.cmd.research.pct', { pct })}>
+          <FaceIcon name="research" size={20} />
+        </Ring>
+        <div className={c.researchText}>
+          <Kicker>{tr.t(cell ? 'ui.cmd.research.now' : 'ui.cmd.research')}</Kicker>
+          <b className={c.researchName}>{head}</b>
+          {sub && <span className={c.researchSub}>{sub}</span>}
+        </div>
+      </div>
+      <div className={c.goalsHead}>
+        <Kicker>{tr.t('goals.era')}</Kicker>
+        <span className={`${c.deadline} ${left <= 1 ? c.deadlineLast : ''}`} data-seasons-left={left}>
+          {left <= 1 ? tr.t('ui.goal.deadline.last', { year, season: lastSeason }) : tr.t('ui.goal.deadline', { year, season: lastSeason, n: left })}
+        </span>
+      </div>
+      {/* 세 길: 한 줄에 이름 + 다음 점 + 점 셋 (계획 §7). 과제 이름 · 켜진 수와 점마다 이름은 화면 읽기 · 풍선 글로 */}
+      <ul className={c.goals}>
+        {goals.map((g) => {
+          const task = g.points >= 3 ? `${tr.t(`goal.${g.id}.task`)} · ${tr.t('ui.goal.done')}` : tr.t('ui.goal.task', { task: tr.t(`goal.${g.id}.task`), n: g.points });
+          return (
+            <li key={g.id} className={c.goal} title={task}>
+              <span className={c.goalName}>{tr.t(`goal.${g.id}`)}</span>
+              <span className={c.goalNext}>{g.points < 3 ? tr.t(`goal.${g.id}.short.${g.points + 1}`) : ''}</span>
+              <PointDots on={g.points} label={tr.t('ui.goal.points', { n: g.points })} />
+              <span className="visually-hidden">{task}</span>
+              <ol className="visually-hidden">
+                {[1, 2, 3].map((i) => (
+                  <li key={i} {...(i === g.points + 1 ? { 'aria-current': 'step' as const } : {})}>
+                    {tr.t(`goal.${g.id}.short.${i}`)}
+                  </li>
+                ))}
+              </ol>
+            </li>
+          );
+        })}
+      </ul>
+    </Panel>
+  );
+}
+
+/** 불가의 회의: 조언자 넷(자리 순서). 메달을 누르면 그 조언자의 말 */
+function Council({ def, state }: { def: ChapterDefinition; state: GameState }) {
+  const tr = useT();
+  const advisors = present(state)
+    .filter((p) => p.advisor)
+    .sort((a, b) => seatRank(def, a) - seatRank(def, b))
+    .slice(0, 4);
+  const advice = new Map(state.work.advice.map((a) => [a.personId, lineText(tr, a.line)]));
+  const [said, setSaid] = useState<string | null>(null);
+  const line = said ? advice.get(said) : undefined;
+  const who = said ? state.people[said] : undefined;
+  return (
+    <Panel className={c.council} label={tr.t('ui.cmd.council')}>
+      <Kicker>{tr.t('ui.cmd.council')}</Kicker>
+      <div className={c.medals}>
+        {advisors.map((p) => {
+          const role = personRole(def, state, p);
+          const hurt = p.ailments.length > 0;
+          const has = advice.has(p.id);
+          return (
+            <button key={p.id} type="button" className={`${c.medalBtn} ${said === p.id ? c.medalOn : ''}`} onClick={() => setSaid(said === p.id ? null : p.id)} aria-pressed={said === p.id} disabled={!has}>
+              <Medal seat={p.advisor?.seat} size={46} hurt={hurt} say={has} label={personTitledText(tr, state, p, def)}>
+                <Portrait seat={p.advisor?.seat} size={42} ailing={hurt} label="" />
+              </Medal>
+              {/* 이름표 (2026-12-02): 이름을 크게, 그 아래 맡은 일을 작게 한 단어 (자리 데이터) */}
+              <span className={c.medalWho}>
+                <b className={c.medalName}>{personText(tr, state, p, def)}</b>
+                {role && <span className={c.medalRole}>{tr.label(role.role)}</span>}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {line && who && (
+        <p className={c.said}>
+          <b>{personText(tr, state, who, def)}</b> “{line}”
+        </p>
+      )}
+    </Panel>
+  );
+}
+
+/** 오른쪽: 명령판 틀 (c-1). 칸 셋의 머리와 지금 고른 것 · 이번 턴 쓰는 양. 고르기는 전략 팝업(큰 버튼) */
+function CommandFrame({ def, state }: { def: ChapterDefinition; state: GameState }) {
+  const tr = useT();
+  const seasonTurn = state.work.turn.kind === 'season';
+  const view = techView(def, state);
+  const target = view.research.target;
+  const closed = researchClosed(def, state);
+  const research = closed ? tr.t('ui.cmd.research.closed') : target === 'rest' ? tr.t('ui.cmd.research.rest') : target ? cellName(tr, target) : tr.t('ui.cmd.research.none');
+  const rows: { id: string; icon: string; tone: 'growth' | 'accent' | 'water'; label: string; value: string }[] = [
+    { id: 'research', icon: 'research', tone: 'growth', label: tr.t('ui.cmd.research'), value: research },
+    { id: 'food', icon: 'food', tone: 'accent', label: tr.t('ui.cmd.food'), value: tr.t('ui.cmd.pickInPopup') },
+    { id: 'village', icon: 'village', tone: 'water', label: tr.t('ui.cmd.village'), value: tr.t('ui.cmd.pickInPopup') },
+  ];
+  return (
+    <Panel className={c.command} label={tr.t(seasonTurn ? 'ui.cmd.title.season' : 'ui.cmd.title.month')}>
+      <h2 className={c.commandTitle}>{tr.t(seasonTurn ? 'ui.cmd.title.season' : 'ui.cmd.title.month')}</h2>
+      <ul className={c.slots}>
+        {rows.map((r) => (
+          <li key={r.id} className={c.slot} data-slot={r.id}>
+            <Diamond size={40} state="open" tone={r.tone}>
+              <FaceIcon name={r.icon} size={16} />
+            </Diamond>
+            <span className={c.slotText}>
+              <span className={c.slotLabel}>{r.label}</span>
+              <b className={c.slotValue}>{r.value}</b>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <SituationNotes def={def} state={state} />
+    </Panel>
+  );
+}
+
+/** 이번 턴 쓰는 양 · 지금 저장분(S1-e), 겨울 준비(S1-d B1), 굶은 날(B7). 누르면 계산 줄 · 규칙 줄 */
 function SituationNotes({ def, state }: { def: ChapterDefinition; state: GameState }) {
   const tr = useT();
   const chips: Chip[] = [
@@ -105,9 +296,9 @@ function SituationNotes({ def, state }: { def: ChapterDefinition; state: GameSta
     chips.push({ text: tr.t('ui.sit.hunger.now', { n: Math.round(h) }), tone: 'warn', detail: [rule] });
   }
   return (
-    <div className={v.notes} data-situation-notes="">
-      {chips.map((c) => (
-        <ChipView key={c.text} c={c} />
+    <div className={c.notes} data-situation-notes="">
+      {chips.map((x) => (
+        <ChipView key={x.text} c={x} />
       ))}
     </div>
   );
@@ -128,7 +319,7 @@ function LandCard({ def, state }: { def: ChapterDefinition; state: GameState }) 
   const preset = def.presets.find((p) => p.id === state.presetId) ?? def.presets[0]!;
   const land = preset.presentation.land;
   return (
-    <section className={`${u.card} ${v.land} ${u.in} ${u.d4}`}>
+    <section className={c.sheetSection}>
       <div className={v.cardHead}>
         <h2 className={u.h2}>{tr.t(land.title)}</h2>
         <span className={`${u.muted} ${u.small}`}>{tr.t(land.subtitle)}</span>
@@ -153,15 +344,10 @@ function LandCard({ def, state }: { def: ChapterDefinition; state: GameState }) 
   );
 }
 
+/** 사람들 탭: 인구 비율 · 일할 사람 · 아픈 사람 · 거처 · 가죽 */
 function PeopleCard({ def, state }: { def: ChapterDefinition; state: GameState }) {
   const tr = useT();
   const people = present(state);
-  // 자리 정의 순서 (어른 · 사냥 · 씨앗 · 손재주, 2026-12-02). 엔진의 사람 순서(프리셋 줄 순서)는 그대로 둔다
-  const advisors = people
-    .filter((p) => p.advisor)
-    .sort((a, b) => seatRank(def, a) - seatRank(def, b))
-    .slice(0, 4);
-  const advice = new Map(state.work.advice.map((a) => [a.personId, lineText(tr, a.line)]));
   const start = state.work.start;
   const adults = countBand(def, state, 'adult');
   const elders = countBand(def, state, 'elder');
@@ -170,8 +356,14 @@ function PeopleCard({ def, state }: { def: ChapterDefinition; state: GameState }
   const working = (b: 'adult' | 'elder') => people.filter((p) => band(def, state, p) === b && laborUnits(def, state, p) > 0).length;
   // 아픈 사람의 병 이름 (서로 다른 것만)
   const kinds = [...new Set(people.flatMap((p) => p.ailments.map((a) => a.kind)))].map((k) => tr.t(`ailment.${k}`));
+  // 조언자 넷의 건강 · 말 (메달 아래에는 이름과 맡은 일만, 여기에 자세히)
+  const advisors = people
+    .filter((p) => p.advisor)
+    .sort((a, b) => seatRank(def, a) - seatRank(def, b))
+    .slice(0, 4);
+  const advice = new Map(state.work.advice.map((a) => [a.personId, lineText(tr, a.line)]));
   return (
-    <section className={`${u.card} ${u.in} ${u.d2}`}>
+    <section className={c.sheetSection}>
       <div className={v.cardHead}>
         <h2 className={u.h2}>{tr.t('ui.people.title')}</h2>
         <span className={`${u.muted} ${u.small}`}>
@@ -184,36 +376,6 @@ function PeopleCard({ def, state }: { def: ChapterDefinition; state: GameState }
             hides: state.stores.goods['hide'] ?? 0,
           })}
         </span>
-      </div>
-      <div className={v.people}>
-        {advisors.map((p) => {
-          const elder = band(def, state, p) === 'elder';
-          const health = p.ailments.length > 0 ? p.ailments.map((a) => tr.t(`ailment.${a.kind}`)).join(', ') : tr.t('ui.state.healthy');
-          const line = advice.get(p.id);
-          const role = personRole(def, state, p);
-          return (
-            <div key={p.id} className={v.person}>
-              <Portrait seat={p.advisor?.seat} ailing={p.ailments.length > 0} label={personTitledText(tr, state, p, def)} />
-              <div className={v.personText}>
-                {/* 이름표 (2026-12-02): 이름을 크게, 그 아래 맡은 일을 작게 한 단어 (자리 데이터). 곁의 사람은 맡은 일 뒤에 관계 */}
-                <span className={v.personWho}>
-                  <b className={v.personName}>{personText(tr, state, p, def)}</b>
-                  {role && (
-                    <span className={v.personRole}>
-                      {tr.label(role.role)}
-                      {role.note ? ` · ${tr.label(role.note)}` : ''}
-                    </span>
-                  )}
-                </span>
-                <span className={v.personState}>
-                  {elder ? `${tr.t('ui.state.elder')} · ` : ''}
-                  {health}
-                </span>
-                {line && <span className={`${v.personLine} ${u.serif}`}>“{line}”</span>}
-              </div>
-            </div>
-          );
-        })}
       </div>
       <div className={v.mix}>
         <div className={v.mixBar} aria-hidden="true">
@@ -234,47 +396,25 @@ function PeopleCard({ def, state }: { def: ChapterDefinition; state: GameState }
           {kinds.length > 0 && <span className={v.inkWarn}>{tr.t('ui.people.ailments', { n: start.sick + start.injured, what: kinds.join(', ') })}</span>}
         </div>
       </div>
-    </section>
-  );
-}
-
-function GoalsCard({ def, state }: { def: ChapterDefinition; state: GameState }) {
-  const tr = useT();
-  const goals = goalView(def, state);
-  // 세 과제 (§C5.1, S2-b 최소 화면 → S2-c3 최소 개선): 이야기 이름 + "과제 이름 · 켜진 수/3", 점 셋에 짧은 이름, 다음 점 강조.
-  // 위에 남은 기한 한 줄(마지막 계절이면 경고색). 모양 다듬기는 S3
-  const left = seasonsLeft(def, state);
-  const year = calendarDate(def, state, def.balance.monthLimit).year;
-  const season = tr.t(`season.${monthDef(def, state, def.balance.monthLimit).season}`);
-  return (
-    <section className={`${u.cardSm} ${u.in} ${u.d2}`}>
-      <h2 className={u.h2accent}>{tr.t('goals.era')}</h2>
-      <p className={`${v.deadline} ${left <= 1 ? v.deadlineLast : ''}`} data-seasons-left={left}>
-        {left <= 1 ? tr.t('ui.goal.deadline.last', { year, season }) : tr.t('ui.goal.deadline', { year, season, n: left })}
-      </p>
-      {goals.map((g) => (
-        <div key={g.id} className={v.goal}>
-          <div className={v.goalHead}>
-            <b>{tr.t(`goal.${g.id}`)}</b>
-            <span className={`${u.muted} ${u.small}`}>
-              {g.points >= 3 ? `${tr.t(`goal.${g.id}.task`)} · ${tr.t('ui.goal.done')}` : tr.t('ui.goal.task', { task: tr.t(`goal.${g.id}.task`), n: g.points })}
-            </span>
-          </div>
-          <ol className={v.goalPoints} aria-label={tr.t('ui.goal.points', { n: g.points })}>
-            {[1, 2, 3].map((i) => {
-              const on = i <= g.points;
-              const next = i === g.points + 1;
-              return (
-                <li key={i} className={on ? v.pointOn : next ? v.pointNext : v.point} title={tr.t(`goal.${g.id}.point.${i}`)} {...(next ? { 'aria-current': 'step' as const } : {})}>
-                  <span className={on ? v.dotOn : v.dot} aria-hidden="true" />
-                  {tr.t(`goal.${g.id}.short.${i}`)}
-                  {next && <span className="visually-hidden"> ({tr.t('ui.goal.nextMark')})</span>}
-                </li>
-              );
-            })}
-          </ol>
-        </div>
-      ))}
+      <div className={v.people}>
+        {advisors.map((p) => {
+          const elder = band(def, state, p) === 'elder';
+          const health = p.ailments.length > 0 ? p.ailments.map((a) => tr.t(`ailment.${a.kind}`)).join(', ') : tr.t('ui.state.healthy');
+          const line = advice.get(p.id);
+          return (
+            <div key={p.id} className={v.person}>
+              <Portrait seat={p.advisor?.seat} ailing={p.ailments.length > 0} label={personTitledText(tr, state, p, def)} />
+              <div className={v.personText}>
+                <span className={v.personState}>
+                  {personText(tr, state, p, def)} · {elder ? `${tr.t('ui.state.elder')} · ` : ''}
+                  {health}
+                </span>
+                {line && <span className={`${v.personLine} ${u.serif}`}>“{line}”</span>}
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </section>
   );
 }
@@ -283,15 +423,15 @@ function GoalsCard({ def, state }: { def: ChapterDefinition; state: GameState })
 export function memoryItems(tr: Translator, def: ChapterDefinition, state: GameState): string[] {
   const stale = def.balance.cache.staleAfterMonths;
   const items: string[] = [];
-  for (const c of state.caches) {
+  for (const x of state.caches) {
     items.push(
-      state.month - c.checkedMonth < stale
-        ? tr.t('brief.cache.known', { place: tr.t(`place.${c.place}`), kg: Math.round(totalKg(c.lots)) })
-        : tr.t('brief.cache.unknown', { place: tr.t(`place.${c.place}`) }),
+      state.month - x.checkedMonth < stale
+        ? tr.t('brief.cache.known', { place: tr.t(`place.${x.place}`), kg: Math.round(totalKg(x.lots)) })
+        : tr.t('brief.cache.unknown', { place: tr.t(`place.${x.place}`) }),
     );
   }
   for (const x of state.scheduled) if (tr.has(`event.${x.event}.memo`)) items.push(tr.t(`event.${x.event}.memo`));
-  for (const c of state.clues) items.push(tr.t(`clue.${c.id}`));
+  for (const x of state.clues) items.push(tr.t(`clue.${x.id}`));
   return items;
 }
 
@@ -299,7 +439,7 @@ function MemoryCard({ def, state }: { def: ChapterDefinition; state: GameState }
   const tr = useT();
   const items = memoryItems(tr, def, state);
   return (
-    <section className={`${u.cardSm} ${u.in} ${u.d3}`}>
+    <section className={c.sheetSection}>
       <h2 className={u.h2accent}>{tr.t('ui.memory')}</h2>
       {items.length === 0 ? (
         <p className={`${v.memoryEmpty} ${u.muted}`}>{tr.t('ui.memory.empty')}</p>
@@ -318,11 +458,11 @@ function ChronicleCard({ def, state }: { def: ChapterDefinition; state: GameStat
   const tr = useT();
   const entries = state.chronicle.slice(-4).reverse();
   return (
-    <section className={`${u.cardSm} ${u.in} ${u.d4}`}>
+    <section className={c.sheetSection}>
       <h2 className={u.h2accent}>{tr.t('ui.chronicle')}</h2>
-      {entries.map((c, i) => (
+      {entries.map((x, i) => (
         <p key={i} className={`${v.chron} ${u.serif}`}>
-          <span className={v.chronMonth}>{tr.t('ui.chronicle.month', { date: shortDateText(tr, def, state, c.month) })}</span> {lineText(tr, c)}
+          <span className={v.chronMonth}>{tr.t('ui.chronicle.month', { date: shortDateText(tr, def, state, x.month) })}</span> {lineText(tr, x)}
         </p>
       ))}
     </section>

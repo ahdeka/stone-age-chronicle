@@ -13,6 +13,7 @@ import { LAND_PALETTES, LAND_VARS } from '../../assets/land/palette';
 import { I18nProvider } from '../i18n';
 import { LandMap, landStyle, svgInner } from './LandMap';
 import {
+  CAMP_NEAR,
   EDGE_PLACES,
   LAND_POINTS,
   NEWS_MARKS,
@@ -68,7 +69,7 @@ describe('땅 그림 연결표', () => {
     for (const [k, s] of Object.entries(NEWS_MARKS)) {
       expect(keys.has(k), k).toBe(true);
       expect(ko[s.label], s.label).toBeDefined();
-      expect(s.at === '$camp' || LAND_POINTS[s.at] !== undefined, s.at).toBe(true);
+      expect(s.at === '$camp' || s.at === '$near' || LAND_POINTS[s.at] !== undefined, s.at).toBe(true);
     }
   });
 
@@ -110,7 +111,8 @@ describe('땅 위 표식', () => {
     expect(tent.at).toBe('river_bend');
     const cave = landMarks({ ...s, campPlace: 'north_cave' }, ['news.wolves.near'])[0]!;
     expect(cave.at).toBe('north_cave');
-    expect(cave.x).toBe(LAND_POINTS.north_cave!.x - 150);
+    expect(cave.x).toBe(CAMP_NEAR.north_cave!.x);
+    expect(tent.x).toBe(CAMP_NEAR.river_bend!.x);
   });
 
   it('장소 없는 소식은 표식이 없고, 같은 자리의 표식은 아래로 쌓인다', () => {
@@ -148,11 +150,12 @@ describe('땅 그림 파일 · 매니페스트', () => {
   });
 
   it('SVG 파일: 좌표계와 크기 (바탕 70KB · 덧층 16KB · 야영지 8KB 안), 계절 색을 받는 class는 모두 CSS 규칙이 있다', () => {
-    const fixed = new Set(['l-vig', 'l-grain', 'l-glow', 'l-tent-door', 'l-fire', 'l-fire-core', 'l-cave-mouth']);
+    const fixed = new Set(['l-vig', 'l-grain', 'l-glow', 'l-tent-door', 'l-fire', 'l-fire-core', 'l-cave-mouth', 'l-cave-light']);
     const files: [string, number, string][] = [
       ['map.base', 70_000, '0 0 1600 1000'],
       ['map.snow', 16_000, '0 0 1600 1000'],
       ['map.camp.tent', 8_000, '-240 -240 480 480'],
+      ['map.camp.rock_cave', 8_000, '-240 -240 480 480'],
     ];
     for (const [id, max, vb] of files) {
       const a = landManifest[id as (typeof LAND_ID_LIST)[number]];

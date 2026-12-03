@@ -12,14 +12,29 @@ import { GameView } from './screens/GameView';
 import { IntroScreen } from './screens/IntroScreen';
 import { TitleScreen } from './screens/TitleScreen';
 import { LandGallery, PortraitGallery } from './dev/LandGallery';
+import { measureLater } from './dev/measure';
 import { autosave, clearAutosave, loadAutosave } from './storage';
 import { applyTheme } from './theme/applyTheme';
 
 type Screen = 'title' | 'intro' | 'game';
 
+/** 개발 모드에서만: ?go=1이면 시작 화면 · 서막을 건너뛰고 ?preset(없으면 보이는 시작)으로 바로 게임 (캡처용, S3-B-c-1) */
+function devQuickStart(): GameState | null {
+  if (!import.meta.env.DEV) return null;
+  const q = new URLSearchParams(window.location.search);
+  if (q.get('go') !== '1') return null;
+  const def = getChapter(DEFAULT_CHAPTER)!.definition;
+  const preset = def.presets.find((p) => p.id === q.get('preset')) ?? def.presets.find((p) => !p.hidden) ?? def.presets[0]!;
+  return createGame(def, { seed: q.get('seed') ?? 'dev', presetId: preset.id });
+}
+
 export function App() {
-  const [state, setState] = useState<GameState | null>(null);
-  const [screen, setScreen] = useState<Screen>('title');
+  const [state, setState] = useState<GameState | null>(devQuickStart);
+  const [screen, setScreen] = useState<Screen>(() => (state ? 'game' : 'title'));
+  // 개발 모드에서만: ?measure=1이면 그린 뒤 화면을 재서 DOM에 남긴다 (tools/probe/capture.ts --measure)
+  useEffect(() => {
+    if (import.meta.env.DEV && new URLSearchParams(window.location.search).get('measure') === '1') measureLater();
+  }, []);
   const [saved, setSaved] = useState<GameState | null>(() => loadAutosave());
 
   const chapterId = state?.chapterId ?? saved?.chapterId ?? DEFAULT_CHAPTER;

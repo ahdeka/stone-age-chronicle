@@ -1,8 +1,9 @@
 // 땅 위 표식 연결표 (S3-B-b, docs/plan/s3-ui-b.md §5). UI 쪽 데이터 — 엔진 · 콘텐츠는 바꾸지 않는다.
 // 장소 id는 엔진의 장소 id 그대로(ch1 world.ts). `@`로 시작하는 것은 땅 그림 위의 닻(장소가 아닌 점),
 // `$camp`는 지금 야영지(state.campPlace — 시작 river_bend, 굴로 옮기면 north_cave).
-// 좌표는 땅 그림 좌표계 1600×1000 (tools/land/genLand.ts와 맞춤). 화면을 채우며 위아래가 잘리므로(1366×650에서 y 약 120~880만 보임)
-// 표식 자리는 y 190~800 안에 둔다.
+// 좌표는 땅 그림 좌표계 1600×1000 (tools/land/genLand.ts와 맞춤).
+// 자리는 상황 화면의 안전 영역(상단 띠 · 왼쪽 기둥 · 오른쪽 명령판을 뺀 곳, src/ui/b/layout.ts)에 들어오게 정했다(S3-B-c-1):
+// 1366×650에서 표식 가운데는 땅 x 534~965 · y 226~779. 시험 src/ui/b/layout.test.ts가 두 화면 크기에서 확인한다.
 
 import type { ChapterDefinition, GameState, Id } from '../../engine';
 
@@ -16,50 +17,60 @@ export interface Pt {
 
 /** 장소 · 닻의 자리 */
 export const LAND_POINTS: Record<string, Pt> = {
-  river_bend: { x: 700, y: 420 },
-  north_forest: { x: 400, y: 240 },
-  north_cave: { x: 560, y: 190 },
-  east_steppe: { x: 1250, y: 560 },
-  reindeer_ford: { x: 1080, y: 300 },
-  south_marsh: { x: 470, y: 800 },
-  /** 갈대호수는 땅 그림 밖 — 오른쪽 가장자리 표식 (자리 = 표식의 오른쪽 끝) */
-  reed_lake: { x: 1590, y: 780 },
+  river_bend: { x: 690, y: 470 },
+  north_forest: { x: 780, y: 290 },
+  north_cave: { x: 560, y: 290 },
+  east_steppe: { x: 920, y: 590 },
+  reindeer_ford: { x: 940, y: 330 },
+  south_marsh: { x: 600, y: 740 },
+  /** 갈대호수는 땅 그림 밖 — 오른쪽 가장자리 쪽 표식 (자리 = 표식의 오른쪽 끝) */
+  reed_lake: { x: 1085, y: 770 },
   /** 강 (야영지 옆 물줄기 위) */
-  '@river': { x: 860, y: 405 },
+  '@river': { x: 860, y: 440 },
   /** 올가미 자리 (야영지 가까운 숲 가장자리) */
-  '@snare': { x: 600, y: 300 },
+  '@snare': { x: 580, y: 370 },
 };
 
-/** 땅 그림 밖에 있는 장소 (가장자리 표식) */
+/** 야영지 가까이 (늑대처럼 야영지 둘레에 붙는 표식). 거처마다 천막 · 굴 그림과 이름을 피한 자리 */
+export const CAMP_NEAR: Record<string, Pt> = {
+  river_bend: { x: 540, y: 430 },
+  north_cave: { x: 700, y: 420 },
+};
+
+/** 진행 중 무리 글: 도착점 위 (땅 단위). 가장자리 장소면 왼쪽으로 비켜 화면 안에 */
+export const PARTY_DY = -56;
+export const PARTY_EDGE_DX = -150;
+
+/** 야영지 이름 글자의 자리: 야영지 아래 (땅 단위) */
+export const CAMP_NAME_DY = 74;
+
+/** 땅 밖에 있는 장소 (가장자리 쪽 표식) */
 export const EDGE_PLACES: ReadonlySet<string> = new Set(['reed_lake']);
 
 /** 넓은 땅 이름 (흐린 글자, 표식과 겹치지 않는 자리) — 글자 키 */
 export const REGION_LABELS: { key: string; x: number; y: number; rotate?: number }[] = [
-  { key: 'place.north_forest', x: 190, y: 300 },
-  { key: 'place.east_steppe', x: 1330, y: 720 },
-  { key: 'place.south_marsh', x: 220, y: 850 },
-  { key: 'ui.land.river', x: 1000, y: 380, rotate: -30 },
+  { key: 'place.north_forest', x: 740, y: 225 },
+  { key: 'place.east_steppe', x: 920, y: 700 },
+  { key: 'place.south_marsh', x: 600, y: 690 },
+  { key: 'ui.land.river', x: 480, y: 610, rotate: -8 },
 ];
 
 export type MarkTone = 'danger' | 'info' | 'memory' | 'guest';
 
 export interface MarkSpec {
-  /** 장소 id · 닻 · $camp */
+  /** 장소 id · 닻 · $camp(야영지) · $near(야영지 가까이, CAMP_NEAR) */
   at: string;
   icon: string;
   tone: MarkTone;
   /** 표식 글자 (ui.land.mark.*) */
   label: string;
-  /** 같은 자리에서 비켜 놓기 */
-  dx?: number;
-  dy?: number;
 }
 
 /** 소식 키 → 표식. 장소가 없는 소식은 NEWS_NO_MARK에 (모든 소식 키는 둘 중 하나에 — 시험) */
 export const NEWS_MARKS: Record<string, MarkSpec> = {
   'news.bear.awake': { at: 'north_forest', icon: 'bear', tone: 'danger', label: 'ui.land.mark.bear_awake' },
   'news.bear.denning': { at: 'north_cave', icon: 'bear', tone: 'info', label: 'ui.land.mark.bear_den' },
-  'news.wolves.near': { at: '$camp', icon: 'wolf', tone: 'danger', label: 'ui.land.mark.wolves', dx: -150, dy: -40 },
+  'news.wolves.near': { at: '$near', icon: 'wolf', tone: 'danger', label: 'ui.land.mark.wolves' },
   'news.reindeer.migrating': { at: 'east_steppe', icon: 'reindeer', tone: 'info', label: 'ui.land.mark.reindeer' },
   'news.reindeer.north': { at: 'reindeer_ford', icon: 'reindeer', tone: 'info', label: 'ui.land.mark.reindeer_north' },
   'news.thaw': { at: '@river', icon: 'fish', tone: 'info', label: 'ui.land.mark.fish' },
@@ -129,8 +140,9 @@ export interface LandMark {
   edge: boolean;
 }
 
-/** 자리 → 좌표 ($camp는 야영지) */
+/** 자리 → 좌표 ($camp는 야영지, $near는 야영지 가까이) */
 export function pointOf(state: GameState, at: string): Pt {
+  if (at === '$near') return CAMP_NEAR[state.campPlace] ?? CAMP_NEAR.river_bend!;
   const id = at === '$camp' ? state.campPlace : at;
   return LAND_POINTS[id] ?? LAND_POINTS[state.campPlace] ?? LAND_POINTS.river_bend!;
 }
@@ -138,13 +150,15 @@ export function pointOf(state: GameState, at: string): Pt {
 function placeKeyOf(state: GameState, at: string): string {
   if (at === '@river') return 'ui.land.river';
   if (at.startsWith('@')) return `place.${state.campPlace}`;
-  return `place.${at === '$camp' ? state.campPlace : at}`;
+  return `place.${at === '$camp' || at === '$near' ? state.campPlace : at}`;
 }
 
 /** 같은 자리 표식끼리 세로 간격 (원 44 + 글 한 줄이 1366×650에서 겹치지 않는 값) */
 export const MARK_STACK = 95;
+/** 이 높이(땅 y)보다 아래 자리는 위로 쌓는다 (안전 영역 밖으로 나가지 않게) */
+export const STACK_FLIP_Y = 500;
 
-/** 이번 턴 땅 위 표식: 소식 + 묻어 둔 고기 + 기다리는 손님. 같은 자리에 여럿이면 아래로 쌓는다 */
+/** 이번 턴 땅 위 표식: 소식 + 묻어 둔 고기 + 기다리는 손님. 같은 자리에 여럿이면 쌓는다(위쪽 자리는 아래로, 아래쪽 자리는 위로) */
 export function landMarks(state: GameState, newsKeys: readonly string[]): LandMark[] {
   const specs: { id: string; spec: MarkSpec }[] = [];
   for (const k of newsKeys) {
@@ -163,15 +177,15 @@ export function landMarks(state: GameState, newsKeys: readonly string[]): LandMa
     if (seen.has(id)) continue;
     seen.add(id);
     const p = pointOf(state, spec.at);
-    const key = `${p.x},${p.y},${spec.dx ?? 0},${spec.dy ?? 0}`;
+    const key = `${p.x},${p.y}`;
     const n = perPoint.get(key) ?? 0;
     perPoint.set(key, n + 1);
-    const atId = spec.at === '$camp' ? state.campPlace : spec.at;
+    const atId = spec.at === '$camp' || spec.at === '$near' ? state.campPlace : spec.at;
     out.push({
       id,
       at: atId,
-      x: p.x + (spec.dx ?? 0),
-      y: p.y + (spec.dy ?? 0) + n * MARK_STACK,
+      x: p.x,
+      y: p.y + n * MARK_STACK * (p.y > STACK_FLIP_Y ? -1 : 1),
       icon: spec.icon,
       tone: spec.tone,
       label: spec.label,

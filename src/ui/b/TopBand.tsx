@@ -1,6 +1,6 @@
 // 공통 상단 띠 (B안, S3-B-a): 높이 약 54. 예전 지표 바(StatusBar)를 대신한다.
 // 왼쪽: 문장 + 부족 이름 + 시대 · 사회 규모 | 자원(아이콘 + 값): 사람(일손) · 식량(며칠 먼저, kg 작게) · 장작(한겨울 기준 며칠) · 가죽 · 결속(말)
-// | 탭(상황 · 발전 나무 — 사람들 · 기록은 c 단계) | 오른쪽: 날짜 + 날씨 · 남은 계절 · 계절 바퀴 · 설정.
+// | 탭(상황 · 사람들 · 기록 · 발전 나무 — 사람들 · 기록은 상황 화면이 tab으로 넘길 때만, S3-B-c-1) | 오른쪽: 날짜 + 날씨 · 남은 계절 · 계절 바퀴 · 설정.
 // - live: 지금 값 (상황 화면)
 // - start: 턴 초 기준으로 고정 (진행 화면, 순마다 갱신하지 않는다). 가죽은 턴 초 값이 없어 보이지 않는다
 // - result: 결과 화면. 새 값 옆에 턴 초 대비 증감
@@ -26,6 +26,8 @@ interface Props {
   children?: ReactNode;
   /** 발전 나무 판이 열려 있다 (탭 "발전 나무"가 고른 것) */
   treeOn?: boolean;
+  /** 상황 화면의 탭 (사람들 · 기록). 주면 탭 둘이 더 생긴다 */
+  tab?: { active: string; onPick: (id: string) => void };
 }
 
 const num = (n: number) => Math.round(n).toLocaleString('ko-KR');
@@ -47,7 +49,7 @@ export function firewoodWinterDays(def: ChapterDefinition, state: GameState, kg:
   return perDay > 0 ? Math.floor(kg / perDay) : undefined;
 }
 
-export function TopBand({ def, state, mode, children, treeOn = false }: Props) {
+export function TopBand({ def, state, mode, children, treeOn = false, tab }: Props) {
   const tr = useT();
   const tree = useTree();
   const now = monthStartOf(def, state);
@@ -66,6 +68,7 @@ export function TopBand({ def, state, mode, children, treeOn = false }: Props) {
   const cells = techView(def, state);
   const tabs = [
     { id: 'situation', label: tr.t('ui.tab.situation') },
+    ...(tab ? [{ id: 'people', label: tr.t('ui.tab.people') }, { id: 'record', label: tr.t('ui.tab.record') }] : []),
     { id: 'tree', label: tr.t('ui.tab.tree'), extra: tr.t('ui.tree.count', { done: cells.done, total: cells.total }), title: tr.t('ui.tree.keys') },
   ];
 
@@ -116,8 +119,15 @@ export function TopBand({ def, state, mode, children, treeOn = false }: Props) {
             <Tabs
               label={tr.t('ui.band.tabs')}
               items={tabs}
-              active={treeOn ? 'tree' : 'situation'}
-              onPick={(id) => (id === 'tree' ? (treeOn ? undefined : tree.open(undefined, state.step === 'policy')) : tree.close())}
+              active={treeOn ? 'tree' : (tab?.active ?? 'situation')}
+              onPick={(id) => {
+                if (id === 'tree') {
+                  if (!treeOn) tree.open(undefined, state.step === 'policy');
+                  return;
+                }
+                tree.close();
+                tab?.onPick(id);
+              }}
             />
           ))}
       </div>

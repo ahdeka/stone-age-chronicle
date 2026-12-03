@@ -28,6 +28,7 @@ export function DebugPanel({ def, state, onChange }: { def: ChapterDefinition; s
 
   return (
     <details
+      data-measure-skip=""
       style={{
         position: 'fixed',
         left: 12,

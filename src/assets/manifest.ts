@@ -9,6 +9,7 @@ import { LAND_PALETTES, type LandPalette } from './land/palette';
 import landBase from './land/land.base.svg?raw';
 import landSnow from './land/land.snow.svg?raw';
 import landCampTent from './land/land.camp.tent.svg?raw';
+import landCampCave from './land/land.camp.cave.svg?raw';
 import type { LandId, SceneId } from './sceneIds';
 
 export type LayerKind = 'bg' | 'ground' | 'subject' | 'overlay' | 'portrait';
@@ -85,7 +86,7 @@ export const manifest: Record<SceneId, SceneAsset> & Record<string, SceneAsset |
 /**
  * 땅 그림 (S3-B-b, docs/plan/s3-ui-b.md §4). SVG 파일은 글자 그대로(raw) 읽어 화면 SVG 안에 넣는다 —
  * 계절 색(CSS 변수)이 그림 속 면까지 닿게 하려고. 래스터로 바꿀 때는 { kind: 'map', image: '<파일>' }로.
- * 야영지 그림은 자기 좌표계(가운데 0,0)라 LandMap이 야영지 자리로 옮긴다. 아직 그리지 않은 거처는 천막을 가리킨다.
+ * 야영지 그림은 자기 좌표계(가운데 0,0)라 LandMap이 야영지 자리로 옮긴다. 바위굴은 천막 없이 입구 불빛만(S3-B-c-1), 움집 · 마을은 아직 천막을 가리킨다(S4a).
  */
 export type LandAsset = { kind: 'map'; svg: string } | { kind: 'map'; image: string } | { kind: 'palette'; vars: LandPalette };
 
@@ -93,7 +94,7 @@ export const landManifest: Record<LandId, LandAsset> = {
   'map.base': { kind: 'map', svg: landBase },
   'map.snow': { kind: 'map', svg: landSnow },
   'map.camp.tent': { kind: 'map', svg: landCampTent },
-  'map.camp.rock_cave': { kind: 'map', svg: landCampTent },
+  'map.camp.rock_cave': { kind: 'map', svg: landCampCave },
   'map.camp.pit_house': { kind: 'map', svg: landCampTent },
   'map.camp.village': { kind: 'map', svg: landCampTent },
   'map.season.spring': { kind: 'palette', vars: LAND_PALETTES.spring },

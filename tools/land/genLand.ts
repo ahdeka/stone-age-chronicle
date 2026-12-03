@@ -65,18 +65,21 @@ const ell = (x: number, y: number, rx: number, ry: number) => `M${n1(x - rx)} ${
 const circ = (x: number, y: number, rad: number) => ell(x, y, rad, rad);
 const polyD = (pts: P[]) =>`M${pts.map(([x, y]) => `${x} ${y}`).join(' L')}Z`;
 
-// ── 땅의 뼈대 (LAND_POINTS와 맞춤: 야영지 700,420 · 강 860,400 · 숲 400,240 · 굴 560,190 · 초원 1250,560 · 여울 1080,300 · 늪 470,800 — 1366×650에서 위아래가 잘려도 보이게 y 190~800 안) ──
+// ── 땅의 뼈대 (S3-B-c-1: 상황 화면의 패널 사이 안전 영역에 맞춤 — 1366×650에서 표식 가운데는 x 534~965 · y 226~779 안.
+//    야영지 690,470 · 강 860,440 · 여울 940,330 · 숲 780,290 · 굴 560,290 · 초원 920,590 · 늪 600,740, src/ui/b/landMarks.ts LAND_POINTS) ──
 
-/** 잿빛강: 북동쪽 산에서 내려와 여울(1080,300)을 지나 야영지 남쪽으로 굽어 서쪽으로 */
-const RIVER: P[] = [[1330, -20], [1250, 90], [1160, 200], [1080, 300], [960, 360], [860, 405], [770, 470], [640, 530], [470, 600], [280, 660], [100, 700], [-20, 715]];
+/** 잿빛강: 북동쪽 산에서 내려와 여울(940,330)을 지나 야영지 남쪽으로 굽어 서쪽으로 */
+const RIVER: P[] = [[1250, -20], [1170, 60], [1060, 170], [990, 250], [940, 330], [890, 400], [860, 440], [800, 510], [700, 560], [560, 595], [380, 620], [180, 640], [-20, 655]];
 /** 북쪽 소나무 숲 */
-const FOREST: P[] = [[-10, -10], [1130, -10], [1090, 90], [990, 170], [860, 230], [720, 265], [560, 270], [420, 300], [270, 345], [130, 385], [-10, 380]];
+const FOREST: P[] = [[-10, -10], [1060, -10], [1000, 110], [920, 210], [840, 300], [740, 350], [620, 370], [480, 390], [330, 420], [160, 450], [-10, 460]];
 /** 바위굴 둘레의 빈터 (나무를 심지 않음) */
-const CAVE: P = [560, 190];
+const CAVE: P = [560, 290];
+/** 야영지 (강 굽이) */
+const CAMP: P = [690, 470];
 /** 동쪽 초원 */
-const STEPPE: P[] = [[1010, 340], [1150, 260], [1340, 215], [1610, 190], [1610, 1010], [1110, 1010], [1010, 880], [975, 700], [960, 520]];
+const STEPPE: P[] = [[960, 400], [1060, 300], [1200, 240], [1400, 200], [1610, 180], [1610, 1010], [1010, 1010], [900, 860], [860, 700], [880, 560], [920, 470]];
 /** 남쪽 늪지 */
-const MARSH: P[] = [[-10, 770], [200, 720], [420, 755], [620, 800], [780, 850], [930, 890], [1080, 880], [1110, 1010], [-10, 1010]];
+const MARSH: P[] = [[-10, 720], [200, 705], [420, 700], [620, 705], [760, 750], [880, 820], [980, 900], [1000, 1010], [-10, 1010]];
 
 const els: string[] = [];
 const add = (s: string) => els.push(s);
@@ -101,7 +104,7 @@ const stones: string[] = [];
 const darkStones: string[] = [];
 for (let i = 0; i < 150; i++) {
   const p: P = [rand(20, W - 20), rand(150, H - 20)];
-  if (inPoly(p, FOREST) || inPoly(p, MARSH) || distLine(p, RIVER) < 70 || Math.hypot(p[0] - 700, p[1] - 420) < 110) continue;
+  if (inPoly(p, FOREST) || inPoly(p, MARSH) || distLine(p, RIVER) < 70 || Math.hypot(p[0] - CAMP[0], p[1] - CAMP[1]) < 110) continue;
   const big = r() < 0.25;
   (big ? darkStones : stones).push(ell(Math.round(p[0]), Math.round(p[1]), n1(big ? rand(5, 9) : rand(3, 7)), 2));
 }
@@ -110,19 +113,19 @@ add(`<path class="l-stone-dark" d="${darkStones.join('')}" fill="#1a160f"/>`);
 
 // 초원 풀 (가는 줄)
 for (let i = 0; i < 70; i++) {
-  const p: P = [rand(1000, W - 10), rand(260, H - 10)];
+  const p: P = [rand(860, W - 10), rand(200, H - 10)];
   if (!inPoly(p, STEPPE) || distLine(p, RIVER) < 60) continue;
   add(`<rect class="l-grass" x="${Math.round(p[0])}" y="${Math.round(p[1])}" width="2" height="${Math.round(rand(5, 10))}" fill="#4a4236"/>`);
 }
 
 // 늪 웅덩이와 갈대
 for (let i = 0; i < 26; i++) {
-  const p: P = [rand(40, 1060), rand(790, 975)];
+  const p: P = [rand(40, 1000), rand(720, 975)];
   if (!inPoly(p, MARSH)) continue;
   add(`<ellipse class="l-pool" cx="${Math.round(p[0])}" cy="${Math.round(p[1])}" rx="${Math.round(rand(16, 42))}" ry="${Math.round(rand(5, 12))}" fill="#2b3a3f" opacity=".9"/>`);
 }
 for (let i = 0; i < 90; i++) {
-  const p: P = [rand(20, 1080), rand(770, 990)];
+  const p: P = [rand(20, 1000), rand(700, 990)];
   if (!inPoly(p, MARSH)) continue;
   add(`<rect class="l-reed" x="${Math.round(p[0])}" y="${Math.round(p[1])}" width="2" height="${Math.round(rand(6, 12))}" fill="#3e4a37"/>`);
 }
@@ -142,13 +145,13 @@ const leafFill = ['#1f261b', '#232a1e', '#273020'];
 const BANDS = 8;
 const trees: { x: number; y: number; rad: number; k: number }[] = [];
 for (let i = 0; i < 900; i++) {
-  const p: P = [rand(-10, 1130), rand(-10, 390)];
+  const p: P = [rand(-10, 1060), rand(-10, 470)];
   if (!inPoly(p, FOREST)) continue;
   if (Math.hypot(p[0] - CAVE[0], (p[1] - CAVE[1] - 14) * 1.6) < 92) continue;
   trees.push({ x: Math.round(p[0]), y: Math.round(p[1]), rad: Math.round(rand(9, 14)), k: Math.floor(r() * 3) });
 }
 for (let b = 0; b < BANDS; b++) {
-  const band = trees.filter((t) => Math.min(BANDS - 1, Math.floor(((t.y + 10) / 400) * BANDS)) === b);
+  const band = trees.filter((t) => Math.min(BANDS - 1, Math.floor(((t.y + 10) / 480) * BANDS)) === b);
   if (band.length === 0) continue;
   // 잎 덩이 모양은 한 번만 적고(defs, 색 없음), 그림자는 같은 모양을 옮겨 쓴다(<use>, 색은 use에서 물려받음)
   const ids: { id: string; k: number }[] = [];
@@ -171,11 +174,11 @@ add(`<path class="l-water-hi" d="${riverD}" fill="none" stroke="#334650" stroke-
 
 // 여울: 강을 가로지르는 디딤돌
 for (const [dx, dy] of [[-30, -40], [-15, -20], [0, 0], [14, 20], [28, 40]] as P[]) {
-  add(`<ellipse class="l-ford" cx="${1080 + dx}" cy="${300 + dy}" rx="11" ry="6" fill="#4a443a"/>`);
+  add(`<ellipse class="l-ford" cx="${940 + dx}" cy="${330 + dy}" rx="11" ry="6" fill="#4a443a"/>`);
 }
 
 // 얼음 조각 (봄에만 보임 — 다른 계절은 CSS가 불투명도를 0으로)
-for (const [x, y, k] of [[1215, 120, 0.8], [1160, 190, 0.9], [1095, 250, 0.7], [1010, 330, 0.8], [1260, 60, 0.7], [905, 385, 0.7]] as [number, number, number][]) {
+for (const [x, y, k] of [[1180, 50, 0.8], [1110, 125, 0.9], [1040, 195, 0.7], [985, 265, 0.8], [1215, 10, 0.7], [895, 405, 0.7]] as [number, number, number][]) {
   add(`<polygon class="l-floe" transform="translate(${x} ${y}) scale(${k})" points="-22,-6 14,-12 24,4 -6,12" fill="#d8d2c4" opacity=".55"/>`);
 }
 
@@ -201,6 +204,15 @@ camp.push(`<path class="l-fire" d="M-9 42 Q-11 22 0 6 Q5 18 12 22 Q15 32 10 42Z"
 camp.push(`<path class="l-fire-core" d="M-3 42 Q-3 32 2 24 Q6 32 6 42Z" fill="#fbe2b8"/>`);
 writeFileSync(join(OUT, 'land.camp.tent.svg'), svg('-240 -240 480 480', camp));
 
+// ── 바위굴 야영지 (S3-B-c-1): 천막 없이 굴 입구의 불빛만. 가운데 0,0 = 굴 자리(CAVE), 입구는 바탕 그림의 굴 입구(+3, +10 둘레) ──
+const cave: string[] = [];
+cave.push(`<defs><radialGradient id="land-cave-glow"><stop offset="0%" stop-color="#e0a15a" stop-opacity=".38"/><stop offset="55%" stop-color="#e0a15a" stop-opacity=".10"/><stop offset="100%" stop-color="#e0a15a" stop-opacity="0"/></radialGradient></defs>`);
+cave.push(`<circle class="l-glow" cx="3" cy="16" r="150" fill="url(#land-cave-glow)"/>`);
+cave.push(`<path class="l-cave-light" d="M-14 20 Q-12 -2 3 -6 Q18 -2 20 20Z" fill="#7a4a22" opacity=".85"/>`);
+cave.push(`<path class="l-fire" d="M-5 22 Q-6 10 1 1 Q4 8 8 10 Q10 16 7 22Z" fill="#f0b36a"/>`);
+cave.push(`<path class="l-fire-core" d="M-1 22 Q-1 16 2 12 Q5 16 4 22Z" fill="#fbe2b8"/>`);
+writeFileSync(join(OUT, 'land.camp.cave.svg'), svg('-240 -240 480 480', cave));
+
 // ── 겨울 덧층: 눈 점 ──
 // 불투명도 셋으로 묶어 path 셋
 const dots: string[][] = [[], [], []];
@@ -208,4 +220,4 @@ for (let i = 0; i < 220; i++) dots[Math.floor(r() * 3)]!.push(circ(Math.round(ra
 const snow = dots.map((d, i) => `<path class="l-snowdot" d="${d.join('')}" fill="#e8e4dc" opacity="${[0.28, 0.42, 0.6][i]}"/>`);
 writeFileSync(join(OUT, 'land.snow.svg'), svg(`0 0 ${W} ${H}`, snow));
 
-console.log('땅 그림 3개를 만들었다:', OUT);
+console.log('땅 그림 4개를 만들었다:', OUT);

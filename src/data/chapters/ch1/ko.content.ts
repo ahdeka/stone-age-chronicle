@@ -78,6 +78,12 @@ export const ch1ContentKo: Record<string, string> = {
   'preset.rokan_demand.intro.3': '남은 식량은 {days:days}. 로칸이 할 말이 있다고 한다.',
   'preset.rokan_demand.intro.4': '당신은 {tribe}의 족장이다.',
   'preset.rokan_demand.tagline': '개발용: 로칸 1-A 첫 장면(요구)이 이번 계절에',
+  'preset.year2_cave.intro.1': '두 번째 봄이다. 부족은 북쪽 숲의 바위굴에서 겨울을 났다.',
+  'preset.year2_cave.intro.2': '굴 하나에 {pop}명. 입구의 불은 꺼지지 않았다.',
+  'preset.year2_cave.intro.3': '남은 식량은 {days:days}. 강은 멀어졌지만 바람은 막힌다.',
+  'preset.year2_cave.intro.4': '당신은 {tribe}의 족장이다.',
+  'preset.year2_cave.tagline': '개발용: 바위굴에 사는 2년차 봄 (땅 그림의 굴 야영지)',
+  'preset.year2_cave.chronicle': '두 번째 봄, {tribe} {pop}명은 바위굴 입구의 불가에 모여 있었다.',
   'preset.rokan_demand.chronicle': '두 번째 여름, {tribe} {pop}명 가운데 사냥꾼들이 로칸 곁으로 모여 앉았다.',
   // ── 족장 계승 개발용 시작 (S2-d-4 마무리, ?preset=chief_succession) ──
   'preset.chief_succession.intro.1': '두 번째 봄이다. 족장이 얼음이 풀리기 전에 숨을 거뒀다.',

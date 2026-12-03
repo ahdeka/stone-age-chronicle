@@ -292,3 +292,14 @@ export const ch1ChiefSuccessionPreset: StartPreset = {
   presentation: devPresentation('preset.chief_succession'),
   chiefVacant: true,
 };
+
+/** ?preset=year2_cave (S3-B-c-1): 2년차 봄 초입, 바위굴에 사는 부족. 땅 그림의 굴 야영지(천막 없이 입구 불빛)와
+ *  야영지 둘레 표식 · 경로를 보려는 개발용 시작이다. 나머지는 year2_spring과 같다 */
+export const ch1Year2CavePreset: StartPreset = {
+  ...ch1Year2SpringPreset,
+  id: 'year2_cave',
+  presentation: devPresentation('preset.year2_cave'),
+  campPlace: 'north_cave',
+  shelter: 'rock_cave',
+  shelterUnits: 1,
+};

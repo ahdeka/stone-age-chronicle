@@ -9,7 +9,7 @@ import type { LandId } from '../../assets/sceneIds';
 import type { GameState } from '../../engine';
 import { useT } from '../i18n';
 import { FaceIcon } from './icons';
-import { LAND_H, LAND_W, REGION_LABELS, pointOf, type LandMark } from './landMarks';
+import { CAMP_NAME_DY, EDGE_PLACES, LAND_H, LAND_W, PARTY_DY, PARTY_EDGE_DX, REGION_LABELS, pointOf, type LandMark } from './landMarks';
 import m from './land.module.css';
 
 export type LandSeason = 'spring' | 'summer' | 'autumn' | 'winter';
@@ -79,7 +79,7 @@ export function LandMap({ state, season, marks = [], route, party, dim = false, 
   const campName = tr.t(`ui.land.camp.${landManifest[`map.camp.${shelter}` as LandId] ? shelter : 'tent'}`, { place: tr.t(`place.${state.campPlace}`) });
 
   return (
-    <div className={`${m.land} ${dim ? m.dim : ''}`} data-season={s} style={landStyle(s)}>
+    <div className={`${m.land} ${dim ? m.dim : ''}`} data-season={s} style={landStyle(s)} data-measure-skip="">
       <div className={m.box}>
         <svg className={m.svg} viewBox={`0 0 ${LAND_W} ${LAND_H}`} aria-hidden="true" focusable="false">
           <MapLayer asset={landManifest['map.base']} />
@@ -95,7 +95,7 @@ export function LandMap({ state, season, marks = [], route, party, dim = false, 
           </span>
         ))}
 
-        <span className={m.campName} style={{ left: pct(camp.x, LAND_W), top: pct(camp.y + 74, LAND_H) }}>
+        <span className={m.campName} style={{ left: pct(camp.x, LAND_W), top: pct(camp.y + CAMP_NAME_DY, LAND_H) }}>
           {campName}
         </span>
 
@@ -126,7 +126,7 @@ export function LandMap({ state, season, marks = [], route, party, dim = false, 
         })}
 
         {party && (
-          <span className={m.party} style={target ? { left: pct(target.x, LAND_W), top: pct(target.y - 56, LAND_H) } : { left: pct(camp.x, LAND_W), top: pct(camp.y - 96, LAND_H) }}>
+          <span className={m.party} style={target ? { left: pct(target.x + (route && EDGE_PLACES.has(route) ? PARTY_EDGE_DX : 0), LAND_W), top: pct(target.y + PARTY_DY, LAND_H) } : { left: pct(camp.x, LAND_W), top: pct(camp.y - 96, LAND_H) }}>
             <FaceIcon name="people" size={14} />
             {party}
           </span>
