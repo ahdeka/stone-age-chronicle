@@ -24,7 +24,7 @@ import { currentHaul, currentPlace } from '../policy/current';
 import { addTechProgress, setResearchTarget } from '../tech/tech';
 import { cellWork, findCell } from '../tech/query';
 import { applyNeighbor } from '../world/neighbors';
-import { applyBondEffect, isProtectedAdvisor, protectInjury, succeedSeat } from '../people/bonds';
+import { addOmen, applyBondEffect, isProtectedAdvisor, omenGuards, omenInjury, protectInjury, succeedSeat } from '../people/bonds';
 
 export interface RunCtx {
   def: ChapterDefinition;
@@ -131,7 +131,7 @@ export function resolveWho(ctx: RunCtx, who: WhoRef): Person | undefined {
   return pool.slice().sort((a, b) => b.hungerDays - a.hungerDays || b.ailments.length - a.ailments.length || (a.id < b.id ? -1 : 1))[0];
 }
 
-/** force: 1년 규칙을 넘는다 (디버그). 조언자가 죽으면 자리의 다음 사람이 잇는다 (§C6.4) */
+/** force: 1년 규칙 · 미리 알림을 넘는다 (디버그). 조언자가 죽으면 자리의 다음 사람이 잇는다 (§C6.4) */
 export function killPerson(ctx: RunCtx, p: Person, cause: Id, force = false): void {
   const { def, state } = ctx;
   if (!p.alive) return;
@@ -140,6 +140,15 @@ export function killPerson(ctx: RunCtx, p: Person, cause: Id, force = false): vo
     const injury = protectInjury(def, p, cause);
     pushPeopleLine(currentReport(state).lines, { key: 'line.spared', params: { name: personLabel(def, state, p) }, group: 'people' });
     if (injury) injurePerson(ctx, p, injury, 2);
+    state.work.notable = true;
+    return;
+  }
+  // 미리 알림 두 번 (§C6.4, S2-d-2): 서로 다른 앞선 두 턴에 알림을 받기 전에는 죽지 않는다 — 앓음 · 다침 · 쇠약과 알림 하나
+  if (!force && omenGuards(def, state, p)) {
+    addOmen(def, state, p, currentReport(state).lines);
+    const ailment = omenInjury(def, p, cause);
+    if (!p.ailments.some((a) => a.kind === ailment)) injurePerson(ctx, p, ailment, 2);
+    if (cause === 'hunger') p.hungerDays = Math.max(0, p.hungerDays - def.balance.bonds.omen.hungerRelief);
     state.work.notable = true;
     return;
   }
@@ -364,6 +373,11 @@ export function applyEffect(ctx: RunCtx, e: Effect): void {
     case 'bond':
       applyBondEffect(def, state, e.seat, e.step, e.tally, currentReport(state).lines);
       return;
+    case 'omen': {
+      const p = living(state).find((x) => x.advisor?.seat === e.seat);
+      if (p) addOmen(def, state, p, currentReport(state).lines, e.quiet);
+      return;
+    }
     case 'clue': {
       state.clues = state.clues.filter((c) => c.id !== e.id);
       if (!e.remove) {

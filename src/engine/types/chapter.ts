@@ -327,6 +327,8 @@ export interface ArcStageDef {
   people?: Record<string, Id>;
   /** 단계가 나올 추가 조건 */
   when?: Condition[];
+  /** 장면이 나오는 때: 'start' = 그 턴 첫 진행 단계의 서술 속 (기본), 'turnEnd' = 그 턴 정산 (관계 판정 전, 정산 화면 사람 줄) */
+  at?: 'start' | 'turnEnd';
   /** 앞 단계(줄기가 열린 턴) 뒤 기다리는 턴 수. 없으면 balance.arcs.defaultWait */
   wait?: number;
   /** 단계가 지나가면 세우는 깃발 (뒤 단계 · 다른 줄기의 조건) */
@@ -349,6 +351,8 @@ export interface StoryArcDef {
   kind: ArcKind;
   /** 주인공의 자리 (자리를 이은 사람이 줄기를 잇는다). 자리가 비면 줄기가 멈춘다 */
   seat?: Id;
+  /** 이 사람이 자리에 앉아 있을 때만 이어진다 (자리를 이은 사람이 잇지 않는 줄기: 케른의 마지막 겨울). 없으면 자리의 누구든 */
+  holder?: Id;
   /** 줄기가 열리는 조건 (턴 정산에서, 관계 판정 뒤) */
   opens: Condition[];
   /** 되돌릴 길 (arcs.md §0.4): 맞으면 화해 장면으로 닫힌다. 등 돌림 줄기는 필수 (검증기) */
@@ -378,6 +382,8 @@ export interface SeatDef {
   dislikes?: BondRef[];
   /** 경고를 세는 자리 (어른 자리, §C6.4 · S2-c): 장작 부족 · 아프거나 다친 사람 · 위험한 카드를 고름 → 한 판정 창 최대 +1, 돌보기로 하나 지움 */
   warns?: boolean;
+  /** 제자 (§C6.4, S2-d-2): 깃발(앞사람의 믿음 줄기 ①)이 서 있고 그 사람이 자리를 이으면 첫 관계가 따름 */
+  disciple?: { person: Id; flag: Id };
 }
 
 /** 좋아함 · 싫어함이 가리키는 것 (DESIGN.md §C6.2). policy: 전략 id · category: 전략 범주 · branch: 연구 목표의 갈래 ·
@@ -569,8 +575,19 @@ export interface ChapterBalance {
     turnedSilentAfter: number;
     /** 믿음 유지 규칙 (S2-d 안 (다), 손잡이): 켜면 믿음인 자리는 창 셈이 0 이하인 판정에서 따름으로 내려간다. 기본 끔 */
     trustKeep?: boolean;
-    /** 경고 셈 (warns 자리): 이 철들에 장작이 firewoodDays 이하로 달을 넘기면 경고. careCategories 전략을 고르면 경고 하나를 지움 */
-    warn: { firewoodDays: number; firewoodSeasons: Id[]; careCategories: Id[] };
+    /** 경고 셈 (warns 자리, S2-d-2: 무시했을 때만 센다): 판정 창 안에
+     *  ① firewoodSeasons에 장작 firewoodDays 이하로 달을 넘겼는데(다음 달도 firewoodSeasons일 때만) 그 턴에 firewoodCategories 전략을 고르지 않음,
+     *  ② 아프거나 다친 사람 ailingMin명 이상으로 달을 넘겼는데 그 턴에 careCategories 전략을 고르지 않음,
+     *  ③ 위험한 카드(risky · unknown)를 고름 → 판정 때 +1 (창마다 최대 1). careCategories를 고른 창은 하나 지움.
+     *  자리에 앉은 지 1년(protectMonths)이 안 되면 protectedMax를 넘지 않는다 (arcs.md 4-B) */
+    warn: { firewoodDays: number; firewoodSeasons: Id[]; careCategories: Id[]; firewoodCategories: Id[]; ailingMin: number; protectedMax: number };
+    /** 미리 알림 (§C6.4, S2-d-2): 조언자는 서로 다른 앞선 턴에 need번 알림을 받은 뒤에만 죽는다.
+     *  알림이 모자라면 죽음 대신 injury(죽음 까닭 → 앓음 id, 앓던 병이면 sickness)를 주고 알림 하나.
+     *  굶주림이면 굶은 날을 hungerRelief만큼 덜어 준다. 풀림: careCategories를 고른 턴 끝에 아프지 않으면 하나,
+     *  다 먹은 턴(굶주림 0)이 fedTurnsClear번 이어지고 아프지 않으면 하나 */
+    omen: { need: number; injury: { default: Id; byCause: Record<Id, Id>; sickness: Id }; hungerRelief: number; fedTurnsClear: number };
+    /** 애도 의례 (§C6.4, S2-d-2): 이 태그 · 범주를 고르면 자리를 서운함으로 이은 사람이 보통으로 */
+    mourn: { tags: Id[]; categories: Id[] };
   };
   /** 여러 턴 줄기 (DESIGN.md §C6.3, S2-d) */
   arcs: {

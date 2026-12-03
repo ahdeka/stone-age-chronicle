@@ -4,7 +4,7 @@ import type { AdvisorLine, NeighborDef, SeatDef, StanceDef } from '../../../engi
 
 /** 조언자 자리 (DESIGN.md §C6.1). 순서가 화면 순서다: 어른 · 사냥 · 씨앗 · 손재주.
  *  이름표: 이름을 크게, 그 아래 맡은 일을 작게 한 단어(role). 자리에 앉지 않은 핵심 인물은 맡은 일 뒤에 관계(note, {who} = of) (2026-12-02 결정)
- *  next: 자리가 비면 잇는 사람 (§C6.4). likes / dislikes: 관계 셈 (§C6.2, 2026-12-02 S2-c 확정 — 연결표는 DESIGN §C6.2.1).
+ *  next: 자리가 비면 잇는 사람 (§C6.4). disciple: 믿음 줄기 ①의 제자 깃발이 있으면 첫 관계 따름 (S2-d-2). likes / dislikes: 관계 셈 (§C6.2, 2026-12-02 S2-c 확정 — 연결표는 DESIGN §C6.2.1).
  *  [문서] = characters.md §1 · DESIGN §C4.1, [안] = S2-c에서 더해 승인받은 것 */
 export const ch1Seats: SeatDef[] = [
   {
@@ -13,6 +13,7 @@ export const ch1Seats: SeatDef[] = [
     first: 'kern',
     members: [{ person: 'eru', role: 'role.herb', note: 'role.note.successor', of: 'kern' }],
     next: ['eru'],
+    disciple: { person: 'eru', flag: 'eru_apprentice' },
     warns: true,
     likes: [
       // [문서] 겨울 준비(장작) · 돌보기 · 의례 · 애도 · 나누기 · 떠돌이 받아들이기
@@ -47,6 +48,7 @@ export const ch1Seats: SeatDef[] = [
       { person: 'bar', role: 'role.hunt' },
     ],
     next: ['tir'],
+    disciple: { person: 'tir', flag: 'tir_right_hand' },
     likes: [
       // [문서] 원정과 큰 사냥 · 무기 연구 · 맞서기 · 망보기(§C4.1)
       { category: 'hunt' },
@@ -76,6 +78,7 @@ export const ch1Seats: SeatDef[] = [
     first: 'asha',
     members: [{ person: 'ruma', role: 'role.seed', note: 'role.note.pupil', of: 'asha' }],
     next: ['ruma'],
+    disciple: { person: 'ruma', flag: 'ruma_apprentice' },
     likes: [
       // [문서] 먹을 것 · 씨앗 연구 · 씨 뿌리기 · 돌보기 · 나누기 · 교역(§C4.1)
       { policy: 'river_gather' },
@@ -114,6 +117,7 @@ export const ch1Seats: SeatDef[] = [
     first: 'mora',
     members: [{ person: 'jeka', role: 'role.craft', note: 'role.note.pupil', of: 'mora' }],
     next: ['jeka'],
+    disciple: { person: 'jeka', flag: 'jeka_apprentice' },
     likes: [
       // [문서] 연구에 박차 · 만들기 · 이웃과 기술 바꾸기 · 새것 · 교역(§C4.1). 연구 목표 갈래에는 반응하지 않는다 (박차 · 쉰다로만)
       { policy: 'village_boost' },

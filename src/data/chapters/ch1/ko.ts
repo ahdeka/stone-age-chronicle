@@ -68,8 +68,8 @@ export const ch1Ko: Record<string, string> = {
   'food.raw_meat': '날고기', 'food.dried_meat': '말린 고기', 'food.dried_fish': '말린 물고기', 'food.fish': '물고기', 'food.roots': '뿌리와 열매',
   'shelter.tent': '가죽 천막', 'shelter.rock_cave': '바위굴', 'shelter.pit_house': '움집',
   'ailment.fracture': '뼈가 부러짐', 'ailment.claw': '깊게 할퀸 상처', 'ailment.frostbite': '동상',
-  'ailment.cough': '기침', 'ailment.fever': '열병',
-  'cause.fracture': '부러진 뼈', 'cause.claw': '할퀸 상처', 'cause.frostbite': '동상', 'cause.cough': '기침', 'cause.fever': '열병',
+  'ailment.cough': '기침', 'ailment.fever': '열병', 'ailment.weak': '기운이 빠짐',
+  'cause.fracture': '부러진 뼈', 'cause.claw': '할퀸 상처', 'cause.frostbite': '동상', 'cause.cough': '기침', 'cause.fever': '열병', 'cause.weak': '쇠약',
   'knowledge.meat_drying': '고기 말리기', 'knowledge.sled': '끌개 엮기', 'knowledge.storage_pit': '저장 구덩이',
   'knowledge.ice_fishing': '얼음 낚시', 'knowledge.fur_clothes': '가죽옷 짓기',
   'facility.wood_shed': '장작 덧집',
@@ -104,6 +104,7 @@ export const ch1Ko: Record<string, string> = {
   'ailment.frostbite.effect': '손발이 나을 때까지 일하지 못한다.',
   'ailment.cough.effect': '누워 지내야 한다. 굶주리면 위험하다.',
   'ailment.fever.effect': '열이 내릴 때까지 누워 있어야 한다.',
+  'ailment.weak.effect': '기운을 찾을 때까지 누워 지낸다.',
 
   // ── 마을 일 서술 ──
   'nar.village_work.autumn.1': '남은 어른 {villagers:count}명은 강가에서 뿌리를 캐고 마른 가지를 모았다. 장작 {wood}kg, 먹을거리 {gathered}kg.',
@@ -176,6 +177,19 @@ export const ch1Ko: Record<string, string> = {
   'line.spared': '{name:은} 죽을 고비를 넘겼다.',
   'line.seat.succeed': '{prev}의 자리를 {name:이} 잇는다.',
   'line.seat.succeed.hurt': '{prev}의 자리를 {name:이} 잇는다. 그러나 {name}의 눈에는 원망이 남았다.',
+  'line.seat.succeed.follow': '{prev}의 자리를 {name:이} 잇는다. {prev}에게서 배운 대로 하겠다고 했다.',
+  'line.bond.mourned': '{name:은} 장례의 불 앞에 오래 앉아 있다가 족장 곁으로 돌아왔다.',
+  'chron.bond.mourned': '장례가 끝나고 {name:이} 족장과 다시 말을 나누기 시작했다.',
+  // 미리 알림 (S2-d-2): 죽을 고비를 넘긴 줄 (line.omen.<자리>.<1|2>)과 풀림. 시험 문장 — S4b에서 다듬는다
+  'line.omen.elder.1': '{name:이} 밤새 기침을 했다.',
+  'line.omen.elder.2': '{name:이} 자리에 누웠다. 일어나지 못한다.',
+  'line.omen.hunt_leader.1': '{name:이} 다리를 절며 돌아왔다.',
+  'line.omen.hunt_leader.2': '{name:은} 창을 짚고서야 일어선다.',
+  'line.omen.seed.1': '{name:이} 씨앗 주머니를 든 채 주저앉았다.',
+  'line.omen.seed.2': '{name:이} 열에 들떠 누웠다.',
+  'line.omen.artisan.1': '{name}의 손이 떨려 돌날이 자꾸 빗나갔다.',
+  'line.omen.artisan.2': '{name:이} 작업 자리에 나오지 않았다.',
+  'line.omen.clear': '{name:이} 다시 기운을 차렸다.',
   'chron.seat.succeed': '{prev}의 자리를 {name:이} 이었다.',
 
   // ── 이웃 (DESIGN.md §C7) ──

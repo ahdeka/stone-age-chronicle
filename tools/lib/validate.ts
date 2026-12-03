@@ -182,6 +182,7 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
       case 'bond':
         if (!seatSet.has(c.seat)) err(where, `없는 자리: ${c.seat}`);
         for (const l of c.level ?? []) if (!BOND_LEVEL_SET.has(l)) err(where, `없는 관계 단계: ${l}`);
+        if (c.warnings && !def.seats.find((x) => x.id === c.seat)?.warns) err(where, `경고를 세지 않는 자리의 경고 조건: ${c.seat}`);
         return;
       case 'all':
       case 'any':
@@ -245,6 +246,9 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
       case 'bond':
         if (!seatSet.has(e.seat)) err(where, `없는 자리: ${e.seat}`);
         if (!e.step && !e.tally) err(where, `관계 효과에 step이나 tally가 없다: ${e.seat}`);
+        return;
+      case 'omen':
+        if (!seatSet.has(e.seat)) err(where, `없는 자리: ${e.seat}`);
         return;
       case 'facility':
         need('facility', e.id, where);
@@ -454,6 +458,12 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
       dupCheck(w, a.stages);
       if (a.stages.length === 0) err(w, '단계가 없다');
       if (a.seat && !seatSet.has(a.seat)) err(w, `없는 자리: ${a.seat}`);
+      if (a.holder) {
+        // holder: 그 자리에 앉을 수 있는 이름 있는 사람 (처음 사람 또는 다음 사람)
+        const seat = def.seats.find((x) => x.id === a.seat);
+        if (!a.seat) err(w, 'holder가 있는데 자리(seat)가 없다');
+        else if (seat && seat.first !== a.holder && !(seat.next ?? []).includes(a.holder)) err(w, `holder가 그 자리에 앉을 수 없는 사람이다: ${a.holder}`);
+      }
       conds(a.opens, w);
       if (a.opens.length === 0) err(w, '열림 조건이 없다');
       if (a.kind === 'turned' && !a.close) err(w, '등 돌림 줄기에 되돌릴 길(close)이 없다 (arcs.md §0.4)');
@@ -474,6 +484,7 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
         for (const f of s.flags ?? []) flagsSet.add(f);
         for (const id of Object.values(s.people ?? {})) if (!namedPeople.has(id)) err(sw, `장면의 사람이 이름 있는 사람이 아니다: ${id}`);
         if (s.chronicle) str(s.chronicle, sw);
+        if (s.at === 'turnEnd' && s.type !== 'scene') err(sw, "턴 끝(at 'turnEnd')은 장면 단계에서만 쓴다");
         if (s.type === 'scene') {
           if (!s.text) err(sw, '장면 단계에 문장(text)이 없다');
           else str(s.text, sw);
@@ -863,7 +874,18 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
     for (const r of s.dislikes ?? []) if (likes.has(refKey(r))) err(w, `같은 것을 좋아하고 싫어한다: ${refKey(r)}`);
     for (const id of s.next ?? []) if (!namedPeople.has(id)) err(w, `다음 사람이 이름 있는 사람이 아니다: ${id}`);
     for (const l of ['trust', 'follow', 'normal', 'hurt', 'turned', 'turned.act']) str(`bond.${s.id}.${l}`, w);
+    // 미리 알림 (S2-d-2): 조언 칸 대사 · 결과 줄, 자리마다 1 · 2
+    for (const n of [1, 2]) {
+      str(`omen.${s.id}.${n}`, w);
+      str(`line.omen.${s.id}.${n}`, w);
+    }
+    // 제자 (S2-d-2): 다음 사람 가운데 하나이고, 깃발을 어느 줄기 단계 · 효과가 세운다
+    if (s.disciple) {
+      if (!(s.next ?? []).includes(s.disciple.person)) err(w, `제자가 다음 사람이 아니다: ${s.disciple.person}`);
+      if (!flagsSet.has(s.disciple.flag)) err(w, `제자 깃발을 세우는 곳이 없다: ${s.disciple.flag}`);
+    }
   }
+  for (const k of ['line.omen.clear', 'line.seat.succeed.follow', 'line.bond.mourned', 'chron.bond.mourned']) str(k, 'seats');
   dupCheck('bondTags', def.bondTags ?? []);
   for (const p of def.content.policies) for (const t of p.tags ?? []) if (!bondTagIds.has(t)) err(`policy.${p.id}`, `bondTags에 없는 태그: ${t}`);
   for (const ev of def.content.events) for (const o of ev.options) for (const t of o.tags ?? []) if (!bondTagIds.has(t)) err(`event.${ev.id}.${o.id}`, `bondTags에 없는 태그: ${t}`);

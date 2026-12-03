@@ -68,8 +68,9 @@ export type Condition =
   | { type: 'research'; state: ('none' | 'rest' | 'cell')[]; target?: Id }
   /** 이웃 집단 (DESIGN.md §C7, S2-b): 만났는가 · 사이(standing) · 은혜(favor) · 원한(grudge) */
   | { type: 'neighbor'; id: Id; met?: boolean; standing?: NeighborStanding[]; favor?: NumRange; grudge?: NumRange }
-  /** 조언자 관계 (§C6.2): 그 자리의 단계, since = 그 단계에 머문 판정 수. 자리가 비었으면 거짓 */
-  | { type: 'bond'; seat: Id; level?: BondLevel[]; since?: NumRange }
+  /** 조언자 관계 (§C6.2): 그 자리의 단계, since = 그 단계에 머문 판정 수, warnings = 경고를 무시한 횟수 (어른 자리),
+   *  omens = 남은 미리 알림 수 (S2-d-2). 자리가 비었으면 거짓 */
+  | { type: 'bond'; seat: Id; level?: BondLevel[]; since?: NumRange; warnings?: NumRange; omens?: NumRange }
   /** 줄기 (DESIGN.md §C6.3, S2-d): 열렸는가(open), 다음에 나올 단계(stage), 끝났는가(ended) · 어떻게 끝났나(closedBy) */
   | { type: 'arc'; id: Id; open?: boolean; stage?: Id[]; ended?: boolean; closedBy?: ('end' | 'reconcile')[] }
   /** 세 과제 (§C5.1): 켜진 점 수 */

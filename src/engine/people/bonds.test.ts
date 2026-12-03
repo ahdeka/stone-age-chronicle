@@ -199,11 +199,14 @@ describe('1년 규칙 · 자리 잇기', () => {
     s.month = 13;
     expect(isProtectedAdvisor(ch1, s, rokan)).toBe(false);
     s.bonds['hunt_leader']!.level = 'trust';
+    // 미리 알림 두 번 뒤에만 죽는다 (S2-d-2): 앞선 두 턴에 알림을 받은 것으로
+    s.bonds['hunt_leader']!.omens = [-2, -1];
     killPerson(runCtx(ch1, s), rokan, 'bear');
     expect(rokan.alive).toBe(false);
     expect(rokan.advisor).toBeUndefined();
     expect(s.people['tir']!.advisor).toEqual({ seat: 'hunt_leader', stance: 'bold' });
-    expect(s.bonds['hunt_leader']).toMatchObject({ level: 'normal', seatedSince: 13, tally: 0 });
+    // 알림 둘 뒤에 죽었다 = 무시당해 죽음 → 서운함 (S2-d-2). 알림은 새 사람에게 넘어가지 않는다
+    expect(s.bonds['hunt_leader']).toMatchObject({ level: 'hurt', seatedSince: 13, tally: 0, omens: [], mourn: true });
     // 이은 사람도 1년 규칙을 받는다
     expect(isProtectedAdvisor(ch1, s, s.people['tir']!)).toBe(true);
   });
@@ -212,6 +215,7 @@ describe('1년 규칙 · 자리 잇기', () => {
     const s = springGame('bond-hurt');
     s.month = 13;
     s.bonds['elder']!.level = 'turned';
+    s.bonds['elder']!.omens = [-2, -1];
     killPerson(runCtx(ch1, s), s.people['kern']!, 'cough');
     expect(s.people['eru']!.advisor?.seat).toBe('elder');
     expect(s.bonds['elder']!.level).toBe('hurt');
@@ -223,6 +227,7 @@ describe('1년 규칙 · 자리 잇기', () => {
     let s = springGame('bond-chron');
     s.month = 13;
     keepAlive(ch1, s);
+    s.bonds['elder']!.omens = [-2, -1];
     killPerson(runCtx(ch1, s), s.people['kern']!, 'cough');
     s = finishMonth(ch1, pickFood(ch1, s));
     expect(s.step).toBe('settlement');
@@ -238,6 +243,7 @@ describe('1년 규칙 · 자리 잇기', () => {
       s.month = month;
       s.hungerStage = 2;
       s.people['rokan']!.hungerDays = 400;
+      s.bonds['hunt_leader']!.omens = [-2, -1];
       const ctx = runCtx(ch1, s);
       for (let i = 0; i < 60 && s.people['rokan']!.alive; i++) health(ctx);
       return s.people['rokan']!.alive;

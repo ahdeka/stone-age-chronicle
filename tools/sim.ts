@@ -93,6 +93,7 @@ for (const [k, v] of Object.entries(report.economy)) {
 const bs = report.bonds;
 console.log(`
 조언자 관계 (문턱 ${def.balance.bonds.stepThreshold} · 오르는 사람 상한 ${def.balance.bonds.maxRisePerJudgment ?? '없음'}) — 넷 모두 믿음 끝 ${f(bs.allTrust)} · 한 번이라도 ${f(bs.allTrustEver)} (첫 턴 p50 ${turnLabel(bs.allTrustEverTurnP50)}) · 등 돌림이 한 번이라도 ${f(bs.everTurned)} · 조언자 죽음 ${bs.advisorDeaths} (1년 안 ${bs.protectedDeaths})`);
+console.log(`  조언자 죽음 까닭: ${Object.entries(bs.deathCauses).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(' · ') || '없음'} · 알림 두 번 뒤 ${bs.omenedDeaths}/${bs.advisorDeaths} · 알림 준 수 ${bs.omensGiven} · 풀린 수 ${bs.omensCleared} · 어른 경고 2 닿은 판 ${f(bs.warn2.rate)} (첫 턴 p50 ${turnLabel(bs.warn2.turnP50)})`);
 for (const seat of Object.keys(bs.end)) {
   const order = ['trust', 'follow', 'normal', 'hurt', 'turned', 'empty'];
   const dist = order.filter((k) => bs.end[seat]![k]).map((k) => `${k} ${bs.end[seat]![k]}`).join(' · ');

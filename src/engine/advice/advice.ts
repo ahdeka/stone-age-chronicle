@@ -25,10 +25,12 @@ function specificity(l: AdvisorLine): number {
   return what * 3 + who + (l.when ? 0.5 : 0);
 }
 
-/** 관계 대사 키: 등 돌림이 길면 행동 한 줄, 단계가 바뀐 바로 다음 턴이면 그 단계의 대사. 그 밖은 undefined → 미는 카드의 대사 */
+/** 관계 대사 키: 미리 알림이 남았으면 알림 대사(omen.<자리>.<1|2>, S2-d-2), 등 돌림이 길면 행동 한 줄,
+ *  단계가 바뀐 바로 다음 턴이면 그 단계의 대사. 그 밖은 undefined → 미는 카드의 대사 */
 export function bondLineKey(def: ChapterDefinition, state: GameState, seat: string): string | undefined {
   const b = state.bonds[seat];
   if (!b) return undefined;
+  if (b.omens.length > 0) return `omen.${seat}.${Math.min(b.omens.length, def.balance.bonds.omen.need)}`;
   if (b.level === 'turned' && b.stayed >= def.balance.bonds.turnedSilentAfter) return `bond.${seat}.turned.act`;
   if (b.changedAt !== undefined && b.changedAt === state.turn - 1) return `bond.${seat}.${b.level}`;
   return undefined;
@@ -38,7 +40,7 @@ function lineFor(def: ChapterDefinition, state: GameState, p: Person, c: BoundPo
   const seat = p.advisor!.seat;
   const stance = p.advisor!.stance;
   const bondKey = bondLineKey(def, state, seat);
-  if (bondKey) return { key: bondKey, params: {}, group: 'info' };
+  if (bondKey) return { key: bondKey, params: { name: personLabel(def, state, p) }, group: 'info' };
   const policy = c ? findPolicy(def, c.policyId) : undefined;
   const fits = def.advisors.lines.filter(
     (l) =>
@@ -73,7 +75,8 @@ export function buildAdvice(def: ChapterDefinition, state: GameState): Advice[] 
     const free = ranked.filter((x) => !taken.has(x.c.uid));
     const pick = free.find((x) => x.like) ?? free[0] ?? ranked[0];
     if (pick) taken.add(pick.c.uid);
-    out.push({ personId: p.id, ...(pick ? { policyUid: pick.c.uid } : {}), line: lineFor(def, state, p, pick?.c) });
+    const hurt = (state.bonds[seat.id]?.omens.length ?? 0) > 0;
+    out.push({ personId: p.id, ...(pick ? { policyUid: pick.c.uid } : {}), line: lineFor(def, state, p, pick?.c), ...(hurt ? { portrait: 'hurt' as const } : {}) });
   }
   return out;
 }

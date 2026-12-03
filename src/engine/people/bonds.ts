@@ -6,10 +6,11 @@
 //     판정 창 = 1년차 철의 석 달(철 끝 달 5 · 8 · 11 · 2월 정산), 계절 턴은 한 철(철 정산마다).
 //     창 셈 (S2-c2): 1년차 달 턴은 달마다 그 달 셈의 부호(+1 · 0 · −1)만 더하고, 계절 턴은 셈 그대로.
 //     한 판정에 오르는 사람은 balance.bonds.maxRisePerJudgment까지 (창 셈 → 미는 카드가 받아들여진 횟수 순, 걸치는 동점은 모두 그대로).
-// 경고 (warns 자리 = 어른): 창 안에 장작 부족 · 아프거나 다친 사람 · 위험한 카드를 고름 → 판정 때 +1 (창마다 최대 1),
-//     돌보기를 고르면 하나 지움. S2-c는 세기만 한다 (경고 뒤 죽음은 S2-d).
+// 경고 (warns 자리 = 어른, S2-d-2: 무시했을 때만): 창 안에 장작 부족인데 장작 일을 안 고름 · 아픈 사람이 여럿인데 돌보기를 안 고름 ·
+//     위험한 카드를 고름 → 판정 때 +1 (창마다 최대 1), 돌보기를 고르면 하나 지움. 1년 안에는 protectedMax까지. 경고 뒤 죽음은 줄기 4-B.
+// 미리 알림 (S2-d-2): 조언자는 서로 다른 앞선 두 턴에 알림을 받은 뒤에만 죽는다 (omenGuard). 돌보기 · 다 먹은 턴으로 풀린다.
 // 1년 규칙: 자리에 앉은 지 1년이 안 된 조언자는 죽지 않는다 (죽음 효과 → 다침, 굶주림 쓰러짐에서 빠짐).
-// 자리 잇기: 조언자가 죽으면 자리의 다음 사람이 잇는다 (첫 관계 보통, 앞사람이 서운함 · 등 돌림이었으면 서운함).
+// 자리 잇기: 조언자가 죽으면 자리의 다음 사람이 잇는다 (첫 관계 보통, 제자면 따름, 앞사람이 무시당해 죽었으면 서운함 → 애도 의례로 보통).
 // 이 파일은 effects/apply를 부르지 않는다 (apply의 killPerson이 이 파일을 부른다).
 
 import type { BondLevel, BondRef, BondState, ChapterDefinition, ChronicleEntry, GameState, Hint, Id, Line, Person, SeatDef } from '../types';
@@ -31,7 +32,7 @@ export interface BondItem {
 }
 
 export function freshBond(state: GameState, seatedSince: number, level: BondLevel = 'normal'): BondState {
-  return { level, since: state.turn, stayed: 0, warnings: 0, seatedSince, tally: 0, turnTally: 0, pushTaken: 0 };
+  return { level, since: state.turn, stayed: 0, warnings: 0, seatedSince, tally: 0, turnTally: 0, pushTaken: 0, omens: [] };
 }
 
 /** 그 자리에 앉은 살아 있는 사람 */
@@ -81,13 +82,15 @@ export function researchItem(def: ChapterDefinition, state: GameState): BondItem
 
 const RISKY: readonly Hint[] = ['risky', 'unknown'];
 
-/** 고른 것들을 센다: 자리마다 셈, 경고 자리는 위험한 카드 · 돌보기 */
+/** 고른 것들을 센다: 자리마다 셈, 경고 자리는 위험한 카드 · 돌보기, 애도 의례 */
 export function countChoice(def: ChapterDefinition, state: GameState, items: readonly BondItem[]): void {
+  const mourn = def.balance.bonds.mourn;
   for (const seat of def.seats) {
     const b = state.bonds[seat.id];
     if (!b) continue;
     for (const it of items) {
       b.turnTally += itemScore(seat, it);
+      if (b.mourn && ((it.category && mourn.categories.includes(it.category)) || (it.tags ?? []).some((t) => mourn.tags.includes(t)))) b.mournTaken = true;
       if (!seat.warns) continue;
       if (it.hint && RISKY.includes(it.hint)) b.warnSeen = true;
       if (it.category && def.balance.bonds.warn.careCategories.includes(it.category)) b.cared = true;
@@ -114,11 +117,19 @@ function closeTurnTally(state: GameState): void {
   }
 }
 
-/** 달 끝 (계절 턴은 단계 끝): 경고할 일 — 장작 부족(정한 철에 며칠치 이하), 아프거나 다친 사람 */
+/** 이번 턴 전략에 이 범주들이 들었는가 */
+function planHas(def: ChapterDefinition, state: GameState, categories: readonly Id[]): boolean {
+  return state.work.plan.some((e) => categories.includes(findPolicy(def, e.bound.policyId).category));
+}
+
+/** 달 끝 (계절 턴은 단계 끝): 무시한 경고 (S2-d-2) — 장작 부족(정한 철에 며칠치 이하)인데 이번 턴에 장작 일을 고르지 않음,
+ *  아프거나 다친 사람이 ailingMin명 이상인데 이번 턴에 돌보기를 고르지 않음 */
 export function bondMonthEnd(def: ChapterDefinition, state: GameState, firewoodDays: number): void {
   const w = def.balance.bonds.warn;
-  const cold = w.firewoodSeasons.includes(monthDef(def, state).season) && firewoodDays <= w.firewoodDays;
-  const ailing = living(state).some((p) => p.ailments.length > 0);
+  // 장작: 다음 달도 장작 철일 때만 (겨울 마지막 달 끝에 장작이 바닥나는 것은 다 태운 것이지 무시가 아니다)
+  const coldNext = w.firewoodSeasons.includes(monthDef(def, state).season) && w.firewoodSeasons.includes(monthDef(def, state, state.month + 1).season);
+  const cold = coldNext && firewoodDays <= w.firewoodDays && !planHas(def, state, w.firewoodCategories);
+  const ailing = living(state).filter((p) => p.ailments.length > 0).length >= w.ailingMin && !planHas(def, state, w.careCategories);
   if (!cold && !ailing) return;
   for (const seat of def.seats) {
     const b = state.bonds[seat.id];
@@ -143,8 +154,8 @@ function changeKey(prefix: string, from: BondLevel, to: BondLevel): string {
   return `${prefix}.${to}`;
 }
 
-/** 단계를 옮긴다 (판정 · 효과). 바뀌었으면 사람 한 줄을 lines에 넣고 연대기 줄을 돌려준다 */
-function setLevel(def: ChapterDefinition, state: GameState, seatId: Id, to: BondLevel, lines: Line[] | undefined): ChronicleEntry | undefined {
+/** 단계를 옮긴다 (판정 · 효과 · 애도). 바뀌었으면 사람 한 줄을 lines에 넣고 연대기 줄을 돌려준다. why = 줄 키를 바꿀 까닭 (mourned) */
+function setLevel(def: ChapterDefinition, state: GameState, seatId: Id, to: BondLevel, lines: Line[] | undefined, why?: 'mourned'): ChronicleEntry | undefined {
   const b = state.bonds[seatId];
   const p = seatHolder(state, seatId);
   if (!b || !p || b.level === to) return undefined;
@@ -154,18 +165,32 @@ function setLevel(def: ChapterDefinition, state: GameState, seatId: Id, to: Bond
   b.stayed = 0;
   b.changedAt = state.turn;
   const name = personLabel(def, state, p);
-  if (lines) pushPeopleLine(lines, { key: changeKey('line.bond', from, to), params: { name }, group: 'people' });
-  return { month: state.month, monthId: monthDef(def, state).id, key: changeKey('chron.bond', from, to), params: { name } };
+  const lineKey = why ? `line.bond.${why}` : changeKey('line.bond', from, to);
+  const chronKey = why ? `chron.bond.${why}` : changeKey('chron.bond', from, to);
+  if (lines) pushPeopleLine(lines, { key: lineKey, params: { name }, group: 'people' });
+  return { month: state.month, monthId: monthDef(def, state).id, key: chronKey, params: { name } };
 }
 
 /** 판정 (§C6.2): 판정 턴의 정산에서. 단계가 바뀐 자리의 연대기 줄을 돌려준다 */
 export function settleBonds(def: ChapterDefinition, state: GameState, lines: Line[]): ChronicleEntry[] {
   ensureBonds(def, state);
   closeTurnTally(state);
-  if (!isJudgeTurn(def, state)) return [];
+  const out: ChronicleEntry[] = [];
+  for (const seat of def.seats) {
+    const b = state.bonds[seat.id];
+    if (!b) continue;
+    if (b.mourn && b.level !== 'hurt') delete b.mourn;
+    if (b.mourn && b.mournTaken) {
+      // 애도 의례 (§C6.4): 무시당해 죽은 앞사람의 자리를 서운함으로 이은 사람이 보통으로 (판정 턴이 아니어도, 판정은 그 뒤에)
+      delete b.mourn;
+      const c = setLevel(def, state, seat.id, 'normal', lines, 'mourned');
+      if (c) out.push(c);
+    }
+    delete b.mournTaken;
+  }
+  if (!isJudgeTurn(def, state)) return out;
   const th = def.balance.bonds.stepThreshold;
   const rising = risers(def, state, th);
-  const out: ChronicleEntry[] = [];
   for (const seat of def.seats) {
     const b = state.bonds[seat.id];
     if (!b) continue;
@@ -180,6 +205,9 @@ export function settleBonds(def: ChapterDefinition, state: GameState, lines: Lin
     if (seat.warns) {
       if (b.warnSeen) b.warnings += 1;
       if (b.cared) b.warnings = Math.max(0, b.warnings - 1);
+      // 1년 안에는 경고 2 이상으로 가지 않는다 (arcs.md 4-B)
+      const holder = seatHolder(state, seat.id);
+      if (holder && isProtectedAdvisor(def, state, holder)) b.warnings = Math.min(b.warnings, def.balance.bonds.warn.protectedMax);
     }
     b.tally = 0;
     b.pushTaken = 0;
@@ -236,8 +264,14 @@ export function protectInjury(def: ChapterDefinition, p: Person, cause: Id): Id 
   return pr.byCause[cause] ?? pr.default;
 }
 
+/** 앞사람이 무시당해 죽었는가 (§C6.4): 서운함 · 등 돌림이었거나, 미리 알림을 need번 받은 채 죽었다 */
+function neglected(def: ChapterDefinition, prev: BondState | undefined): boolean {
+  if (!prev) return false;
+  return prev.level === 'hurt' || prev.level === 'turned' || prev.omens.length >= def.balance.bonds.omen.need;
+}
+
 /** 자리 잇기 (§C6.4): 죽은 조언자의 자리를 다음 사람이 잇는다. 이을 사람이 없으면 자리가 빈다.
- *  첫 관계: 보통. 앞사람이 서운함 · 등 돌림이었으면(무시당해 죽음) 서운함. 따름(믿음 줄기로 제자가 된 경우)은 S2-d */
+ *  첫 관계 (S2-d-2): 앞사람이 무시당해 죽었으면 서운함(애도 의례로 보통), 아니고 잇는 사람이 제자(seat.disciple 깃발)면 따름, 그 밖은 보통 */
 export function succeedSeat(def: ChapterDefinition, state: GameState, dead: Person, lines: Line[] | undefined): Person | undefined {
   const seatId = dead.advisor?.seat;
   if (!seatId) return undefined;
@@ -248,13 +282,73 @@ export function succeedSeat(def: ChapterDefinition, state: GameState, dead: Pers
   const next = (seat?.next ?? []).map((id) => state.people[id]).find((p): p is Person => !!p && p.alive && !p.advisor && !p.isChief);
   if (!next) return undefined;
   next.advisor = { seat: seatId, stance };
-  const level: BondLevel = prev && (prev.level === 'hurt' || prev.level === 'turned') ? 'hurt' : 'normal';
+  const disciple = !!seat?.disciple && seat.disciple.person === next.id && state.flags[seat.disciple.flag] !== undefined;
+  const level: BondLevel = neglected(def, prev) ? 'hurt' : disciple ? 'follow' : 'normal';
   state.bonds[seatId] = freshBond(state, state.month, level);
+  if (level === 'hurt') state.bonds[seatId]!.mourn = true;
   const params = { name: personLabel(def, state, next), prev: personLabel(def, state, dead) };
-  if (lines) pushPeopleLine(lines, { key: level === 'hurt' ? 'line.seat.succeed.hurt' : 'line.seat.succeed', params, group: 'people' });
+  const key = level === 'hurt' ? 'line.seat.succeed.hurt' : level === 'follow' ? 'line.seat.succeed.follow' : 'line.seat.succeed';
+  if (lines) pushPeopleLine(lines, { key, params, group: 'people' });
   // 연대기: 턴 정산에서 이 턴 대표 줄(죽음 등) 다음에 남긴다. 정산이 끝난 뒤(디버그 죽이기)면 바로 남긴다
   const entry = { month: state.month, monthId: monthDef(def, state).id, key: 'chron.seat.succeed', params };
   if (state.step === 'settlement' || state.step === 'ended') state.chronicle.push(entry);
   else (state.work.chronicleAfter ??= []).push(entry);
   return next;
+}
+
+// ── 미리 알림 (§C6.4, S2-d-2) ──
+
+/** 앞선 턴(이번 턴 전)에 받은 알림 수 */
+function omensBefore(b: BondState, turn: number): number {
+  return b.omens.filter((t) => t < turn).length;
+}
+
+/** 조언자에게 알림 하나 (같은 턴 두 번은 하나). 새 알림이면 결과 줄 line.omen.<자리>.<1|2>. 알림을 남겼으면 true */
+export function addOmen(def: ChapterDefinition, state: GameState, p: Person, lines: Line[], quiet = false): boolean {
+  const seatId = p.advisor?.seat;
+  const b = seatId ? state.bonds[seatId] : undefined;
+  if (!b || !seatId) return false;
+  if (b.omens.includes(state.turn)) return false;
+  b.omens.push(state.turn);
+  b.fedStreak = 0;
+  const n = Math.min(b.omens.length, def.balance.bonds.omen.need);
+  if (!quiet) pushPeopleLine(lines, { key: `line.omen.${seatId}.${n}`, params: { name: personLabel(def, state, p) }, group: 'people' });
+  state.work.notable = true;
+  return true;
+}
+
+/** 죽음을 막아야 하는가: 조언자가 서로 다른 앞선 턴에 알림을 need번 받지 않았으면 (디버그 죽이기 · 1년 규칙은 앞에서 다룬다) */
+export function omenGuards(def: ChapterDefinition, state: GameState, p: Person): boolean {
+  const b = p.advisor ? state.bonds[p.advisor.seat] : undefined;
+  return !!b && omensBefore(b, state.turn) < def.balance.bonds.omen.need;
+}
+
+/** 막은 죽음이 바꾸는 앓음: 앓던 병(까닭이 그 사람의 병)이면 쇠약, 그 밖은 까닭별 (굶주림 → 쇠약, 추위 → 동상, 그 밖 → 골절) */
+export function omenInjury(def: ChapterDefinition, p: Person, cause: Id): Id {
+  const o = def.balance.bonds.omen.injury;
+  if (p.ailments.some((a) => a.kind === cause)) return o.sickness;
+  return o.byCause[cause] ?? o.default;
+}
+
+/** 턴 정산: 알림이 풀린다 — 돌보기를 고른 턴 끝에 아프지 않으면 하나, 다 먹은 턴이 fedTurnsClear번 이어지고 아프지 않으면 하나 */
+export function settleOmens(def: ChapterDefinition, state: GameState, lines: Line[]): void {
+  const o = def.balance.bonds.omen;
+  const cared = planHas(def, state, def.balance.bonds.warn.careCategories);
+  const fed = state.work.maxHunger === 0;
+  for (const seat of def.seats) {
+    const b = state.bonds[seat.id];
+    const p = seatHolder(state, seat.id);
+    if (!b || !p || b.omens.length === 0) continue;
+    const well = p.ailments.length === 0;
+    b.fedStreak = fed && well ? (b.fedStreak ?? 0) + 1 : 0;
+    let clear = 0;
+    if (cared && well) clear += 1;
+    if (b.fedStreak >= o.fedTurnsClear) {
+      clear += 1;
+      b.fedStreak = 0;
+    }
+    if (clear === 0) continue;
+    b.omens = b.omens.slice(0, Math.max(0, b.omens.length - clear));
+    pushPeopleLine(lines, { key: 'line.omen.clear', params: { name: personLabel(def, state, p) }, group: 'people' });
+  }
 }

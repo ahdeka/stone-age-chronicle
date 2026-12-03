@@ -6,9 +6,10 @@
 //   - 사건(event): 계절 턴 한가운데의 사건 자리 하나를 두고 우선순위로 겨룬다
 //     (balance.arcs.rank: 죽음 · 경고 → 등 돌림 → 이웃 → 믿음 → 작은 부탁 → 철 사건). 진 줄기는 pushed +1,
 //     pushLimit 철을 넘게 밀리면 그 철에 장면 변형(passed)으로 짧게 지나간다.
-// 1년차(달 턴): 첫 단계의 장면만 나온다 (사건 단계는 2년차 계절 턴까지 기다린다).
+// 1년차(달 턴): 관계 줄기(믿음 · 등 돌림)는 첫 단계의 장면만 나온다 (사건 단계는 2년차 계절 턴까지 기다린다).
+// 턴 끝 장면 (at 'turnEnd', S2-d-2): 정산에서 관계 판정 전에 나온다 (케른의 마지막 겨울 — 겨울 철의 끝).
 // 닫힘: close 조건이 맞으면 화해 장면으로 닫힌다 (되돌릴 길, 장면과 같은 때에 본다).
-// 주인공은 자리(seat)로 적는다: 자리가 비면 줄기가 멈추고, 자리를 이은 사람이 잇는다.
+// 주인공은 자리(seat)로 적는다: 자리가 비면 줄기가 멈추고, 자리를 이은 사람이 잇는다 (holder가 있으면 그 사람만).
 
 import type { ArcStageDef, ArcState, ChapterDefinition, GameState, Id, Line, LineParamValue, StoryArcDef } from '../types';
 import { allTrue } from '../conditions/evaluate';
@@ -28,9 +29,10 @@ export function findStage(arc: StoryArcDef, id: Id): ArcStageDef {
   return s;
 }
 
-/** 줄기의 주인공 (자리에 앉은 사람). 자리가 없는 줄기(이웃 등)는 undefined */
+/** 줄기의 주인공 (자리에 앉은 사람, holder가 있으면 그 사람일 때만). 자리가 없는 줄기(이웃 등)는 undefined */
 function heroOf(state: GameState, arc: StoryArcDef): Id | undefined {
-  return arc.seat ? seatHolder(state, arc.seat)?.id : undefined;
+  const id = arc.seat ? seatHolder(state, arc.seat)?.id : undefined;
+  return arc.holder && id !== arc.holder ? undefined : id;
 }
 
 function ctxOf(def: ChapterDefinition, state: GameState, arc: StoryArcDef): RunCtx {
@@ -61,7 +63,8 @@ export function stageReady(def: ChapterDefinition, state: GameState, arc: StoryA
   if (st.ended || !heroPresent(state, arc)) return false;
   const stage = findStage(arc, st.stage);
   if (state.turn - st.since < (stage.wait ?? def.balance.arcs.defaultWait)) return false;
-  if (state.work.turn.kind === 'month' && def.balance.arcs.monthTurnFirstSceneOnly && (stage.type !== 'scene' || arc.stages[0]!.id !== stage.id)) return false;
+  const bondArc = arc.kind === 'trust' || arc.kind === 'turned';
+  if (bondArc && state.work.turn.kind === 'month' && def.balance.arcs.monthTurnFirstSceneOnly && (stage.type !== 'scene' || arc.stages[0]!.id !== stage.id)) return false;
   for (const id of Object.values(stage.people ?? {})) if (!state.people[id]?.alive) return false;
   return allTrue(def, state, stage.when, ctxOf(def, state, arc).actors);
 }
@@ -114,12 +117,28 @@ export function runArcScenes(def: ChapterDefinition, state: GameState, lines: Li
     }
     if (!stageReady(def, state, arc, st)) continue;
     const stage = findStage(arc, st.stage);
-    if (stage.type !== 'scene') continue;
-    pushScene(lines, stage.text!, sceneParams(def, state, arc, stage));
-    applyEffects(ctx, stage.effects);
-    if (stage.chronicle) offerChronicle(state, stage.chronicle, def.balance.arcs.chronicleImportance, sceneParams(def, state, arc, stage));
-    state.work.notable = true;
-    advance(state, arc, st, 'scene', stage.flags, undefined);
+    if (stage.type !== 'scene' || stage.at === 'turnEnd') continue;
+    playScene(def, state, arc, st, stage, lines);
+  }
+}
+
+/** 장면 단계를 보인다: 문장(효과 전에 이름을 묶는다), 효과, 연대기 후보, 다음 단계로 */
+function playScene(def: ChapterDefinition, state: GameState, arc: StoryArcDef, st: ArcState, stage: ArcStageDef, lines: Line[]): void {
+  const params = sceneParams(def, state, arc, stage);
+  pushScene(lines, stage.text!, params);
+  applyEffects(ctxOf(def, state, arc), stage.effects);
+  if (stage.chronicle) offerChronicle(state, stage.chronicle, def.balance.arcs.chronicleImportance, params);
+  state.work.notable = true;
+  advance(state, arc, st, 'scene', stage.flags, undefined);
+}
+
+/** 턴 정산에서 (관계 판정 전): 때가 된 턴 끝 장면 (at 'turnEnd'). 줄기 정의 순서로 모두 */
+export function runArcTurnEnd(def: ChapterDefinition, state: GameState, lines: Line[]): void {
+  for (const arc of def.arcs) {
+    const st = state.arcs[arc.id];
+    if (!st || !stageReady(def, state, arc, st)) continue;
+    const stage = findStage(arc, st.stage);
+    if (stage.type === 'scene' && stage.at === 'turnEnd') playScene(def, state, arc, st, stage, lines);
   }
 }
 

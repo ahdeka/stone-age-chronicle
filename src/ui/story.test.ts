@@ -16,6 +16,19 @@ describe('글 만들기', () => {
     expect(firstSentence('끝없는 눈')).toBe('끝없는 눈');
   });
 
+  it('사람 줄은 알림으로 따로 보이지만, 줄기 장면과 미리 알림 줄은 진행 서술 문단에 나온다 (S2-d-2)', () => {
+    const s = newGame('story-people');
+    const lines: Line[] = [
+      { key: 'line.death', params: { name: 'x', cause: 'y' }, group: 'people' },
+      { key: 'arc.kern_last_winter.cough', params: { name: '케른' }, group: 'people' },
+      { key: 'line.omen.elder.1', params: { name: '케른' }, group: 'people' },
+    ];
+    const ps = paragraphs(tr, ch1, s, lines);
+    expect(ps).toHaveLength(1);
+    expect(ps[0]!.text).toContain('기침');
+    expect(ps[0]!.text).not.toContain(tr.t('line.death', { name: 'x', cause: 'y' }));
+  });
+
   it('사건 제목 줄은 사건 직전 문장 문단이 되고, 그 뒤 사건 줄은 새 문단이다', () => {
     const s = newGame('story');
     const ev = ch1.content.events[0]!.id;

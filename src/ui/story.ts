@@ -33,14 +33,18 @@ export function planPolicies(def: ChapterDefinition, state: GameState): PolicyTe
 
 const eventIdOf = (l: Line) => (l.group === 'event' && l.key.startsWith('event.') && l.key.endsWith('.title') ? l.key.slice('event.'.length, -'.title'.length) : undefined);
 
-/** 같은 무리의 연속된 줄을 한 문단으로. 사람 알림 줄은 따로 보여 준다 */
+/** 사람 줄 묶음 가운데 진행 서술에 그대로 보일 줄: 줄기 장면(arc.*)과 미리 알림(line.omen.*) (S2-d-2).
+ *  나머지 사람 줄(죽음 · 다침 · 회복 등)은 알림과 겹치므로 따로 보여 준다 */
+export const storyPeopleLine = (l: Line) => l.group === 'people' && (l.key.startsWith('arc.') || l.key.startsWith('line.omen.'));
+
+/** 같은 무리의 연속된 줄을 한 문단으로. 사람 알림 줄은 따로 보여 준다 (줄기 장면 · 미리 알림은 문단으로) */
 export function paragraphs(tr: Translator, def: ChapterDefinition, state: GameState, lines: readonly Line[]): Para[] {
   const out: (Para & { group?: string })[] = [];
   let cur: (Para & { group?: string }) | undefined;
   // 원정 무리의 이름표는 원정에 나간 전략의 것 (두 칸 중 원정인 쪽)
   const policy = planPolicies(def, state).find((p) => p.crew && !p.crew.atHome);
   for (const l of lines) {
-    if (l.group === 'people') continue;
+    if (l.group === 'people' && !storyPeopleLine(l)) continue;
     const ev = eventIdOf(l);
     if (ev) {
       // 사건 제목 줄 → 사건 직전 문장 문단 (이름표는 사건 제목). 그 뒤 사건 줄은 새 문단으로

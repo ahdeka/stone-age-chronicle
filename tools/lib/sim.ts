@@ -272,6 +272,15 @@ export interface BondRecord {
   advisorDeaths: number;
   /** 자리에 앉은 지 protectMonths 안에 죽은 조언자 */
   protectedDeaths: number;
+  /** 조언자 죽음 까닭별 수 (S2-d-2) */
+  deathCauses: Record<string, number>;
+  /** 그 가운데 앞선 두 턴에 미리 알림을 받은 뒤의 죽음 (100%여야 한다) */
+  omenedDeaths: number;
+  /** 새로 준 알림 · 풀린 알림 수 */
+  omensGiven: number;
+  omensCleared: number;
+  /** 어른 자리 경고(무시한 횟수)가 2에 처음 닿은 턴 */
+  warn2Turn: number | null;
 }
 
 /** 게임 달 월초 상태 (월초 보고 직후, 사건 · 전략 고르기 전) */
@@ -409,6 +418,11 @@ export function playGame(
       firstTurned: Object.fromEntries(def.seats.map((x) => [x.id, null])),
       advisorDeaths: 0,
       protectedDeaths: 0,
+      deathCauses: {},
+      omenedDeaths: 0,
+      omensGiven: 0,
+      omensCleared: 0,
+      warn2Turn: null,
     },
     arcs: { opened: {}, stagesShown: 0, passed: 0, reconciled: 0, y1Scenes: 0, y1SceneTurn: {}, reach: {} },
   };
@@ -433,7 +447,13 @@ export function playGame(
     const startNeed = dailyFoodTotal(def, s) * def.balance.daysPerPhase * 9;
     const startWorkers = workingAdults(def, s);
     // 관계: 턴 전 자리마다 앉은 사람 · 단계 · 앉은 달
-    const seatedBefore = def.seats.map((x) => ({ seat: x.id, who: living(s).find((p) => p.advisor?.seat === x.id)?.id, level: s.bonds[x.id]?.level, since: s.bonds[x.id]?.seatedSince ?? 1 }));
+    const seatedBefore = def.seats.map((x) => ({
+      seat: x.id,
+      who: living(s).find((p) => p.advisor?.seat === x.id)?.id,
+      level: s.bonds[x.id]?.level,
+      since: s.bonds[x.id]?.seatedSince ?? 1,
+      omens: [...(s.bonds[x.id]?.omens ?? [])],
+    }));
     for (let guard = 0; guard < 50 && (s.step === 'policy' || s.step === 'decision'); guard++) {
       if (s.step === 'decision') {
         const d = s.work.decision!;
@@ -514,7 +534,18 @@ export function playGame(
       if (p && !p.alive) {
         rec.bonds.advisorDeaths += 1;
         if ((p.diedMonth ?? s.month) - b0.since < def.balance.bonds.protectMonths) rec.bonds.protectedDeaths += 1;
+        const cause = p.cause ?? '?';
+        rec.bonds.deathCauses[cause] = (rec.bonds.deathCauses[cause] ?? 0) + 1;
+        // 이 턴 전에 받은 알림이 need개 이상이었는가 (턴 안에 새로 받고 풀린 것은 셈하지 않는다)
+        if (b0.omens.length >= def.balance.bonds.omen.need) rec.bonds.omenedDeaths += 1;
       }
+      // 알림: 같은 사람이 자리에 있으면 이번 턴에 새로 받은 것 · 풀린 것
+      if (b && p?.alive && p.advisor?.seat === b0.seat) {
+        const given = b.omens.filter((t) => t === s.turn).length;
+        rec.bonds.omensGiven += given;
+        rec.bonds.omensCleared += Math.max(0, b0.omens.length + given - b.omens.length);
+      }
+      if (b && def.seats.find((x) => x.id === b0.seat)?.warns && b.warnings >= 2) rec.bonds.warn2Turn ??= s.turn;
       if (!b) continue;
       if (b.judgedAt === s.turn) {
         rec.bonds.judged[b0.seat] = (rec.bonds.judged[b0.seat] ?? 0) + 1;
@@ -745,5 +776,16 @@ export function bondSummary(def: ChapterDefinition, recs: GameRecord[]) {
     firstTurned: Object.fromEntries(seats.map((seat) => [seat, first('firstTurned', seat)])),
     advisorDeaths: recs.reduce((a, r) => a + r.bonds.advisorDeaths, 0),
     protectedDeaths: recs.reduce((a, r) => a + r.bonds.protectedDeaths, 0),
+    deathCauses: recs.reduce<Record<string, number>>((m, r) => {
+      for (const [k, v] of Object.entries(r.bonds.deathCauses)) m[k] = (m[k] ?? 0) + v;
+      return m;
+    }, {}),
+    omenedDeaths: recs.reduce((a, r) => a + r.bonds.omenedDeaths, 0),
+    omensGiven: recs.reduce((a, r) => a + r.bonds.omensGiven, 0),
+    omensCleared: recs.reduce((a, r) => a + r.bonds.omensCleared, 0),
+    warn2: (() => {
+      const ts = recs.map((r) => r.bonds.warn2Turn).filter((x): x is number => x !== null);
+      return { rate: ts.length / n, turnP50: ts.length ? pct(ts, 0.5) : null };
+    })(),
   };
 }

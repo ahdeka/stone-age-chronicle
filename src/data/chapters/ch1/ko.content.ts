@@ -175,6 +175,15 @@ export const ch1ContentKo: Record<string, string> = {
   'bond.artisan.hurt': '만들 게 없으면 손이 운다.',
   'bond.artisan.turned': '…됐다. 내 손은 내가 알아서 쓰지.',
   'bond.artisan.turned.act': '모라는 실패작 돌날만 만지작거린다.',
+  // 미리 알림이 남은 조언자 (S2-d-2): 조언 대신 상태 한 줄 ({name} — 자리를 이은 사람에게도 같은 키). 시험 문장
+  'omen.elder.1': '{name:이} 기침을 한다.',
+  'omen.elder.2': '{name:은} 누워 있다.',
+  'omen.hunt_leader.1': '{name:이} 다친 다리를 문지른다.',
+  'omen.hunt_leader.2': '{name:은} 창을 무릎에 놓고 말이 없다.',
+  'omen.seed.1': '{name:이} 숨을 고르며 앉아 있다.',
+  'omen.seed.2': '{name:은} 누워서 씨앗 주머니만 쥐고 있다.',
+  'omen.artisan.1': '{name:이} 떨리는 손을 감춘다.',
+  'omen.artisan.2': '{name:은} 누워서 천장의 금만 센다.',
 
   // ── 방침 (화면: 전략). summary는 카드 설명, cost는 대가(화면 정보) ──
   'policy.fish_run_weirs.name': '봄 물고기 떼 잡기',

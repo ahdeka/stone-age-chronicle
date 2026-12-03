@@ -209,7 +209,17 @@ export const migrations: Record<number, Migration> = {
   11: (st, def) => migrateBonds(st, def),
   12: (st) => migrateBondTurn(st),
   13: (st) => migrateArcs(st),
+  14: (st) => migrateOmens(st),
 };
+
+// ── v14 → v15 미리 알림 (S2-d-2) ──
+
+/** 자리마다 알림 없음(omens: []). 경고 셈은 그대로 둔다 (S2-d-2에서 세는 법이 바뀌었지만 지난 창의 무시 여부는 되살릴 수 없다) */
+function migrateOmens(st: Rec): Rec {
+  const bonds = { ...((st['bonds'] ?? {}) as Record<string, Rec>) };
+  for (const [k, b] of Object.entries(bonds)) bonds[k] = { omens: [], ...b };
+  return { ...st, bonds };
+}
 
 // ── v13 → v14 줄기 (S2-d-1) ──
 

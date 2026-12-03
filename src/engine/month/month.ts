@@ -12,9 +12,9 @@ import type { ChapterDefinition, EventSlot, FoodLot, GameState, Id, LedgerLine, 
 import { isSeasonTurn, turnAt } from './turn';
 import { ensureGoals, settleGoals } from '../goals/progress';
 import { ensureNeighbors } from '../world/neighbors';
-import { bondMonthEnd, countChoice, countPushTaken, ensureBonds, policyItem, researchItem, settleBonds, type BondItem } from '../people/bonds';
+import { bondMonthEnd, countChoice, countPushTaken, ensureBonds, policyItem, researchItem, settleBonds, settleOmens, type BondItem } from '../people/bonds';
 import { dropUnavailableTarget, ensureTech, payCellCost, settleResearch } from '../tech/tech';
-import { arcEventChosen, openArcs, pickArcEvent, runArcScenes } from '../people/arcs';
+import { arcEventChosen, openArcs, pickArcEvent, runArcScenes, runArcTurnEnd } from '../people/arcs';
 import { PHASES } from '../types';
 import { allTrue, firewoodDays, foodDays, matchPerson } from '../conditions/evaluate';
 import {
@@ -630,7 +630,10 @@ function settle(def: ChapterDefinition, state: GameState): void {
   settleResearch({ ...ctx, group: 'growth' });
   // 세 과제의 점과 신석기 (§C5): 연구 · 사건이 바꾼 상태로
   settleGoals(def, state, (key, params) => report.lines.push({ key, params, group: 'growth' }));
-  // 조언자 관계 판정 (§C6.2): 판정 턴(1년차 철 끝 달, 계절 턴은 늘)에만. 바뀐 자리는 사람 한 줄과 연대기 한 줄
+  // 줄기의 턴 끝 장면 (§C6.3, S2-d-2: 케른의 마지막 겨울), 미리 알림이 풀림 (§C6.4)
+  if (population(state) > 0) runArcTurnEnd(def, state, report.lines);
+  settleOmens(def, state, report.lines);
+  // 조언자 관계 판정 (§C6.2): 판정 턴(1년차 철 끝 달, 계절 턴은 늘)에만. 바뀐 자리는 사람 한 줄과 연대기 한 줄. 애도 회복은 늘
   const bondChron = settleBonds(def, state, report.lines);
   // 줄기 열림 (§C6.3): 판정이 바꾼 관계로. 화면에는 보이지 않는다 (첫 단계가 다음 턴부터 나온다)
   openArcs(def, state);

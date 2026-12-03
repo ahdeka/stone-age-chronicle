@@ -173,6 +173,8 @@ export interface Advice {
   /** 이 조언자가 가장 높게 친 후보 (방침 uid). 없으면 일반 조언 */
   policyUid?: Id;
   line: Line;
+  /** 초상 상태 (S2-d-2: 미리 알림이 남았으면 'hurt'). 데이터만 — 그림은 S3 */
+  portrait?: 'hurt';
 }
 
 export type Decision =
@@ -375,6 +377,14 @@ export interface BondState {
   cared?: boolean;
   /** 마지막으로 판정한 턴 */
   judgedAt?: number;
+  /** 미리 알림을 받은 턴 (§C6.4, 세이브 v15). 서로 다른 앞선 두 턴에 알림을 받은 뒤에만 죽는다. 풀리면 하나씩 지운다 */
+  omens: number[];
+  /** 알림이 남은 채 다 먹은 턴(굶주림 0)이 이어진 수 (balance.bonds.omen.fedTurnsClear가 되면 알림 하나를 지운다) */
+  fedStreak?: number;
+  /** 자리를 이을 때 서운함으로 시작했다 (앞사람이 무시당해 죽음): 애도 의례를 고르면 보통으로 (S2-d-2) */
+  mourn?: boolean;
+  /** 이번 턴에 애도 의례(balance.bonds.mourn)를 골랐다 */
+  mournTaken?: boolean;
 }
 
 /** 이웃과의 사이 (DESIGN.md §C7): 없음 · 교역 · 빚 · 받아들임 · 동맹 · 산하 · 복종 · 적 */

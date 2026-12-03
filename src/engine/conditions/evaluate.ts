@@ -171,6 +171,8 @@ export function evaluate(def: ChapterDefinition, state: GameState, c: Condition,
       if (!b) return false;
       if (c.level && !c.level.includes(b.level)) return false;
       if (c.since && !inRange(b.stayed, c.since)) return false;
+      if (c.warnings && !inRange(b.warnings, c.warnings)) return false;
+      if (c.omens && !inRange(b.omens.length, c.omens)) return false;
       return true;
     }
     case 'arc': {

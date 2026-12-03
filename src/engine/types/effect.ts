@@ -56,6 +56,9 @@ export type Effect =
   | { type: 'neighbor'; id: Id; met?: boolean; standing?: NeighborStanding; stage?: Id; favor?: number; grudge?: number }
   /** 조언자 관계 (§C6.2): step = 단계를 곧바로 옮김(+ 위, − 아래), tally = 이번 판정 창 셈에 더함 (작은 부탁 +1, 콘텐츠는 S4b) */
   | { type: 'bond'; seat: Id; step?: number; tally?: number }
+  /** 미리 알림 (§C6.4, S2-d-2): 그 자리에 앉은 사람에게 알림 하나 (같은 턴 두 번은 하나), 결과 줄 line.omen.<자리>.<1|2>
+   *  (quiet: 줄 없이 — 줄기 장면이 같은 일을 이미 말할 때) */
+  | { type: 'omen'; seat: Id; quiet?: boolean }
   /** 연구 목표를 정한다 (4월 첫 갈래 사건 등, §C3.3) */
   | { type: 'research'; target: Id | 'rest' }
   /** 은닉물: recover = 남은 것을 짐으로 꺼낸다 / check = 상태만 확인한다 */

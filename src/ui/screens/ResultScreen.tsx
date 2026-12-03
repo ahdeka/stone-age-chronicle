@@ -57,7 +57,8 @@ export function ResultScreen({ def, state, onNext }: Props) {
   const recaps = reports.map((x) => recapOf(tr, def, state, x)).filter((x): x is NonNullable<typeof x> => !!x);
   // 정산 줄 중 글로 보일 것 (두고 온 고기, 새 기술): settle.* 표 줄은 빼고.
   // 발전 칸의 켜짐·진척은 "나무" 한 줄로 모으고 나무 판으로 가는 링크를 붙인다 (R2-c-1)
-  const settleLines = (settle?.lines ?? []).filter((l) => l.key.startsWith('line.'));
+  // 줄기의 턴 끝 장면(arc.*, S2-d-2: 케른의 마지막 겨울)도 정산 줄로 보인다
+  const settleLines = (settle?.lines ?? []).filter((l) => l.key.startsWith('line.') || l.key.startsWith('arc.'));
   const notes = settleLines.filter((l) => !l.key.startsWith('line.tech.'));
   // 연구 목표 칸이 켜져 목표가 비었으면 "다음 연구 목표는 다음 철 전략에서 정한다" (자동으로 고르지 않는다, S1-c)
   const techBase = techSummary(tr, settleLines);

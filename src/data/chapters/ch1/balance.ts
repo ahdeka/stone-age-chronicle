@@ -21,6 +21,9 @@ export const ch1SeasonYield: Record<'spring' | 'summer' | 'autumn' | 'winter', n
 /** 배율을 받는 마을 수확 스탯 */
 export const ch1SeasonYieldStats = ['yield.gather', 'yield.fish', 'yield.fish_run', 'yield.eggs', 'yield.greens', 'yield.nuts', 'yield.snare', 'yield.winter_fish'] as const;
 
+/** 쇠약 (S2-d-2, 미리 알림의 새 앓음): 일 못 하는 기간 3~6순 (보통 세기면 그대로 — 계절 턴이면 그 철 안에 대개 낫는다) */
+export const ch1Weak = { phases: [3, 6] as [number, number] };
+
 export const ch1Balance: ChapterBalance = {
   ...commonBalance,
   /** 시간 끝 (DESIGN.md §C5.3): 5년차 겨울 끝(60달)까지 세 과제를 못 풀면 "떠도는 사람들로 남다" */
@@ -73,7 +76,15 @@ export const ch1Balance: ChapterBalance = {
     // 등 돌림에 한 번 더 머물면(두 판정째) 대사 대신 행동 한 줄
     turnedSilentAfter: 1,
     // 경고: 가을 · 겨울에 장작 7일치 이하로 달을 넘김(소식 "장작이 모자라다"와 같은 선), 돌보기(care)로 하나 지움
-    warn: { firewoodDays: 7, firewoodSeasons: ['autumn', 'winter'], careCategories: ['care'] },
+    // S2-d-2: 무시했을 때만 센다 — 장작 부족(다음 달도 장작 철일 때)인데 장작 일을 안 고름 · 아픈 사람 3명 이상인데 돌보기를 안 고름 ·
+    // 위험한 카드를 고름. 1년 안(protectMonths)에는 1을 넘지 않는다 (arcs.md 4-B "1년 전에는 경고 2 이상으로 가지 않는다").
+    // ailingMin: sure 50판 28턴 경고 2 닿음 2명 68% · 3명 34% · 4명 12% (목표 25~45%, 장작 마지막 달 제외 뒤) → 3
+    warn: { firewoodDays: 7, firewoodSeasons: ['autumn', 'winter'], careCategories: ['care'], firewoodCategories: ['firewood'], ailingMin: 3, protectedMax: 1 },
+    // 미리 알림 두 번 뒤에만 죽음 (S2-d-2). 굶주림 · 앓던 병의 고비는 쇠약(weak), 추위는 동상, 그 밖은 골절.
+    // 쇠약: 일 못 하는 기간은 ch1Weak.phases(순), 회복은 그 기간이 지나거나 돌보기(가장 약한 사람을 낫게 함)
+    omen: { need: 2, injury: { default: 'fracture', byCause: { cold: 'frostbite', hunger: 'weak' }, sickness: 'weak' }, hungerRelief: 15, fedTurnsClear: 2 },
+    // 애도 의례: 장례(사건 태그 mourn) · 의례(마을 일 범주 rite)
+    mourn: { tags: ['mourn'], categories: ['rite'] },
     // 믿음 유지 규칙 (S2-d 안 (다)): 기본 끔. sim --trust-keep로 켜서 잰다 (docs/plan/s2-d.md §1)
     trustKeep: false,
   },
