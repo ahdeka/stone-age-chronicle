@@ -1,6 +1,7 @@
-// 전략 팝업 훑기 (S1 ⚑ 1차: 1년차 10월 큰 일 "순록 떼 대사냥"을 고르면 researchStatus가 멈추던 오류의 재발 막기)
+// 명령판 훑기 (S3-B-c-2, 예전 전략 팝업 훑기 — S1 ⚑ 1차: 1년차 10월 큰 일 "순록 떼 대사냥"을 고르면 researchStatus가 멈추던 오류의 재발 막기)
 // 봄 시작 1년차 12달 × 시드 3개, 계절 턴(year2_spring) 1턴에서 달마다 나오는 후보 조합
-// (식량 전략 각각 × 마을 일 각각, 큰 일 각각, 연구 목표 없음 / 카드마다 / 쉰다)으로 DecisionPopup ⓪①②를 그린다.
+// (식량 전략 각각 × 마을 일 각각, 큰 일 각각, 연구 목표 없음 / 카드마다 / 쉰다)으로 명령판(CommandPanel)을 칸마다 펼쳐 그린다.
+// 줄임 단계도 0과 끝(FIT_MAX)을 그린다.
 
 import { renderToString } from 'react-dom/server';
 import type { ReactNode } from 'react';
@@ -9,8 +10,8 @@ import { chapters, commonStrings } from '../data/registry';
 import { applyCommand, createGame, firstChoice, playTurn, refreshVillageCandidates, researchClosed, type GameState } from '../engine';
 import { createTranslator } from '../i18n';
 import { ch1, keepAlive, passBriefing } from '../test/fixtures';
-import { decisionModel, DecisionPopup, type Choice } from './components/Decision';
-import { PlanBody } from './components/DecisionSheet';
+import { decisionModel } from './components/Decision';
+import { CommandPanel, FIT_MAX } from './screens/CommandPanel';
 import { TreeContext, type TreeApi } from './tree';
 import { I18nProvider } from './i18n';
 import { MotionProvider } from './motion';
@@ -64,41 +65,42 @@ function sweep(s: GameState, where: string): { combos: number; majors: number } 
     const food = model.choices.filter((c) => c.group === 'food');
     const village = model.choices.filter((c) => c.group === 'village');
     const major = model.choices.filter((c) => c.group === 'major');
+    const sections = plan.sections.map((x) => x.id);
+    expect(sections[0], at).toBe('research');
     majors += major.length;
-    const draw = (step: 0 | 1 | 2, picked: string[], majorPicked: boolean) => {
+    const draw = (open: string, picked: string[], fit = 0) => {
       try {
         const research = plan.researchStatus(picked);
         expect(research.text, `${at} ${picked.join('+')}`).toBeTruthy();
         plan.check(picked);
-        const foodId = picked.find((id) => food.some((c) => c.id === id));
-        const growthInfo = new Map(village.map((c: Choice) => [c.id, plan.growthMeta(foodId, c.id)]));
-        html(<PlanBody model={model} step={step} picked={picked} labor={plan.labor(picked)} growthInfo={growthInfo} majorPicked={majorPicked} research={research} onPick={noop} onPickResearch={noop} onStep={noop} />);
+        const h = html(<CommandPanel def={ch1} state={state} model={model} send={noop} initialOpen={open} initialPicked={picked} initialFit={fit} />);
+        expect(h, `${at} 누락 문자열`).not.toContain('⟨');
         combos += 1;
       } catch (e) {
-        throw new Error(`${at} step ${step} picked=${picked.join('+')}: ${(e as Error).message}`);
+        throw new Error(`${at} open ${open} picked=${picked.join('+')}: ${(e as Error).message}`);
       }
     };
-    // 팝업 전체 (처음 연 모습: ⓪, 이어지는 마을 일이 골라져 있음)
-    try {
-      html(<DecisionPopup model={model} open setOpen={noop} send={noop} />);
-    } catch (e) {
-      throw new Error(`${at} popup: ${(e as Error).message}`);
-    }
-    draw(0, [], false);
-    draw(1, [], false);
+    // 예전 팝업 훑기(S3-B-c-1까지)의 그리기를 모두 덮는다 — 예전 ⓪ 연구 단계 = 연구 칸, ① = 식량 칸, ② = 마을 일 칸 (2026-12-04 범위 확인)
+    // 처음 모습 (이어지는 마을 일이 골라져 있음, 예전 팝업 전체) 칸마다 + 줄임 끝 단계
+    for (const sec of sections) draw(sec, plan.initial);
+    draw('food', plan.initial, FIT_MAX);
+    // 아무것도 고르지 않음 (예전 ⓪ · ①의 빈 상태)
+    draw('research', []);
+    draw('food', []);
     for (const f of food) {
-      draw(0, [f.id], false);
-      draw(1, [f.id], false);
+      draw('research', [f.id]);
+      draw('food', [f.id]);
       for (const v of village) {
-        draw(0, [f.id, v.id], false);
-        draw(2, [f.id, v.id], false);
+        draw('village', [f.id, v.id]);
+        draw('research', [f.id, v.id]);
       }
     }
     for (const m of major) {
-      draw(0, [m.id], true);
-      draw(1, [m.id], true);
-      // 마을 일이 골라진 채로 큰 일을 누른 순간 (팝업 상태가 잠깐 이렇게 될 수 있다)
-      for (const v of village) draw(0, [m.id, v.id], true);
+      draw('research', [m.id]);
+      draw('food', [m.id]);
+      draw('village', [m.id]);
+      // 마을 일이 골라진 채로 큰 일을 누른 순간 (상태가 잠깐 이렇게 될 수 있다)
+      for (const v of village) draw('research', [m.id, v.id]);
     }
   }
   return { combos, majors };
@@ -108,10 +110,10 @@ function sweep(s: GameState, where: string): { combos: number; majors: number } 
 const FULL = import.meta.env.MODE === 'sweep';
 const SEEDS = FULL ? ['sweep-a', 'sweep-b', 'sweep-c'] : ['sweep-a'];
 
-describe('전략 팝업 훑기 (S1 ⚑ 1차 재발 막기)', () => {
+describe('명령판 훑기 (S1 ⚑ 1차 재발 막기, S3-B-c-2부터 명령판)', () => {
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-  it(`봄 시작 1년차 12달 × 시드 ${SEEDS.length}개: 모든 후보 조합으로 ⓪①②를 그려도 오류가 없다 (큰 일 포함)`, () => {
+  it(`봄 시작 1년차 12달 × 시드 ${SEEDS.length}개: 모든 후보 조합으로 명령판 칸을 펼쳐 그려도 오류가 없다 (큰 일 포함)`, () => {
     let majors = 0;
     let combos = 0;
     for (const seed of SEEDS) {
@@ -133,7 +135,7 @@ describe('전략 팝업 훑기 (S1 ⚑ 1차 재발 막기)', () => {
     expect(warn).not.toHaveBeenCalled();
   }, 600_000); // 혼자 286초 (2026-12-03), 한도 600초
 
-  it('계절 턴(year2_spring) 1턴: 모든 후보 조합으로 ⓪①②를 그려도 오류가 없다', () => {
+  it('계절 턴(year2_spring) 1턴: 모든 후보 조합으로 명령판 칸을 펼쳐 그려도 오류가 없다', () => {
     const s = createGame(ch1, { seed: 'sweep-season', presetId: 'year2_spring' });
     const at = passBriefing(ch1, s);
     expect(at.work.turn.kind).toBe('season');

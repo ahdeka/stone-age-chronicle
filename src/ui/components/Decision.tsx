@@ -1,10 +1,10 @@
-// 결정 팝업의 내용 만들기 + 하단 결정 바 (화면 시안 Decide, 2026-11-24 3차 피드백)
-// 엔진 상태(전략 후보, 사건, 남은 고기)를 팝업에 넣을 글과 카드로 바꾼다.
-// 두 틀: 전략 틀(식량 줄 + 발전 줄 + 큰 일 한 줄)과 사건 틀(그림·본문·대사 + 선택지 한 줄).
+// 결정 모델: 엔진 상태(전략 후보, 사건, 남은 고기)를 화면에 넣을 글과 줄로 바꾼다 (화면과 무관한 모델).
+// 전략은 상황 화면의 명령판(screens/CommandPanel.tsx, S3-B-c-2)이, 사건 · 남은 고기는 팝업(DecisionPopup)이 그린다.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   crewSplit,
+  dailyFoodTotal,
   seatRank,
   currentEntry,
   currentPlace,
@@ -56,7 +56,7 @@ import { eventLead } from '../story';
 import { cellName, cellPct, costText, crewLine, crewWho, openName, personName, shortageText, workDur, branchName } from '../techText';
 import { villageEffectText } from '../villageText';
 
-import { DecisionSheet, EventBody, PlanBody, PlanSteps, type Chip, type PlanStep, type Quote } from './DecisionSheet';
+import { DecisionSheet, EventBody, type Chip, type Quote } from './DecisionSheet';
 import c from './chrome.module.css';
 import u from '../ui.module.css';
 
@@ -109,8 +109,6 @@ export interface PlanModel {
   labor: (ids: string[]) => PlanLabor;
   /** 발전 카드의 대가 한 줄과 막힘 이유, 식량 대가 kg: 지금 고른 식량 전략 기준 */
   growthMeta: (foodId: string | undefined, growthId: string) => { meta: string; blocked?: string; kg?: number; extra?: string[] };
-  /** 고른 발전 칸의 아래 줄 대가 글 (칸 전략만, R2-b-2): "가죽 6장 · 3명이 한 철 마을 일에서 빠진다 · 식량 약 −210kg · …" */
-  growthFoot: (foodId: string | undefined, growthId: string) => string | undefined;
   /** 발전 나무 보기 (카드의 칸, 균형 규칙 한 줄, 숨은 칸 수) */
   tech: TechView;
   /** 처음부터 골라 둘 카드 (이어지는 공사) */
@@ -119,6 +117,39 @@ export interface PlanModel {
   research: ResearchModel;
   /** 고른 카드 기준 연구 한 줄과 이끄는 사람 줄 (멈추면 warn) */
   researchStatus: (ids: string[]) => ResearchStatus;
+  /**
+   * 명령판의 칸 목록 (S3-B-c-2). 칸 이름 · 개수를 화면에 박지 않는다: 연구 칸 하나 + 후보에 나온 전략 칸마다 하나
+   * (큰 일은 식량 칸에 "두 칸을 씀"으로). 엔진이 마을 일 칸을 늘리면 여기서 늘어난다 (계획 §9-3)
+   */
+  sections: PlanSection[];
+  /** 후보 uid → 그 카드를 미는 조언자 (Advice.policyUid, 자리 순서) */
+  backers: ReadonlyMap<string, Backer[]>;
+  /** 식량 칸 머리 줄: 겨울 준비(S1-d B1) · 굶은 날(B7). 계산 줄은 펼쳐 본다 */
+  foodNotes: Chip[];
+  /** "연구에 박차"의 손해 미리 보기 (계획 §8.1): 박차 없이도 이번 턴에 목표 칸이 켜지면 한 줄 */
+  boostNote: (foodId: string | undefined) => string | undefined;
+  /** 턴 끝 예상 식량 한 줄 (고른 식량 + 마을 일로 돌려 본 값). 식량을 안 골랐으면 없음 */
+  forecast: (ids: string[]) => string | undefined;
+}
+
+export interface PlanSection {
+  /** 'research' 또는 전략 칸 이름 (food · village …) */
+  id: string;
+  kind: 'research' | 'policy';
+  /** 이 칸에서 고르는 전략 칸들 (식량 칸 = food + major) */
+  groups: PolicySlot[];
+}
+
+export interface Backer {
+  personId: string;
+  seat?: string;
+  /** 이름 (메달 아래 · 말 앞) */
+  name: string;
+  /** 이름표 ("사냥꾼 로칸", 화면 읽기) */
+  title: string;
+  /** 조언 한 줄 */
+  line: string;
+  hurt: boolean;
 }
 
 export interface ResearchCard {
@@ -417,6 +448,82 @@ export function omenCareText(tr: Translator, def: ChapterDefinition, s: GameStat
   return who.length > 0 ? tr.t('ui.village.omenCare', { who: who.join(' · ') }) : undefined;
 }
 
+/** 명령판 칸 목록: 연구 + 후보에 나온 전략 칸 차례(식량 · 마을 일). 큰 일은 식량 칸에 (두 칸을 쓰는 식량) */
+const SECTION_ORDER: PolicySlot[] = ['food', 'village'];
+function planSections(def: ChapterDefinition, cands: readonly BoundPolicy[]): PlanSection[] {
+  const slots = new Set(cands.map((c) => findPolicy(def, c.policyId).slot));
+  const out: PlanSection[] = [{ id: 'research', kind: 'research', groups: [] }];
+  for (const slot of SECTION_ORDER) {
+    if (slot === 'food' ? slots.has('food') || slots.has('major') : slots.has(slot)) out.push({ id: slot, kind: 'policy', groups: slot === 'food' ? ['food', 'major'] : [slot] });
+  }
+  // 앞으로 칸이 늘면(마을 일 둘 등) 차례 표에 없는 칸도 뒤에 붙인다
+  for (const slot of slots) if (slot !== 'major' && slot !== 'research' && !SECTION_ORDER.includes(slot)) out.push({ id: slot, kind: 'policy', groups: [slot] });
+  return out;
+}
+
+/** 후보 uid → 그 카드를 미는 조언자 (조언 Advice.policyUid). 자리 순서 */
+function backersOf(tr: Translator, def: ChapterDefinition, s: GameState): Map<string, Backer[]> {
+  const out = new Map<string, Backer[]>();
+  const advice = s.work.advice.slice().sort((a, b) => seatRank(def, s.people[a.personId]!) - seatRank(def, s.people[b.personId]!));
+  for (const a of advice) {
+    const p = s.people[a.personId];
+    if (!a.policyUid || !isPresent(p)) continue;
+    const list = out.get(a.policyUid) ?? [];
+    list.push({
+      personId: p.id,
+      ...(p.advisor?.seat ? { seat: p.advisor.seat } : {}),
+      name: personText(tr, s, p),
+      title: personTitledText(tr, s, p),
+      line: lineText(tr, a.line),
+      hurt: p.ailments.length > 0 || a.portrait === 'hurt',
+    });
+    out.set(a.policyUid, list);
+  }
+  return out;
+}
+
+/** 식량 칸 머리 줄: 겨울 준비 · 굶은 날 (예전 상황 화면 칩, §2.1) */
+function foodNotes(tr: Translator, def: ChapterDefinition, s: GameState): Chip[] {
+  const out: Chip[] = [];
+  const winter = winterChip(tr, def, s);
+  if (winter) out.push(winter);
+  const h = hungerNow(s);
+  if (h >= 1) {
+    const r = def.balance.ration;
+    const rule = s.work.turn.kind === 'season' ? tr.t('ui.village.hunger.rule', { full: r.recoverPerPhase, chosen: r.chosenRecoverPerPhase }) : tr.t('ui.sit.hunger.rule.month', { full: r.recoverPerPhase });
+    out.push({ text: tr.t('ui.sit.hunger.now', { n: Math.round(h) }), tone: 'warn', detail: [rule] });
+  }
+  return out;
+}
+
+/**
+ * 박차 손해 미리 보기 (계획 §8.1, 2026-12-03 플레이 후기): 박차 없이("아무것도 하지 않음"과 같은 무리) 이번 턴에
+ * 연구 칸이 켜지면, 박차로 더 쌓은 몫은 다음 칸으로 일부만 넘어간다. 계산은 엔진 previewPlan의 연구 미리 보기.
+ */
+function boostNoteText(tr: Translator, def: ChapterDefinition, s: GameState, food: string, idle: string | undefined): string | undefined {
+  const base = previewPlan(def, s, idle ? [food, idle] : [food]);
+  const r = base.research;
+  if (base.error || r.stop || !r.cell || r.work + 1e-9 < r.remaining) return undefined;
+  const share = def.balance.research.carryShare;
+  return tr.t(`ui.cmd.boost.wasted.${s.work.turn.kind}`, {
+    cell: cellName(tr, r.cell),
+    share: share === 0.5 ? tr.t('ui.cmd.boost.half') : tr.t('ui.cmd.boost.share', { pct: Math.round(share * 100) }),
+  });
+}
+
+/** 턴 끝 예상 식량: 지금 저장분 + 이 계획으로 돌려 본 들어온 양(평균) − 먹는 양을 하루 먹는 양으로 나눈 날수 */
+function forecastText(tr: Translator, def: ChapterDefinition, s: GameState, uids: string[]): string | undefined {
+  const r = probe(def, s, uids, FORECAST_SAMPLES);
+  if (r.length === 0) return undefined;
+  const income = r.reduce((a, x) => a + x.income, 0) / r.length;
+  const perDay = dailyFoodTotal(def, s);
+  if (perDay <= 0) return undefined;
+  const end = Math.max(0, totalKg(s.stores.food) + income - turnEat(def, s));
+  return tr.t(`ui.cmd.forecast.${s.work.turn.kind}`, { days: Math.floor(end / perDay) });
+}
+/** 끝 예상을 재는 횟수 (고를 때마다 다시 돈다 — 카드 예상 수확보다 적게) */
+export const FORECAST_SAMPLES = 2;
+
 function policyModel(tr: Translator, def: ChapterDefinition, s: GameState): DecisionModel {
   // 조언자 순서는 자리 정의 순서 (어른 · 사냥 · 씨앗 · 손재주, 2026-12-02). 엔진의 조언 순서는 그대로 둔다
   const advice = s.work.advice.slice().sort((a, b) => seatRank(def, s.people[a.personId]!) - seatRank(def, s.people[b.personId]!));
@@ -525,9 +632,21 @@ function policyModel(tr: Translator, def: ChapterDefinition, s: GameState): Deci
         }
         return { meta: base };
       },
-      // 마을 일 카드에는 칸 대가 글이 없다 (연구 줄은 S1-c)
-      growthFoot: () => undefined,
       tech,
+      sections: planSections(def, cands),
+      backers: backersOf(tr, def, s),
+      foodNotes: foodNotes(tr, def, s),
+      boostNote: (foodId) => {
+        const food = foodId && slotOf(foodId) === 'food' ? foodId : firstFood;
+        return food ? boostNoteText(tr, def, s, food, idle) : undefined;
+      },
+      forecast: (ids) => {
+        const food = ids.find((id) => slotOf(id) === 'food' || slotOf(id) === 'major');
+        if (!food) return undefined;
+        const village = ids.find((id) => slotOf(id) === 'village');
+        const uids = slotOf(food) === 'major' ? [food] : [food, ...(village ? [village] : idle ? [idle] : [])];
+        return forecastText(tr, def, s, uids);
+      },
       turnKind: s.work.turn.kind,
       initial: initialVillage ? [initialVillage] : [],
       research: researchModel(tr, def, s, tech),
@@ -639,245 +758,72 @@ interface PopupProps {
   open: boolean;
   setOpen: (o: boolean) => void;
   send: (c: Command) => void;
-  /** 하단 고정 결정 바를 보일까 (진행 화면은 자기 띠를 쓴다) */
-  bar?: boolean;
 }
 
-/** 팝업 + 하단 결정 바. 고른 것과 전략의 단계는 팝업을 닫아도 남는다. 확정해야 다음으로 간다 */
-export function DecisionPopup({ model, open, setOpen, send, bar = true }: PopupProps) {
+/**
+ * 사건 · 남은 고기 처리 팝업 (S3-B-c-2부터 전략은 명령판에서 고른다 — screens/CommandPanel.tsx).
+ * 고른 것은 팝업을 닫아도 남는다. 확정해야 다음으로 간다. e 단계에서 사건 화면으로 바뀐다.
+ */
+export function DecisionPopup({ model, open, setOpen, send }: PopupProps) {
   const tr = useT();
-  const [picked, setPicked] = useState<string[]>(model.plan?.initial ?? []);
-  // 전략 팝업의 단계: ⓪ 연구 → ① 식량(또는 큰 일) → ② 마을 일 (S1-c: 늘 ⓪에서 연다)
-  const [step, setStep] = useState<PlanStep>(0);
-  const [lost, setLost] = useState<string | undefined>();
-  // 결정이 바뀌면(새 달, 새 사건) 고른 것과 단계를 처음으로 되돌린다
-  useEffect(() => {
-    setPicked(model.plan?.initial ?? []);
-    setStep(0);
-    setLost(undefined);
-  }, [model.key]);
+  const [picked, setPicked] = useState<string[]>([]);
+  // 결정이 바뀌면(새 사건) 고른 것을 지운다
+  useEffect(() => setPicked([]), [model.key]);
 
-  // 같은 결정 안에서 후보가 바뀌면(⓪에서 목표를 바꿈) 남은 것은 두고 없어진 것은 푼다
-  const prevChoices = useRef(model.choices);
-  useEffect(() => {
-    const prev = prevChoices.current;
-    prevChoices.current = model.choices;
-    if (prev === model.choices) return;
-    setPicked((cur) => {
-      const r = reconcilePicked(cur, prev, model.choices);
-      if (r.lost.length) setLost(lostText(tr, r.lost));
-      return r.lost.length ? r.picked : cur;
-    });
-  }, [model.choices, tr]);
-
-  const byId = useMemo(() => new Map(model.choices.map((c) => [c.id, c])), [model]);
-  const pickedFood = picked.find((id) => byId.get(id)?.group === 'food');
-  const majorPicked = picked.some((id) => byId.get(id)?.group === 'major');
-
-  // 마을 일 카드: 지금 고른 식량 전략과 같이 고를 수 있는가
-  const growthInfo = useMemo(() => {
-    const m = new Map<string, { meta: string; blocked?: string }>();
-    if (!model.plan) return m;
-    for (const ch of model.choices) if (ch.group === 'village') m.set(ch.id, model.plan.growthMeta(pickedFood, ch.id));
-    return m;
-  }, [model, pickedFood]);
-
-  // 고른 마을 일이 새로 고른 식량과 함께 못 가면 "아무것도 하지 않음"으로 돌린다 (시안)
-  const idleId = model.choices.find((c) => c.idle)?.id;
-  useEffect(() => {
-    const g = picked.find((id) => byId.get(id)?.group === 'village');
-    if (g && g !== idleId && growthInfo.get(g)?.blocked) setPicked((prev) => [...prev.filter((x) => x !== g), ...(idleId ? [idleId] : [])]);
-  }, [growthInfo, picked, byId, idleId]);
-
-  const toggle = useCallback(
-    (ch: Choice) => {
-      if (ch.group === 'village') setLost(undefined);
-      setPicked((prev) => togglePick(model, prev, ch));
-    },
-    [model],
-  );
-  const pickResearch = useCallback(
-    (id: string) => {
-      const r = model.plan?.research;
-      if (!r || r.closed) return;
-      send(r.command(id));
-    },
-    [model, send],
-  );
-  const pickedChoices = picked.map((id) => byId.get(id)).filter((c): c is Choice => !!c && !c.disabled);
-  const ready = model.plan ? pickedChoices.some((c) => c.group === 'food' || c.group === 'major') : pickedChoices.length === 1;
-  const error = model.plan && ready ? model.plan.check(pickedChoices.map((c) => c.id)) : undefined;
-  const pickedTitle = pickedChoices.map((c) => c.title).join(tr.t('ui.phase.planJoin'));
+  const toggle = useCallback((ch: Choice) => setPicked((prev) => togglePick(model, prev, ch)), [model]);
+  const pickedChoice = picked.map((id) => model.choices.find((c) => c.id === id)).find((c): c is Choice => !!c && !c.disabled);
   const confirm = useCallback(() => {
-    if (!ready || error || !pickedChoices[0]) return;
-    if (model.kind === 'policy') setOpen(false);
-    send(model.plan ? model.plan.command(pickedChoices.map((c) => c.id)) : model.command(pickedChoices[0].id));
-  }, [ready, error, pickedChoices, model, send, setOpen]);
+    if (!pickedChoice) return;
+    send(model.command(pickedChoice.id));
+  }, [pickedChoice, model, send]);
 
-  const isPolicy = model.kind === 'policy';
-  const foodPicked = pickedChoices.some((c) => c.group === 'food');
-  // ②단계로 갈 수 있는가: 식량을 골랐고 큰 일이 아니다
-  const canGrowth = foodPicked && !majorPicked;
-  // ⓪ → ① 은 늘 "다음", ①에서 식량을 골랐으면 "다음", 큰 일을 골랐으면 바로 시작
-  const nextStep = !!model.plan && (step === 0 || (step === 1 && !majorPicked));
-  const goNext = useCallback(() => {
-    if (step === 0) setStep(1);
-    else if (canGrowth) setStep(2);
-  }, [step, canGrowth]);
-  // 큰 일을 고르면 ②단계는 없다
-  useEffect(() => {
-    if (step === 2 && !canGrowth) setStep(1);
-  }, [step, canGrowth]);
-
-  // 키보드: 1~5 고르기(지금 단계의 카드, ①단계 0은 큰 일). Enter 다음/확정, Backspace 이전 단계
+  // 키보드: 1~5 고르기, Enter 확정
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement) return;
-      if (/^[0-9]$/.test(e.key)) {
-        const n = Number(e.key);
-        let ch: Choice | undefined;
-        if (model.plan) {
-          if (step === 0) {
-            const card = n >= 1 ? model.plan.research.cards[n - 1] : undefined;
-            if (card) pickResearch(card.id);
-            return;
-          }
-          const food = model.choices.filter((c) => c.group === 'food');
-          const growth = model.choices.filter((c) => c.group === 'village');
-          const major = model.choices.filter((c) => c.group === 'major');
-          if (step === 1) ch = n === 0 ? major[0] : food[n - 1];
-          else ch = n >= 1 ? growth[n - 1] : undefined;
-        } else ch = n >= 1 ? model.choices[n - 1] : undefined;
-        if (ch && !ch.disabled && !(ch.group === 'village' && growthInfo.get(ch.id)?.blocked)) toggle(ch);
+      if (/^[1-9]$/.test(e.key)) {
+        const ch = model.choices[Number(e.key) - 1];
+        if (ch && !ch.disabled) toggle(ch);
       } else if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) {
         e.preventDefault();
-        if (nextStep) goNext();
-        else if (ready) confirm();
-      } else if (e.key === 'Backspace' && model.plan && step > 0) {
-        e.preventDefault();
-        setStep((step - 1) as PlanStep);
+        confirm();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, model, ready, confirm, toggle, growthInfo, step, nextStep, goNext, pickResearch]);
+  }, [open, model, confirm, toggle]);
 
-  const seasonTurn = model.plan?.turnKind === 'season';
-  const startLabel = isPolicy ? tr.t(seasonTurn ? 'ui.bar.start.season' : 'ui.bar.start') : tr.t('ui.bar.confirm');
-  const research = model.plan ? model.plan.researchStatus(pickedChoices.map((c) => c.id)) : undefined;
-
-  // 아래 줄: 첫 줄은 고른 것, 둘째 줄은 고른 것의 대가 글 (또는 막힌 이유)
-  // 전략 ⓪단계는 연구 한 줄과 이끄는 사람, ①단계는 식량(큰 일)의 대가, ②단계는 마을 일의 대가
-  const costOf = (() => {
-    if (!model.plan) return pickedChoices[pickedChoices.length - 1];
-    if (step === 0) return undefined;
-    if (step === 1) return pickedChoices.find((c) => c.group === 'food' || c.group === 'major');
-    return pickedChoices.find((c) => c.group === 'village');
-  })();
-  const shownError = model.plan && step < 2 && !majorPicked ? undefined : error;
-  const researchFoot = model.plan && step === 0 ? research?.leader : undefined;
-  const costLine = shownError ?? researchFoot ?? (costOf?.cost ? tr.t(isPolicy ? 'ui.sheet.pickedCost' : 'ui.sheet.optionCost', { cost: costOf.cost }) : undefined);
-  const summary = (() => {
-    if (!isPolicy) return ready ? `${tr.t('ui.bar.pickedOption')}: ${pickedTitle}` : tr.t('ui.sheet.eventHint');
-    if (step === 0 && research) return research.text;
-    if (!ready) return tr.t('ui.sheet.policyHint');
-    if (majorPicked) return tr.t('ui.sheet.pickedMajor', { major: pickedChoices[0]!.title });
-    const food = pickedChoices.find((c) => c.group === 'food');
-    if (step === 1) return tr.t('ui.sheet.pickedFood', { food: food?.title ?? '' });
-    const growth = pickedChoices.find((c) => c.group === 'village');
-    return growth ? tr.t('ui.sheet.pickedPlan', { food: food?.title ?? '', growth: growth.title }) : tr.t('ui.sheet.pickedFood', { food: food?.title ?? '' });
-  })();
-
-  const nextLabel = step === 0 ? tr.t('ui.plan.next.research') : tr.t('ui.plan.next');
-  const footButton = nextStep ? (
-    step === 0 || canGrowth ? (
-      <button type="button" className={u.btnPrimary} onClick={goNext}>
-        {nextLabel}
-      </button>
-    ) : (
-      <span className={u.btnDisabled} aria-disabled="true">
-        {nextLabel}
-      </span>
-    )
-  ) : ready && !error ? (
-    <button type="button" className={u.btnPrimary} onClick={confirm}>
-      {startLabel}
-    </button>
-  ) : (
-    <span className={u.btnDisabled} aria-disabled="true">
-      {startLabel}
-    </span>
-  );
+  const startLabel = tr.t('ui.bar.confirm');
+  const summary = pickedChoice ? `${tr.t('ui.bar.pickedOption')}: ${pickedChoice.title}` : tr.t('ui.sheet.eventHint');
+  const costLine = pickedChoice?.cost ? tr.t('ui.sheet.optionCost', { cost: pickedChoice.cost }) : undefined;
 
   return (
-    <>
-      {bar && (
-        <div className={c.bar}>
-          {/* 전략은 ②단계까지 보았거나 큰 일을 골랐을 때만 바에서 바로 시작한다 */}
-          {ready && !error && (!model.plan || majorPicked || step === 2) ? (
-            <>
-              <span className={c.barText}>
-                {tr.t(isPolicy ? 'ui.bar.picked' : 'ui.bar.pickedOption')}: <b style={{ color: 'var(--accent)' }}>{pickedTitle}</b>
-              </span>
-              <div className={c.barButtons}>
-                <button type="button" className={u.btnGhost} onClick={() => setOpen(true)}>
-                  {tr.t('ui.bar.review')}
-                </button>
-                <button type="button" className={u.btnPrimary} onClick={confirm}>
-                  {startLabel}
-                </button>
-              </div>
-            </>
+    <DecisionSheet
+      open={open}
+      onClose={() => setOpen(false)}
+      kicker={model.kicker}
+      title={model.title}
+      chips={model.chips}
+      footer={
+        <>
+          <span className={c.footText}>
+            <span className={c.footMain}>{summary}</span>
+            {costLine && <span className={c.footSub}>{costLine}</span>}
+          </span>
+          {pickedChoice ? (
+            <button type="button" className={u.btnPrimary} onClick={confirm}>
+              {startLabel}
+            </button>
           ) : (
-            <>
-              <span className={c.barText}>
-                {isPolicy ? tr.t(seasonTurn ? 'ui.bar.pending.season' : 'ui.bar.pending') : tr.t('ui.bar.eventPending')}
-                {isPolicy && <span className={u.muted}> · {tr.t('ui.bar.slots')}</span>}
-              </span>
-              <button type="button" className={`${u.btnPrimary} ${u.call}`} onClick={() => setOpen(true)}>
-                {isPolicy ? tr.t('ui.bar.open') : tr.t('ui.bar.decide')}
-              </button>
-            </>
-          )}
-        </div>
-      )}
-
-      <DecisionSheet
-        open={open}
-        onClose={() => setOpen(false)}
-        kicker={model.kicker}
-        title={model.title}
-        chips={model.chips}
-        steps={model.plan && <PlanSteps step={step} canGrowth={canGrowth} onStep={setStep} />}
-        footer={
-          <>
-            <span className={c.footText}>
-              <span className={`${c.footMain} ${step === 0 && research?.warn ? c.footError : ''}`}>{summary}</span>
-              {costLine && <span className={shownError ? c.footError : c.footSub}>{costLine}</span>}
+            <span className={u.btnDisabled} aria-disabled="true">
+              {startLabel}
             </span>
-            {footButton}
-          </>
-        }
-      >
-        {model.plan ? (
-          <PlanBody
-            model={model}
-            step={step}
-            picked={picked}
-            labor={model.plan.labor(picked)}
-            growthInfo={growthInfo}
-            majorPicked={majorPicked}
-            research={research}
-            lost={lost}
-            onPick={toggle}
-            onPickResearch={pickResearch}
-            onStep={setStep}
-          />
-        ) : (
-          <EventBody model={model} picked={picked} onPick={toggle} />
-        )}
-      </DecisionSheet>
-    </>
+          )}
+        </>
+      }
+    >
+      <EventBody model={model} picked={picked} onPick={toggle} />
+    </DecisionSheet>
   );
 }

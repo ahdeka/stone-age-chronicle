@@ -59,6 +59,20 @@ export function GameView({ def, state, onChange, onQuit }: Props) {
     return () => window.removeEventListener('keydown', onKey);
   }, [tree, state.step]);
 
+  // 디버그 패널 (개발 모드): 기본은 숨김, ?debug=1 또는 ` 키(Backquote)로 켜고 끈다 (2026-12-04 사용자)
+  const [debug, setDebug] = useState(devDebugDefault);
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== 'Backquote' || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
+      e.preventDefault();
+      setDebug((d) => !d);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   const send = useCallback(
     (cmd: Command) => {
       const r = reduce(def, state, cmd);
@@ -116,9 +130,14 @@ export function GameView({ def, state, onChange, onQuit }: Props) {
       <ScrollTop screen={key} />
       {body}
       {tree && <TechTree key={`${state.turn}-${tree.focus ?? ''}`} def={def} state={state} focus={tree.focus} fromPlan={tree.fromPlan} barMode={barMode} onClose={treeApi.close} send={state.step === 'ended' ? undefined : send} />}
-      {import.meta.env.DEV && <DebugPanel def={def} state={state} onChange={onChange} />}
+      {import.meta.env.DEV && debug && <DebugPanel def={def} state={state} onChange={onChange} />}
     </TreeContext.Provider>
   );
+}
+
+/** 개발 모드에서 디버그 패널을 처음부터 보일까 (?debug=1) */
+function devDebugDefault(): boolean {
+  return import.meta.env.DEV && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('debug') === '1';
 }
 
 /** 화면이 바뀌면(새 달, 진행 화면 진입, 순 바뀜, 이달의 결과) 스크롤을 맨 위로 올린다. 그려지기 전에 올려 깜빡이지 않게 */

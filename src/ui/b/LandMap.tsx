@@ -3,13 +3,14 @@
 // 화면을 채우는 방식은 SVG의 slice와 같다: 1600×1000 상자를 화면보다 크게 키워 가운데에 두고 넘치는 곳을 자른다.
 // 표식은 이 상자 안의 % 자리(HTML)라 그림과 함께 잘리고 움직인다(글자 · 포커스 · 화면 읽기 때문에 HTML).
 
-import type { CSSProperties, ReactNode } from 'react';
+import { useMemo, type CSSProperties, type ReactNode } from 'react';
 import { landManifest, type LandAsset } from '../../assets/manifest';
 import type { LandId } from '../../assets/sceneIds';
 import type { GameState } from '../../engine';
 import { useT } from '../i18n';
 import { FaceIcon } from './icons';
 import { CAMP_NAME_DY, EDGE_PLACES, LAND_H, LAND_W, PARTY_DY, PARTY_EDGE_DX, REGION_LABELS, pointOf, type LandMark } from './landMarks';
+import { placeMarks } from './placeMarks';
 import m from './land.module.css';
 
 export type LandSeason = 'spring' | 'summer' | 'autumn' | 'winter';
@@ -22,11 +23,19 @@ interface Props {
   route?: string | null;
   /** 진행 중 무리 표식 (도착점 위, 글자는 부르는 쪽이 만든다) */
   party?: string;
-  /** 진행 · 사건 화면에서 땅을 어둡게 */
+  /** 진행 · 사건 화면 · 탭 판 아래에서 땅을 어둡게 */
   dim?: boolean;
+  /** 명령 화면: 그림만 조금 어둡고 흐리게 (표식 · 이름 글은 그대로 떠 보이게, 계획 §7 가시성 원칙) */
+  quiet?: boolean;
   /** 표식을 누를 때 (명령 화면에서 소식 줄로 옮기기 등 — c 단계) */
   onMark?: (mark: LandMark) => void;
   children?: ReactNode;
+}
+
+/** 표식 글: 이름 + 장소 (가장자리면 "갈대호수 쪽") — 자리 잡기의 글 폭 어림과 같은 글 */
+export function markTag(tr: ReturnType<typeof useT>, k: LandMark): string {
+  const place = k.edge ? tr.t('ui.land.edge', { place: tr.t(k.placeKey) }) : tr.t(k.placeKey);
+  return `${tr.t(k.label)} ${place}`;
 }
 
 /** 원래 SVG 글에서 바깥 <svg> 껍질을 벗긴다 (안쪽만 화면 SVG 안에 넣는다) */
@@ -68,7 +77,7 @@ function routePath(a: { x: number; y: number }, b: { x: number; y: number }): st
 
 const pct = (v: number, of: number) => `${((v / of) * 100).toFixed(3)}%`;
 
-export function LandMap({ state, season, marks = [], route, party, dim = false, onMark, children }: Props) {
+export function LandMap({ state, season, marks = [], route, party, dim = false, quiet = false, onMark, children }: Props) {
   const tr = useT();
   const camp = pointOf(state, '$camp');
   const shelter = state.shelter?.kind ?? 'tent';
@@ -77,9 +86,11 @@ export function LandMap({ state, season, marks = [], route, party, dim = false, 
   const campFocus = route === '$camp';
   const s = seasonOf(season);
   const campName = tr.t(`ui.land.camp.${landManifest[`map.camp.${shelter}` as LandId] ? shelter : 'tent'}`, { place: tr.t(`place.${state.campPlace}`) });
+  // 표식 자리 잡기 (세 화면 크기에서 패널 사이 · 서로 · 야영지와 겹치지 않게, 겹치는 땅 이름은 숨김 — placeMarks.ts)
+  const placed = useMemo(() => placeMarks(state, marks, (k) => markTag(tr, k), (key) => tr.t(key), campName), [state, marks, tr, campName]);
 
   return (
-    <div className={`${m.land} ${dim ? m.dim : ''}`} data-season={s} style={landStyle(s)} data-measure-skip="">
+    <div className={`${m.land} ${dim ? m.dim : ''} ${quiet ? m.quiet : ''}`} data-season={s} style={landStyle(s)} data-measure-skip="">
       <div className={m.box}>
         <svg className={m.svg} viewBox={`0 0 ${LAND_W} ${LAND_H}`} aria-hidden="true" focusable="false">
           <MapLayer asset={landManifest['map.base']} />
@@ -89,7 +100,7 @@ export function LandMap({ state, season, marks = [], route, party, dim = false, 
           <MapLayer asset={campAsset} x={camp.x} y={camp.y} size={{ w: 480, h: 480 }} />
         </svg>
 
-        {REGION_LABELS.map((r) => (
+        {REGION_LABELS.filter((r) => !placed.hiddenRegions.has(r.key)).map((r) => (
           <span key={r.key} className={m.region} style={{ left: pct(r.x, LAND_W), top: pct(r.y, LAND_H), ...(r.rotate ? { transform: `translate(-50%, -50%) rotate(${r.rotate}deg)` } : {}) }} aria-hidden="true">
             {tr.t(r.key)}
           </span>
@@ -99,7 +110,7 @@ export function LandMap({ state, season, marks = [], route, party, dim = false, 
           {campName}
         </span>
 
-        {marks.map((k) => {
+        {placed.marks.map((k) => {
           const text = tr.t(k.label);
           const place = k.edge ? tr.t('ui.land.edge', { place: tr.t(k.placeKey) }) : tr.t(k.placeKey);
           const body = (

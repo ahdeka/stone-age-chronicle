@@ -1,0 +1,408 @@
+/* 명령판 (S3-B-c-2). 글자 최소: 정보 · 숫자 14px(--fs-sm), 작은 라벨 · 이름표 13px(--fs-xs), 이야기 글 17px (계획 §7 가시성 원칙).
+   좁은 높이에서는 글자를 줄이지 않고 보이는 정보를 줄인다(CommandPanel의 fit 단계). */
+
+.panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 14px 10px;
+  overflow: hidden;
+}
+
+/* 줄이는 단계 (data-fit 0~3, CommandPanel이 그린 뒤 잰다): 글자는 그대로, 보이는 정보만 줄인다 */
+.wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.wrap:is([data-fit='1'], [data-fit='2'], [data-fit='3']) .f1,
+.wrap:is([data-fit='2'], [data-fit='3']) .f2,
+.wrap[data-fit='3'] .row:not([aria-pressed='true']) .k3 {
+  display: none;
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px 6px;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  color: var(--text);
+}
+
+.lead {
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* ── 칸 ── */
+.sec {
+  flex: none;
+  border: 1px solid var(--bronze-faint);
+  border-radius: 4px;
+  background: #0a1013;
+}
+
+.secOpen {
+  border-color: var(--bronze-line);
+  background: #141c1f;
+}
+
+.secHead {
+  display: grid;
+  grid-template-columns: 38px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 10px 6px 8px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* 접힌 칸: 한 줄 (라벨 · 고른 것 · 바꾸기) */
+.secShut {
+  grid-template-columns: 30px 1fr auto;
+  padding: 3px 10px 3px 8px;
+}
+
+.secShut .secText {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+}
+
+.secShut .secSub {
+  flex-basis: 100%;
+}
+
+.secHead:disabled {
+  cursor: default;
+  opacity: 0.75;
+}
+
+.secHead:focus-visible,
+.row:focus-visible,
+.link:focus-visible,
+.noteBtn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.secText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.secLabel {
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.08em;
+  color: var(--bronze-ink);
+}
+
+.secValue {
+  font-family: var(--font-title);
+  font-size: var(--fs-md);
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 접힌 연구 칸의 연구 한 줄: 자르지 않고 줄바꿈 (넘치면 줄임 단계가 이 줄을 먼저 뺀다, 멈춤 경고는 늘 보인다) */
+.secSub {
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+.change {
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+/* ── 줄 ── */
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 8px 8px;
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: #0d1417;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.row:hover:not([aria-disabled='true']) {
+  border-color: var(--bronze-soft);
+}
+
+.rowOn {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, #0d1417);
+}
+
+.rowBlocked {
+  cursor: not-allowed;
+  opacity: 0.8;
+}
+
+.rowTop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.num {
+  flex: none;
+  width: 18px;
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.rowName {
+  min-width: 0;
+  font-family: var(--font-title);
+  font-size: var(--fs-md);
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tag {
+  flex: none;
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  color: var(--bronze-ink);
+}
+
+.tagNow {
+  color: var(--accent);
+}
+
+.backers {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+  flex: none;
+}
+
+.rowLine {
+  padding-left: 26px;
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.hint {
+  flex: none;
+  margin-left: auto;
+}
+
+.hint + .backers {
+  margin-left: 0;
+}
+
+.sep {
+  color: var(--text-faint);
+}
+
+.key {
+  color: var(--prose);
+}
+
+.detail {
+  color: var(--prose);
+}
+
+.boost {
+  color: var(--warn-text);
+}
+
+.quote {
+  padding: 2px 0 0 26px;
+  font-family: var(--font-serif);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--quote);
+}
+
+.quote b {
+  font-family: var(--font-title);
+  color: var(--text);
+}
+
+/* ── 머리 줄 · 알림 ── */
+.note,
+.lost,
+.muted {
+  margin: 0;
+  padding: 0 2px;
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.lost {
+  color: var(--warn-text);
+}
+
+.noteWrap {
+  display: flex;
+  flex-direction: column;
+}
+
+.noteBtn {
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.noteMore {
+  color: var(--bronze-ink);
+  text-decoration: underline dotted;
+}
+
+.noteDetail {
+  margin: 2px 0 0;
+  padding: 0 0 0 16px;
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+  color: var(--prose);
+}
+
+.warn {
+  color: var(--warn-text);
+}
+
+.good {
+  color: var(--up);
+}
+
+.link {
+  align-self: flex-start;
+  padding: 2px;
+  border: 0;
+  background: none;
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  color: var(--bronze-ink);
+  text-decoration: underline dotted;
+  cursor: pointer;
+}
+
+/* "묶인 일" 자리 (S4a 밭 구조, 지금은 측정용 보기만) */
+.bound {
+  margin: 0;
+  padding: 4px 10px 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  color: var(--prose);
+}
+
+.boundLabel {
+  font-size: var(--fs-xs);
+  letter-spacing: 0.08em;
+  color: var(--bronze-ink);
+}
+
+/* ── 아래 줄 · 오류 ── */
+.foot[hidden] {
+  display: none;
+}
+
+.foot {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 2px 0;
+  border-top: 1px solid var(--bronze-faint);
+  margin-top: 6px;
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.forecast {
+  color: var(--prose);
+}
+
+.error {
+  flex: none;
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 3px;
+  background: #1a0f0bee;
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  color: var(--warn-text);
+}
+
+/* 낮은 화면 (높이 760 아래): 칸 머리 · 줄 여백만 줄인다. 글자는 그대로 */
+@media (max-height: 760px) {
+  .panel {
+    padding: 10px 12px 8px;
+  }
+
+  .secHead {
+    padding: 4px 8px 4px 6px;
+  }
+
+  .row {
+    padding: 4px 8px;
+  }
+
+  .foot {
+    padding-top: 6px;
+    margin-top: 4px;
+  }
+}

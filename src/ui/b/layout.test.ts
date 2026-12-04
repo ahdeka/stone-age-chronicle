@@ -1,19 +1,20 @@
 // 안전 영역 시험 (S3-B-c-1): 상단 띠와 패널을 뺀 가운데에 땅 위 표식 · 장소 이름 · 야영지 이름 · 경로 끝점 · 무리 글이 들어오는가.
-// 1366×650 · 1920×950, 야영지 둘(강 굽이 · 바위굴), 같은 자리에 둘이 쌓인 경우까지. 글자 폭은 어림(layout.ts).
+// 1366×650 · 1536×695 · 1920×950 (S3-B-c-2에서 사용자 노트북 크기를 더함), 야영지 둘(강 굽이 · 바위굴), 같은 자리에 둘이 쌓인 경우까지.
+// 글자 폭은 어림(layout.ts).
+// S3-B-c-2 표식끼리 겹침: 한 턴에 함께 뜰 수 있는 표식 둘(소식 · 묻어 둔 고기 · 손님, 같은 자리 둘 포함)을 자리 잡기(placeMarks)로 놓았을 때
+// 원 · 글 상자가 서로, 야영지 그림 · 야영지 이름, 보이는 넓은 땅 이름과 겹치지 않는가.
 
 import { describe, expect, it } from 'vitest';
 import { chapters, commonStrings } from '../../data/registry';
 import { createGame, type GameState } from '../../engine';
 import { createTranslator } from '../../i18n';
-import { CAMP_NAME_DY, EDGE_PLACES, LAND_POINTS, PARTY_DY, PARTY_EDGE_DX, NEWS_MARKS, REGION_LABELS, landMarks, pointOf, routeTarget, type LandMark } from './landMarks';
-import { campNameWidth, edgeFoot, inside, landToScreen, markFoot, regionWidth, safeArea, type Foot, type Rect } from './layout';
+import { CAMP_NAME_DY, EDGE_PLACES, LAND_POINTS, PARTY_DY, PARTY_EDGE_DX, NEWS_MARKS, REGION_LABELS, SCHEDULED_MARKS, landMarks, pointOf, routeTarget, type LandMark } from './landMarks';
+import { SCREEN_SIZES, campNameWidth, edgeFoot, inside, landToScreen, markFoot, overlaps, regionWidth, safeArea, type Foot, type Rect } from './layout';
+import { campRects, markRects, placeMarks, regionRect } from './placeMarks';
 
 const def = chapters['ch1']!.definition;
 const tr = createTranslator([commonStrings.ko, chapters['ch1']!.strings.ko], { tribe: '잿빛강 사람들' });
-const SIZES: [number, number][] = [
-  [1366, 650],
-  [1920, 950],
-];
+const SIZES = SCREEN_SIZES;
 const CAMPS: { place: string; shelter: string }[] = [
   { place: 'river_bend', shelter: 'tent' },
   { place: 'north_cave', shelter: 'rock_cave' },
@@ -21,13 +22,15 @@ const CAMPS: { place: string; shelter: string }[] = [
 
 function at(camp: (typeof CAMPS)[number]): GameState {
   const s = createGame(def, { seed: 'layout', presetId: 'year2_spring' });
-  return { ...s, campPlace: camp.place, shelter: { ...s.shelter, kind: camp.shelter, place: camp.place } };
+  return { ...s, campPlace: camp.place, shelter: { ...s.shelter, kind: camp.shelter, place: camp.place }, caches: [], scheduled: [] };
 }
 
 function tagOf(m: LandMark): string {
   const place = m.edge ? tr.t('ui.land.edge', { place: tr.t(m.placeKey) }) : tr.t(m.placeKey);
   return `${tr.t(m.label)} ${place}`;
 }
+const campNameOf = (s: GameState) => tr.t(`ui.land.camp.${s.shelter.kind}`, { place: tr.t(`place.${s.campPlace}`) });
+const place = (s: GameState, keys: string[]) => placeMarks(s, landMarks(s, keys), tagOf, (k) => tr.t(k), campNameOf(s));
 
 /** 한 화면 크기 · 야영지에서 화면에 올라가는 모든 덩이 (이름, 자리, 차지하는 곳) */
 function pieces(s: GameState): { name: string; x: number; y: number; foot: (w: number, h: number) => Foot }[] {
@@ -36,20 +39,20 @@ function pieces(s: GameState): { name: string; x: number; y: number; foot: (w: n
     for (const m of ms) out.push({ name: `표식 ${m.id} @${m.at}`, x: m.x, y: m.y, foot: () => (m.edge ? edgeFoot(tagOf(m)) : markFoot(tagOf(m))) });
   };
   // 소식 표식 하나씩
-  for (const k of Object.keys(NEWS_MARKS)) addMarks(landMarks(s, [k]));
+  for (const k of Object.keys(NEWS_MARKS)) addMarks(place(s, [k]).marks);
   // 같은 자리에 둘 (묻어 둔 고기 두 자루 · 손님 + 낯선 사람)
-  for (const place of Object.keys(LAND_POINTS)) {
-    if (place.startsWith('@')) continue;
-    addMarks(landMarks({ ...s, caches: [0, 1].map((i) => ({ id: `c${i}`, place, lots: [], month: 0, scent: 0, checkedMonth: 0 })) }, []));
+  for (const p of Object.keys(LAND_POINTS)) {
+    if (p.startsWith('@')) continue;
+    addMarks(place({ ...s, caches: [0, 1].map((i) => ({ id: `c${i}`, place: p, lots: [], month: 0, scent: 0, checkedMonth: 0 })) }, []).marks);
   }
-  addMarks(landMarks({ ...s, scheduled: [{ uid: 'g', event: 'reed_lake_return', from: 0, to: 1 }] }, ['news.reed_lake.known']));
+  addMarks(place({ ...s, scheduled: [{ uid: 'g', event: 'reed_lake_return', from: 0, to: 1 }] }, ['news.reed_lake.known']).marks);
   // 넓은 땅 이름 · 야영지 이름
   for (const r of REGION_LABELS) {
     const half = regionWidth(tr.t(r.key)) / 2;
     out.push({ name: `땅 이름 ${r.key}`, x: r.x, y: r.y, foot: () => ({ l: half, r: half, t: 14, b: 14 }) });
   }
   const camp = pointOf(s, '$camp');
-  const campName = tr.t(`ui.land.camp.${s.shelter.kind}`, { place: tr.t(`place.${s.campPlace}`) });
+  const campName = campNameOf(s);
   out.push({ name: `야영지 이름 ${campName}`, x: camp.x, y: camp.y + CAMP_NAME_DY, foot: () => ({ l: campNameWidth(campName) / 2, r: campNameWidth(campName) / 2, t: 0, b: 22 }) });
   // 경로 끝점 + 무리 글 (도착점 위, 약 "14명 · 로칸")
   for (const p of def.content.policies.filter((x) => x.slot === 'food' || x.slot === 'major')) {
@@ -57,8 +60,8 @@ function pieces(s: GameState): { name: string; x: number; y: number; foot: (w: n
       const t = routeTarget(def, p.id, cache);
       if (!t || t === '$camp') continue;
       const pt = pointOf(s, t);
-      out.push({ name: `경로 끝 ${p.id} → ${t}`, x: pt.x, y: pt.y, foot: () => ({ l: 0, r: 0, t: 0, b: 0 }) });
-      out.push({ name: `무리 ${p.id} → ${t}`, x: pt.x + (EDGE_PLACES.has(t) ? PARTY_EDGE_DX : 0), y: pt.y + PARTY_DY, foot: () => ({ l: 50, r: 50, t: 26, b: 0 }) });
+      out.push({ name: `경로 끝 ${p.id} ${t}`, x: pt.x, y: pt.y, foot: () => ({ l: 0, r: 0, t: 0, b: 0 }) });
+      out.push({ name: `무리 ${p.id} ${t}`, x: pt.x + (EDGE_PLACES.has(t) ? PARTY_EDGE_DX : 0), y: pt.y + PARTY_DY, foot: () => ({ l: 50, r: 50, t: 26, b: 0 }) });
     }
   }
   return out;
@@ -74,6 +77,45 @@ function outside(area: Rect, w: number, h: number, s: GameState): string[] {
   return bad;
 }
 
+// 한 턴에 함께 뜰 수 없는 소식 짝 (같은 곰 · 같은 강): 겹침 시험에서 뺀다
+const EXCLUSIVE = [
+  ['news.bear.awake', 'news.bear.denning'],
+  ['news.thaw', 'news.river_ice'],
+];
+const excl = (a: string, b: string) => EXCLUSIVE.some(([x, y]) => (a === x && b === y) || (a === y && b === x));
+
+type Source = { id: string; apply: (s: GameState, keys: string[]) => GameState };
+/** 표식이 될 수 있는 것 하나씩: 소식 · 장소마다 묻어 둔 고기 · 손님 */
+function sources(): Source[] {
+  const out: Source[] = [];
+  for (const k of Object.keys(NEWS_MARKS)) out.push({ id: k, apply: (s, keys) => (keys.push(k), s) });
+  for (const p of Object.keys(LAND_POINTS).filter((x) => !x.startsWith('@'))) {
+    out.push({ id: `cache@${p}`, apply: (s) => ({ ...s, caches: [...s.caches, { id: `c-${p}-${s.caches.length}`, place: p, lots: [], month: 0, scent: 0, checkedMonth: 0 }] }) });
+  }
+  const guest = Object.keys(SCHEDULED_MARKS)[0]!;
+  out.push({ id: 'guest', apply: (s) => ({ ...s, scheduled: [...s.scheduled, { uid: 'g', event: guest, from: 0, to: 1 }] }) });
+  return out;
+}
+
+/** 한 판(표식 몇 개)의 겹침 목록 */
+function collisions(s: GameState, keys: string[]): string[] {
+  const placed = place(s, keys);
+  const bad: string[] = [];
+  for (const [w, h] of SIZES) {
+    const rects = placed.marks.map((m) => ({ m, rs: markRects(m, m, tagOf(m), w, h) }));
+    const camp = campRects(s, campNameOf(s), w, h);
+    const regions = REGION_LABELS.filter((r) => !placed.hiddenRegions.has(r.key)).map((r) => ({ key: r.key, rect: regionRect(r, tr.t(r.key), w, h) }));
+    for (let i = 0; i < rects.length; i++) {
+      const a = rects[i]!;
+      for (let j = i + 1; j < rects.length; j++) if (a.rs.some((p) => rects[j]!.rs.some((q) => overlaps(p, q)))) bad.push(`${w}: ${a.m.id} 와 ${rects[j]!.m.id}`);
+      if (a.rs.some((p) => overlaps(p, camp[0]!))) bad.push(`${w}: ${a.m.id} 와 야영지 그림`);
+      if (a.rs.some((p) => overlaps(p, camp[1]!))) bad.push(`${w}: ${a.m.id} 와 야영지 이름`);
+      for (const r of regions) if (a.rs.some((p) => overlaps(p, r.rect))) bad.push(`${w}: ${a.m.id} 와 땅 이름 ${r.key}`);
+    }
+  }
+  return bad;
+}
+
 describe('상황 화면 안전 영역', () => {
   for (const [w, h] of SIZES) {
     for (const camp of CAMPS) {
@@ -84,6 +126,33 @@ describe('상황 화면 안전 영역', () => {
       });
     }
   }
+
+  for (const camp of CAMPS) {
+    it(`${camp.place}: 함께 뜰 수 있는 표식 둘이 세 화면 크기에서 서로 · 야영지 · 보이는 땅 이름과 겹치지 않는다`, () => {
+      const base = at(camp);
+      const src = sources();
+      const bad = new Set<string>();
+      for (let i = 0; i < src.length; i++) {
+        for (let j = i; j < src.length; j++) {
+          const a = src[i]!;
+          const b = src[j]!;
+          if (i === j && !a.id.startsWith('cache@')) continue; // 같은 자리 둘은 묻어 둔 고기 두 자루로
+          if (excl(a.id, b.id)) continue;
+          const keys: string[] = [];
+          const st = b.apply(a.apply(base, keys), keys);
+          for (const x of collisions(st, keys)) bad.add(`[${a.id} + ${b.id}] ${x}`);
+        }
+      }
+      expect([...bad]).toEqual([]);
+    });
+  }
+
+  it('겨울 첫 턴처럼 표식 넷이 함께 떠도 겹치지 않는다 (곰 굴 · 늑대 · 강 얼음 · 묻어 둔 고기)', () => {
+    for (const camp of CAMPS) {
+      const s = { ...at(camp), caches: [{ id: 'c1', place: 'reindeer_ford', lots: [], month: 0, scent: 0, checkedMonth: 0 }] };
+      expect(collisions(s, ['news.bear.denning', 'news.wolves.near', 'news.river_ice'])).toEqual([]);
+    }
+  });
 
   it('땅 그림 변환: 1366×650은 폭에 맞추고 위아래를 자른다, 1920×950도 폭에 맞춘다', () => {
     expect(landToScreen(1366, 650, { x: 0, y: 500 }).x).toBe(0);

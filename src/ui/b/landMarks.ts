@@ -18,7 +18,7 @@ export interface Pt {
 /** 장소 · 닻의 자리 */
 export const LAND_POINTS: Record<string, Pt> = {
   river_bend: { x: 690, y: 470 },
-  north_forest: { x: 780, y: 290 },
+  north_forest: { x: 815, y: 290 },
   north_cave: { x: 560, y: 290 },
   east_steppe: { x: 920, y: 590 },
   reindeer_ford: { x: 940, y: 330 },
@@ -38,7 +38,7 @@ export const CAMP_NEAR: Record<string, Pt> = {
 };
 
 /** 진행 중 무리 글: 도착점 위 (땅 단위). 가장자리 장소면 왼쪽으로 비켜 화면 안에 */
-export const PARTY_DY = -56;
+export const PARTY_DY = -50;
 export const PARTY_EDGE_DX = -150;
 
 /** 야영지 이름 글자의 자리: 야영지 아래 (땅 단위) */

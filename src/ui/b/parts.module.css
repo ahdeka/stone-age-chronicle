@@ -428,3 +428,17 @@
 .w_winter {
   fill: var(--water);
 }
+
+/* 낮은 화면: 큰 버튼의 여백만 줄인다 (글자는 그대로) */
+@media (max-height: 760px) {
+  .big {
+    min-height: 60px;
+    padding: 8px 16px;
+    gap: 14px;
+  }
+
+  .bigIcon {
+    width: 40px;
+    height: 40px;
+  }
+}

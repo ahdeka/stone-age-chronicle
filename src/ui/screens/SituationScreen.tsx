@@ -2,15 +2,15 @@
 // 바탕은 땅 그림(LandMap, 화면 전체), 위에 상단 띠, 왼쪽 기둥(연구 · 세 길 / 불가의 회의 / 이번 계절의 상황),
 // 오른쪽 기둥(명령판 / 큰 버튼). 패널 사이 가운데가 안전 영역이다(표식 · 장소 이름 · 경로 끝점, layout.ts · layout.test.ts).
 // 페이지 스크롤 없음 — 안쪽 스크롤은 상황 글과 탭 판(사람들 · 기록)에만.
-// c-1에서는 명령판이 지금 고른 것을 보여 주는 틀뿐이고, 고르는 일은 큰 버튼이 여는 전략 팝업에서 한다(c-2에서 명령판으로 옮긴다).
+// 고르기는 명령판(CommandPanel, S3-B-c-2)에서 하고 큰 버튼이 보낸다. 월초 사건이 있으면 큰 버튼이 사건 팝업을 연다(e 단계에서 사건 화면).
+// 땅은 분위기: 명령 화면에서는 어둡고 흐리게 물러나 표식 · 글자가 떠 보이게 한다(계획 §7 가시성 원칙).
 // 부족원 개인 기록(이름·나이·건강)은 엔진에만 둔다 (이름 있는 죽음·부상 서술에 쓴다).
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   band,
   calendarDate,
   countBand,
-  foodDays,
   goalView,
   laborUnits,
   monthDef,
@@ -29,21 +29,23 @@ import {
 } from '../../engine';
 import type { Translator } from '../../i18n';
 import { Caret } from '../components/bits';
-import { decisionModel, DecisionPopup, hungerNow, turnUseText, winterChip } from '../components/Decision';
-import { ChipView, type Chip } from '../components/DecisionSheet';
+import { decisionModel, DecisionPopup, type DecisionModel } from '../components/Decision';
 import { Portrait } from '../components/SceneView';
 import { TopBand } from '../b/TopBand';
 import { LandMap } from '../b/LandMap';
-import { landMarks } from '../b/landMarks';
+import { landMarks, routeTarget } from '../b/landMarks';
 import { layoutVars } from '../b/layout';
-import { BigButton, Diamond, Kicker, Medal, Panel, PointDots, Ring } from '../b/parts';
+import { BigButton, Kicker, Medal, Panel, PointDots, Ring } from '../b/parts';
 import { FaceIcon } from '../b/icons';
-import { dateText, lineText, personText, personTitledText, shortDateText } from '../format';
+import { lineText, personText, personTitledText, shortDateText } from '../format';
 import { typedLines, typeSchedule, useClock } from '../hooks/useClock';
 import { useInView } from '../hooks/useInView';
 import { useT } from '../i18n';
 import { useMotion } from '../motion';
 import { cellName, cellPct, workDur } from '../techText';
+import { useTree } from '../tree';
+import { useTight } from '../hooks/useTight';
+import { CommandPanel } from './CommandPanel';
 import c from './command.module.css';
 import v from './situation.module.css';
 import u from '../ui.module.css';
@@ -58,7 +60,7 @@ export type SituationTab = 'situation' | 'people' | 'record';
 
 export function SituationScreen({ def, state, send }: Props) {
   const tr = useT();
-  const { mul, settings } = useMotion();
+  const { mul } = useMotion();
   const brief = state.work.brief;
   const news = useMemo(() => (brief?.news ?? []).map((l) => lineText(tr, l)), [brief, tr]);
   // 월초 소식 타이핑은 예전 속도 그대로 (새 속도 표는 진행 화면에만, timing.ts)
@@ -71,35 +73,34 @@ export function SituationScreen({ def, state, send }: Props) {
   const [tab, setTab] = useState<SituationTab>('situation');
 
   const model = decisionModel(tr, def, state);
+  // 월초 사건 팝업 (전략은 팝업 없이 명령판에서)
   const [open, setOpen] = useState(false);
-  const [autoDone, setAutoDone] = useState<number | null>(null);
-  useEffect(() => {
-    if (clock.done && settings.autoOpenPlan && autoDone !== state.turn && model) {
-      setOpen(true);
-      setAutoDone(state.turn);
-    }
-  }, [clock.done, settings.autoOpenPlan, autoDone, state.turn, model]);
+  const tree = useTree();
+  const tight = useTight();
 
   const season = monthDef(def, state).season;
   const marks = useMemo(() => landMarks(state, (brief?.news ?? []).map((n) => n.key)), [state, brief]);
   const seasonTurn = state.work.turn.kind === 'season';
-  const isPolicy = state.step === 'policy';
+  const isPolicy = state.step === 'policy' && model?.plan;
+  // 땅 위 경로: 명령판에서 고른 식량 · 큰 일
+  const [food, setFood] = useState<string | undefined>();
+  const route = food ? routeTarget(def, food, state.caches[0]?.place) : null;
 
   return (
-    <div className={c.screen} style={layoutVars()} data-screen="command">
-      <LandMap state={state} season={season} marks={marks} dim={tab !== 'situation'} />
+    <div className={c.screen} style={layoutVars()} data-screen="command" {...(tight ? { 'data-tight': '' } : {})}>
+      <LandMap state={state} season={season} marks={marks} dim={tab !== 'situation'} quiet route={isPolicy ? route : null} />
       <TopBand def={def} state={state} mode="live" tab={{ active: tab, onPick: (id) => setTab(id as SituationTab) }} />
 
       <div className={c.left}>
-        <ResearchGoals def={def} state={state} />
-        <Council def={def} state={state} />
+        <ResearchGoals def={def} state={state} tight={tight} />
+        <Council def={def} state={state} tight={tight} />
         <Panel className={c.brief} label={tr.t(seasonTurn ? 'ui.cmd.brief.season' : 'ui.cmd.brief.month')}>
-          <div className={c.briefScroll} onClick={clock.skip}>
+          <div className={c.briefScroll} onClick={clock.skip} data-brief="">
             <Kicker>{tr.t(seasonTurn ? 'ui.cmd.brief.season' : 'ui.cmd.brief.month')}</Kicker>
             <h1 ref={newsRef} className={c.headline}>
               {brief ? lineText(tr, brief.headline) : ''}
             </h1>
-            <div className={c.news} aria-live="polite">
+            <div className={c.news} aria-live="polite" data-news="">
               {typed.map((l, i) => (
                 <p key={i}>
                   {l.text}
@@ -107,6 +108,16 @@ export function SituationScreen({ def, state, send }: Props) {
                 </p>
               ))}
             </div>
+            {/* 위험 · 기회 줄 (예전 전략 팝업 머리 칩, S3-B-c-2): 늑대 무리 · 순록 떼 지나감 같은 이번 턴의 때 — 알약이 아니라 글 한 줄씩 */}
+            {(brief?.chips.length ?? 0) > 0 && (
+              <ul className={c.cues} data-cues="">
+                {brief!.chips.map((ch, i) => (
+                  <li key={i} className={ch.tone === 'warn' ? c.cueWarn : ch.tone === 'good' ? c.cueGood : undefined}>
+                    {lineText(tr, ch)}
+                  </li>
+                ))}
+              </ul>
+            )}
             {/* 화면 읽기 프로그램에는 소식 전체를 바로 준다 */}
             <div className="visually-hidden">{news.join(' ')}</div>
           </div>
@@ -114,13 +125,18 @@ export function SituationScreen({ def, state, send }: Props) {
       </div>
 
       <div className={c.right}>
-        <CommandFrame def={def} state={state} />
-        {model && (
-          <BigButton
-            title={isPolicy ? tr.t('ui.bar.open') : tr.t('ui.bar.decide')}
-            sub={isPolicy ? tr.t('ui.cmd.sub', { date: dateText(tr, def, state) }) : tr.t('ui.bar.eventPending')}
-            onClick={() => setOpen(true)}
-          />
+        {model && isPolicy ? (
+          <CommandPanel def={def} state={state} model={model} send={send} active={tab === 'situation' && !tree?.isOpen} onFood={setFood} boundSample={devBoundSample()} {...devPick(model)} />
+        ) : (
+          model && (
+            <>
+              <Panel className={c.waiting} label={tr.t(seasonTurn ? 'ui.cmd.title.season' : 'ui.cmd.title.month')}>
+                <h2 className={c.commandTitle}>{tr.t(seasonTurn ? 'ui.cmd.title.season' : 'ui.cmd.title.month')}</h2>
+                <p className={c.waitText}>{tr.t('ui.bar.eventPending')}</p>
+              </Panel>
+              <BigButton title={tr.t('ui.bar.decide')} sub={tr.t('ui.bar.eventPending')} onClick={() => setOpen(true)} />
+            </>
+          )
         )}
       </div>
 
@@ -133,9 +149,24 @@ export function SituationScreen({ def, state, send }: Props) {
         <LandCard def={def} state={state} />
       </TabSheet>
 
-      {model && <DecisionPopup model={model} open={open} setOpen={setOpen} send={send} bar={false} />}
+      {model && !isPolicy && <DecisionPopup model={model} open={open} setOpen={setOpen} send={send} />}
     </div>
   );
+}
+
+/** 개발 모드에서만: ?pick=<전략 id>면 그 전략을 고르고 그 칸을 펼친 채 시작 (캡처 · 측정용) */
+function devPick(model: DecisionModel): { initialPicked?: string[]; initialOpen?: string } {
+  if (!import.meta.env.DEV || typeof window === 'undefined') return {};
+  const id = new URLSearchParams(window.location.search).get('pick');
+  const ch = id ? model.choices.find((c) => c.policyId === id) : undefined;
+  if (!ch?.group) return {};
+  const keep = (model.plan?.initial ?? []).filter((x) => model.choices.find((c) => c.id === x)?.group !== ch.group);
+  return { initialPicked: ch.group === 'major' ? [ch.id] : [...keep, ch.id], initialOpen: ch.group === 'major' ? 'food' : ch.group };
+}
+
+/** 개발 모드에서만: ?bound=1이면 명령판 "묶인 일" 줄에 보기 한 줄 (그 줄이 들어갈 높이를 재려고, 계획 §8.1) */
+function devBoundSample(): boolean {
+  return import.meta.env.DEV && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('bound') === '1';
 }
 
 /** 탭 판: 가운데 안전 영역에 겹쳐 뜬다. 고르지 않은 탭도 DOM에 두고 숨긴다(화면 읽기 · 렌더 시험) */
@@ -148,7 +179,7 @@ function TabSheet({ id, active, label, children }: { id: SituationTab; active: S
 }
 
 /** 왼쪽 위: 연구 다이얼 + 신석기로 가는 세 길 + 남은 기한 */
-function ResearchGoals({ def, state }: { def: ChapterDefinition; state: GameState }) {
+function ResearchGoals({ def, state, tight }: { def: ChapterDefinition; state: GameState; tight: boolean }) {
   const tr = useT();
   const view = techView(def, state);
   const target = view.research.target;
@@ -164,7 +195,7 @@ function ResearchGoals({ def, state }: { def: ChapterDefinition; state: GameStat
   return (
     <Panel className={c.research} label={tr.t('ui.cmd.research')}>
       <div className={c.researchHead}>
-        <Ring pct={pct} size={56} label={tr.t('ui.cmd.research.pct', { pct })}>
+        <Ring pct={pct} size={tight ? 44 : 56} label={tr.t('ui.cmd.research.pct', { pct })}>
           <FaceIcon name="research" size={20} />
         </Ring>
         <div className={c.researchText}>
@@ -174,7 +205,7 @@ function ResearchGoals({ def, state }: { def: ChapterDefinition; state: GameStat
         </div>
       </div>
       <div className={c.goalsHead}>
-        <Kicker>{tr.t('goals.era')}</Kicker>
+        <Kicker className={c.goalsKicker}>{tr.t('goals.era')}</Kicker>
         <span className={`${c.deadline} ${left <= 1 ? c.deadlineLast : ''}`} data-seasons-left={left}>
           {left <= 1 ? tr.t('ui.goal.deadline.last', { year, season: lastSeason }) : tr.t('ui.goal.deadline', { year, season: lastSeason, n: left })}
         </span>
@@ -205,7 +236,7 @@ function ResearchGoals({ def, state }: { def: ChapterDefinition; state: GameStat
 }
 
 /** 불가의 회의: 조언자 넷(자리 순서). 메달을 누르면 그 조언자의 말 */
-function Council({ def, state }: { def: ChapterDefinition; state: GameState }) {
+function Council({ def, state, tight }: { def: ChapterDefinition; state: GameState; tight: boolean }) {
   const tr = useT();
   const advisors = present(state)
     .filter((p) => p.advisor)
@@ -225,8 +256,8 @@ function Council({ def, state }: { def: ChapterDefinition; state: GameState }) {
           const has = advice.has(p.id);
           return (
             <button key={p.id} type="button" className={`${c.medalBtn} ${said === p.id ? c.medalOn : ''}`} onClick={() => setSaid(said === p.id ? null : p.id)} aria-pressed={said === p.id} disabled={!has}>
-              <Medal seat={p.advisor?.seat} size={46} hurt={hurt} say={has} label={personTitledText(tr, state, p, def)}>
-                <Portrait seat={p.advisor?.seat} size={42} ailing={hurt} label="" />
+              <Medal seat={p.advisor?.seat} size={tight ? 38 : 46} hurt={hurt} say={has} label={personTitledText(tr, state, p, def)}>
+                <Portrait seat={p.advisor?.seat} size={tight ? 34 : 42} ailing={hurt} label="" />
               </Medal>
               {/* 이름표 (2026-12-02): 이름을 크게, 그 아래 맡은 일을 작게 한 단어 (자리 데이터) */}
               <span className={c.medalWho}>
@@ -243,64 +274,6 @@ function Council({ def, state }: { def: ChapterDefinition; state: GameState }) {
         </p>
       )}
     </Panel>
-  );
-}
-
-/** 오른쪽: 명령판 틀 (c-1). 칸 셋의 머리와 지금 고른 것 · 이번 턴 쓰는 양. 고르기는 전략 팝업(큰 버튼) */
-function CommandFrame({ def, state }: { def: ChapterDefinition; state: GameState }) {
-  const tr = useT();
-  const seasonTurn = state.work.turn.kind === 'season';
-  const view = techView(def, state);
-  const target = view.research.target;
-  const closed = researchClosed(def, state);
-  const research = closed ? tr.t('ui.cmd.research.closed') : target === 'rest' ? tr.t('ui.cmd.research.rest') : target ? cellName(tr, target) : tr.t('ui.cmd.research.none');
-  const rows: { id: string; icon: string; tone: 'growth' | 'accent' | 'water'; label: string; value: string }[] = [
-    { id: 'research', icon: 'research', tone: 'growth', label: tr.t('ui.cmd.research'), value: research },
-    { id: 'food', icon: 'food', tone: 'accent', label: tr.t('ui.cmd.food'), value: tr.t('ui.cmd.pickInPopup') },
-    { id: 'village', icon: 'village', tone: 'water', label: tr.t('ui.cmd.village'), value: tr.t('ui.cmd.pickInPopup') },
-  ];
-  return (
-    <Panel className={c.command} label={tr.t(seasonTurn ? 'ui.cmd.title.season' : 'ui.cmd.title.month')}>
-      <h2 className={c.commandTitle}>{tr.t(seasonTurn ? 'ui.cmd.title.season' : 'ui.cmd.title.month')}</h2>
-      <ul className={c.slots}>
-        {rows.map((r) => (
-          <li key={r.id} className={c.slot} data-slot={r.id}>
-            <Diamond size={40} state="open" tone={r.tone}>
-              <FaceIcon name={r.icon} size={16} />
-            </Diamond>
-            <span className={c.slotText}>
-              <span className={c.slotLabel}>{r.label}</span>
-              <b className={c.slotValue}>{r.value}</b>
-            </span>
-          </li>
-        ))}
-      </ul>
-      <SituationNotes def={def} state={state} />
-    </Panel>
-  );
-}
-
-/** 이번 턴 쓰는 양 · 지금 저장분(S1-e), 겨울 준비(S1-d B1), 굶은 날(B7). 누르면 계산 줄 · 규칙 줄 */
-function SituationNotes({ def, state }: { def: ChapterDefinition; state: GameState }) {
-  const tr = useT();
-  const chips: Chip[] = [
-    { text: turnUseText(tr, def, state), tone: 'normal' },
-    { text: tr.t('ui.use.stores', { kg: Math.round(totalKg(state.stores.food)), days: Math.floor(foodDays(def, state)), wood: Math.round(state.stores.firewood) }), tone: 'normal' },
-  ];
-  const winter = winterChip(tr, def, state);
-  if (winter) chips.push(winter);
-  const h = hungerNow(state);
-  if (h >= 1) {
-    const r = def.balance.ration;
-    const rule = state.work.turn.kind === 'season' ? tr.t('ui.village.hunger.rule', { full: r.recoverPerPhase, chosen: r.chosenRecoverPerPhase }) : tr.t('ui.sit.hunger.rule.month', { full: r.recoverPerPhase });
-    chips.push({ text: tr.t('ui.sit.hunger.now', { n: Math.round(h) }), tone: 'warn', detail: [rule] });
-  }
-  return (
-    <div className={c.notes} data-situation-notes="">
-      {chips.map((x) => (
-        <ChipView key={x.text} c={x} />
-      ))}
-    </div>
   );
 }
 

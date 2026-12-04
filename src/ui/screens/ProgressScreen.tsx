@@ -343,7 +343,7 @@ export function ProgressScreen({ def, state, index, onNext, send, paused = false
         {button}
       </div>
 
-      {model && <DecisionPopup model={model} open={open} setOpen={setOpen} send={send} bar={false} />}
+      {model && <DecisionPopup model={model} open={open} setOpen={setOpen} send={send} />}
     </div>
   );
 }

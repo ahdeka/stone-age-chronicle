@@ -4,10 +4,12 @@
 // - live: 지금 값 (상황 화면)
 // - start: 턴 초 기준으로 고정 (진행 화면, 순마다 갱신하지 않는다). 가죽은 턴 초 값이 없어 보이지 않는다
 // - result: 결과 화면. 새 값 옆에 턴 초 대비 증감
+// 식량 · 장작 칸은 지금 값을 보는 화면(live)에서 누르면 이번 턴 쓰는 양 · 지금 저장분이 펼쳐진다 (S3-B-c-2).
 // 관계 수치 · 단계 이름은 쓰지 않는다. 결속은 정수 대신 말(단단함 · 보통 · 흔들림 · 무너짐).
 
-import type { ReactNode } from 'react';
-import { cohesionBand, coldestMonthFirewood, monthDef, monthStartOf, seasonsLeft, techView, type ChapterDefinition, type GameState, type MonthStart } from '../../engine';
+import { useEffect, useState, type ReactNode } from 'react';
+import { cohesionBand, coldestMonthFirewood, monthDef, monthStartOf, seasonsLeft, techView, totalKg, type ChapterDefinition, type GameState, type MonthStart } from '../../engine';
+import { turnUseText } from '../components/Decision';
 import { SettingsMenu } from '../components/SettingsMenu';
 import { dateText, tribeDisplayName, weatherSummary } from '../format';
 import { useT } from '../i18n';
@@ -66,6 +68,11 @@ export function TopBand({ def, state, mode, children, treeOn = false, tab }: Pro
   const ailing = v.sick + v.injured;
   const left = seasonsLeft(def, state);
   const cells = techView(def, state);
+  // 식량 · 장작 펼침: 이번 턴 쓰는 양 · 지금 저장분 (예전 상황 화면 칩, S1-e). 지금 값을 보는 화면에서만
+  const useLines =
+    mode === 'live' && state.step !== 'ended'
+      ? [turnUseText(tr, def, state), tr.t('ui.use.stores', { kg: Math.round(totalKg(state.stores.food)), days: Math.floor(now.foodDays), wood: Math.round(state.stores.firewood) })]
+      : undefined;
   const tabs = [
     { id: 'situation', label: tr.t('ui.tab.situation') },
     ...(tab ? [{ id: 'people', label: tr.t('ui.tab.people') }, { id: 'record', label: tr.t('ui.tab.record') }] : []),
@@ -92,23 +99,27 @@ export function TopBand({ def, state, mode, children, treeOn = false, tab }: Pro
           small={ailing > 0 ? tr.t('ui.band.workersAiling', { n: v.workers, sick: ailing }) : tr.t('ui.band.workers', { n: v.workers })}
           delta={delta ? <Delta d={now.population - start.population} /> : undefined}
         />
-        <ResValue
-          icon="food"
-          label={tr.t('ui.band.food')}
-          value={tr.t('ui.top.foodDays', { days: v.foodDays })}
-          small={tr.t('ui.band.kg', { kg: num(v.food) })}
-          warn={foodWarn}
-          delta={delta ? <Delta d={now.food - start.food} /> : undefined}
-        />
-        <ResValue
-          icon="firewood"
-          label={tr.t('ui.band.firewood')}
-          value={woodDays !== undefined ? tr.t('ui.top.firewoodDays', { days: woodDays }) : tr.t('ui.band.kg', { kg: num(v.firewood) })}
-          small={woodDays !== undefined ? tr.t('ui.band.kg', { kg: num(v.firewood) }) : undefined}
-          warn={woodWarn}
-          title={tr.t('ui.band.firewood.rule')}
-          delta={delta ? <Delta d={now.firewood - start.firewood} /> : undefined}
-        />
+        <Pop lines={useLines} id="food">
+          <ResValue
+            icon="food"
+            label={tr.t('ui.band.food')}
+            value={tr.t('ui.top.foodDays', { days: v.foodDays })}
+            small={tr.t('ui.band.kg', { kg: num(v.food) })}
+            warn={foodWarn}
+            delta={delta ? <Delta d={now.food - start.food} /> : undefined}
+          />
+        </Pop>
+        <Pop lines={useLines && [...useLines, tr.t('ui.band.firewood.rule')]} id="firewood">
+          <ResValue
+            icon="firewood"
+            label={tr.t('ui.band.firewood')}
+            value={woodDays !== undefined ? tr.t('ui.top.firewoodDays', { days: woodDays }) : tr.t('ui.band.kg', { kg: num(v.firewood) })}
+            small={woodDays !== undefined ? tr.t('ui.band.kg', { kg: num(v.firewood) }) : undefined}
+            warn={woodWarn}
+            title={tr.t('ui.band.firewood.rule')}
+            delta={delta ? <Delta d={now.firewood - start.firewood} /> : undefined}
+          />
+        </Pop>
         {mode !== 'start' && <ResValue icon="hide" label={tr.t('ui.band.hides')} value={tr.t('ui.band.hideN', { n: state.stores.goods['hide'] ?? 0 })} />}
         <ResValue icon="cohesion" label={tr.t('ui.band.cohesion')} value={tr.t(`cohesion.${band}`)} warn={cohWarn} />
         {mode === 'start' && <span className={t.basis}>{tr.t(state.work.turn.kind === 'season' ? 'ui.status.basis.season' : 'ui.status.basis')}</span>}
@@ -142,5 +153,32 @@ export function TopBand({ def, state, mode, children, treeOn = false, tab }: Pro
         <SettingsMenu state={state} />
       </div>
     </header>
+  );
+}
+
+/** 띠의 자원 칸 펼침: 누르면(Enter · Space) 작은 판에 계산 줄. Esc · 밖을 누르면 닫힌다. lines가 없으면 그냥 칸 */
+function Pop({ id, lines, children }: { id: string; lines?: string[] | false; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+  if (!lines) return <>{children}</>;
+  const popId = `band-pop-${id}`;
+  return (
+    <span className={t.pop} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setOpen(false)}>
+      <button type="button" className={t.popBtn} aria-expanded={open} aria-controls={popId} onClick={() => setOpen((x) => !x)} data-band-pop={id}>
+        {children}
+      </button>
+      {open && (
+        <span id={popId} className={t.popBody} role="note">
+          {lines.map((l) => (
+            <span key={l}>{l}</span>
+          ))}
+        </span>
+      )}
+    </span>
   );
 }

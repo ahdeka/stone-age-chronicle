@@ -16,7 +16,16 @@ export const LAYOUT = {
   left: 320,
   /** 오른쪽 기둥 폭 */
   right: 400,
+  /** 이 높이 아래는 낮은 화면: 글자는 그대로, 보이는 정보를 줄인다 (CSS @media (max-height: 760px)와 같은 값, 계획 §7) */
+  tightH: 760,
 } as const;
+
+/** 측정 · 캡처 · 안전 영역 시험 크기 (2026-12-04): 최소 · 사용자 노트북(14인치, 배율 125%) · 큰 화면 */
+export const SCREEN_SIZES: readonly (readonly [number, number])[] = [
+  [1366, 650],
+  [1536, 695],
+  [1920, 950],
+];
 
 export interface Rect {
   left: number;
@@ -73,6 +82,28 @@ export function markFoot(tag: string): Foot {
 /** 가장자리 표식: 자리 = 오른쪽 끝, 원과 글이 왼쪽으로 한 줄 */
 export function edgeFoot(tag: string): Foot {
   return { l: 44 + 6 + tagWidth(tag), r: 0, t: 22, b: 22 };
+}
+
+/**
+ * 표식이 화면에서 차지하는 상자들 (자리 기준 px): 원과 글을 따로 (land.module.css .mark · .edge와 같은 모양).
+ * 보통: 원 44(자리 = 원 가운데) 아래 6px 뒤 글 한 줄(높이 28). 가장자리: 자리 = 오른쪽 끝, 원 · 6px · 글이 한 줄
+ */
+export function markBoxes(tag: string, edge: boolean): Rect[] {
+  const tw = tagWidth(tag);
+  if (edge) return [
+    { left: -tw - 6 - 44, right: -tw - 6, top: -22, bottom: 22 },
+    { left: -tw, right: 0, top: -14, bottom: 14 },
+  ];
+  return [
+    { left: -22, right: 22, top: -22, bottom: 22 },
+    { left: -tw / 2, right: tw / 2, top: 28, bottom: 56 },
+  ];
+}
+
+/** 두 상자가 겹치는가. gap: 이만큼(px) 떨어져야 안 겹침으로 본다 (기본 0 — 닿기만 하면 겹침 아님, 반 px 어림은 봐준다) */
+export function overlaps(a: Rect, b: Rect, gap = 0): boolean {
+  const e = gap > 0 ? gap : -0.5;
+  return a.left < b.right + e && b.left < a.right + e && a.top < b.bottom + e && b.top < a.bottom + e;
 }
 
 export function inside(area: Rect, p: Pt, f: Foot): boolean {

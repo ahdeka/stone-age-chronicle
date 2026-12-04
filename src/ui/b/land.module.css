@@ -24,6 +24,11 @@
   filter: brightness(0.55) saturate(0.8);
 }
 
+/* 명령 화면 (S3-B-c-2): 그림만 물러나게 — 표식 · 이름 글(HTML)은 그대로 떠 보인다 */
+.quiet .svg {
+  filter: brightness(0.7) saturate(0.75) contrast(0.88);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .box {
     transition: none;

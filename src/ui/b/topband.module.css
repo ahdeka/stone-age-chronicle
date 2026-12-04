@@ -136,3 +136,52 @@
     display: none;
   }
 }
+
+/* 식량 · 장작 펼침 (S3-B-c-2): 누르거나 포커스하면 이번 턴 쓰는 양 · 지금 저장분 */
+.pop {
+  position: relative;
+  display: flex;
+}
+
+.popBtn {
+  display: flex;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.popBtn:hover,
+.popBtn[aria-expanded='true'] {
+  background: var(--bronze-faint);
+}
+
+.popBtn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.popBody {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: -8px;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 300px;
+  padding: 10px 12px;
+  border: 1px solid var(--bronze-line);
+  border-radius: 4px;
+  background: var(--panel);
+  box-shadow: 0 10px 30px #000c;
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+  color: var(--prose);
+  white-space: nowrap;
+}

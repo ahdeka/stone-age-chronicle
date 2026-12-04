@@ -6,6 +6,8 @@
   inset: 0;
   overflow: hidden;
   background: var(--bg-deep);
+  /* 패널 바탕은 거의 불투명 (땅이 글 뒤로 비치지 않게, 계획 §7 가시성 원칙) */
+  --panel-glass: #0f1619f7;
 }
 
 /* ── 왼쪽 기둥: 연구 · 세 길 / 불가의 회의 / 이번 계절의 상황 ── */
@@ -218,6 +220,26 @@
   margin: 0 0 6px;
 }
 
+/* 위험 · 기회 줄: 소식 아래 글 한 줄씩 (정보 글자 14px) */
+.cues {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 6px 0 0;
+  border-top: 1px solid var(--bronze-faint);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--prose);
+}
+
+.cueWarn {
+  color: var(--warn-text);
+}
+
+.cueGood {
+  color: var(--up);
+}
+
 /* ── 오른쪽 기둥: 명령판 / 큰 버튼 ── */
 .command {
   flex: 1 1 auto;
@@ -236,46 +258,18 @@
   color: var(--text);
 }
 
-.slots {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+/* 월초 사건을 기다리는 동안 명령판 자리 */
+.waiting {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 14px 16px;
 }
 
-.slot {
-  display: grid;
-  grid-template-columns: 44px 1fr;
-  align-items: center;
-  gap: 12px;
-  padding: 4px 4px;
-  border-bottom: 1px solid var(--bronze-faint);
-}
-
-.slotText {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.slotLabel {
+.waitText {
+  margin: 6px 0 0;
   font-family: var(--font-sans);
-  font-size: var(--fs-xs);
-  letter-spacing: 0.1em;
-  color: var(--bronze-ink);
-}
-
-.slotValue {
-  font-family: var(--font-title);
-  font-size: var(--fs-md);
-  color: var(--text);
-}
-
-.notes {
-  margin-top: auto;
-  padding-top: 10px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
 }
 
 /* ── 탭 판 (사람들 · 기록): 가운데 안전 영역에 겹침 ── */
@@ -304,6 +298,50 @@
   margin-top: 18px;
   padding-top: 14px;
   border-top: 1px solid var(--bronze-faint);
+}
+
+/* ── 낮은 화면 (높이 760 아래, 1366×650 · 1536×695): 글자는 그대로, 보이는 정보를 줄인다 (계획 §7 가시성 원칙) ──
+   세 길: "시대 목표" 라벨을 빼고 남은 기한 한 줄 + 길 셋. 회의: 메달을 작게(SituationScreen), 맡은 일 줄을 뺀다.
+   그만큼 상황 글이 길어진다 (1366×650에서 본문 4줄 이상, 측정 briefLines) */
+.screen[data-tight] .research {
+  padding: 8px 14px 6px;
+}
+
+.screen[data-tight] .goalsKicker {
+  display: none;
+}
+
+.screen[data-tight] .goalsHead {
+  margin-top: 4px;
+}
+
+.screen[data-tight] .goal {
+  padding: 1px 0;
+}
+
+.screen[data-tight] .council {
+  padding: 6px 10px 4px;
+}
+
+.screen[data-tight] .medals {
+  margin-top: 2px;
+}
+
+.screen[data-tight] .medalBtn {
+  padding: 2px;
+  gap: 2px;
+}
+
+.screen[data-tight] .medalRole {
+  display: none;
+}
+
+.screen[data-tight] .briefScroll {
+  padding: 8px 14px;
+}
+
+.screen[data-tight] .headline {
+  margin: 2px 0 4px;
 }
 
 /* ── 좁은 화면 (모바일 세로): 기둥을 차례로 쌓고 페이지 스크롤을 허락한다 (이번 측정 범위 밖, 깨지지 않게만) ── */
