@@ -2,6 +2,7 @@
 // 전략은 상황 화면의 명령판(screens/CommandPanel.tsx, S3-B-c-2)이, 사건 · 남은 고기는 팝업(DecisionPopup)이 그린다.
 
 import { useCallback, useEffect, useState } from 'react';
+import { manifest } from '../../assets/manifest';
 import {
   crewSplit,
   dailyFoodTotal,
@@ -35,6 +36,11 @@ import {
   winterPrep,
   winterPrepShown,
   omenHolders,
+  optionBackers,
+  personRole,
+  band,
+  ageYears,
+  type Person,
   type ProbeResult,
   type BoundPolicy,
   type CellView,
@@ -96,6 +102,33 @@ export interface Choice {
   est?: string;
   /** 오래 가는 식량 (견과 · 말린 것): "잘 안 상함" 이름표 */
   durable?: boolean;
+  /** 사건 선택지를 미는 조언자 (엔진 optionBackers의 좋아함 +1, 자리 순서). 사건 화면 버튼의 메달 (S3-B-e) */
+  backers?: EventPerson[];
+}
+
+/** 사건 화면에 서는 사람 (S3-B-e): 초상 · 이름 · 맡은 일 · (데이터에 있으면) 대사 */
+export interface EventPerson {
+  personId: string;
+  seat?: string;
+  /** 초상 그림 id (다침이면 .hurt) */
+  portrait: string;
+  /** 테두리빛 자리 (조언자 자리 · 족장, 그 밖은 없음 → 청동) */
+  rim?: string;
+  hurt: boolean;
+  /** 이름 (크게) */
+  name: string;
+  /** 이름표 ("사냥꾼 로칸", 화면 읽기) */
+  title: string;
+  /** 맡은 일 (작게, 자리 데이터) */
+  role?: string;
+  /** 사건 데이터의 대사 (없으면 없음 — 지어내지 않는다) */
+  line?: string;
+}
+
+/** 사건 화면 머리의 한 줄 요약 조각 (식량 며칠 · 장작 · 사람). 값은 그 단계 시작 값 (계절 턴 한가운데) */
+export interface SummaryPart {
+  text: string;
+  warn?: boolean;
 }
 
 
@@ -192,6 +225,13 @@ export interface DecisionModel {
   choices: Choice[];
   command: (id: string) => Command;
   plan?: PlanModel;
+  /** 사건 화면 (S3-B-e): 사건 데이터의 말하는 사람(데이터 순서, 여기 있는 사람만) */
+  people?: EventPerson[];
+  /** 사건 화면 머리의 한 줄 요약 */
+  summary?: SummaryPart[];
+  /** 사건 id (장면 자르기 EVENT_PLACES) · 결정 단계 (briefing · early · mid · late) */
+  eventId?: string;
+  slot?: string;
 }
 
 const opt = (tr: Translator, key: string) => (tr.has(key) ? tr.t(key) : undefined);
@@ -292,6 +332,61 @@ function keyChips(tr: Translator, def: ChapterDefinition, s: GameState, slot?: s
   // 위험·기회 칩 (늑대 무리, 곰, 물고기 떼 등)은 기본 칩 뒤에. 넘치면 팝업 머리에서 "외 n개"로 접힌다
   for (const ch of s.work.brief?.chips ?? []) chips.push({ text: lineText(tr, ch), tone: ch.tone });
   return chips;
+}
+
+/**
+ * 사건 화면 머리의 한 줄 요약 (S3-B-e, 칩 대신): 식량 며칠 · 장작 · 사람. 계절 턴 한가운데는 단계 시작 값(keyChips와 같은 규칙).
+ * 사람은 여기 있는 사람 수(단계 시작 값이 없어 지금 값).
+ */
+function eventSummary(tr: Translator, def: ChapterDefinition, s: GameState, slot?: string): SummaryPart[] {
+  const at = s.work.turn.kind === 'season' && slot === 'mid' ? s.work.stageStart : undefined;
+  const days = Math.floor(at ? at.foodDays : foodDays(def, s));
+  const wood = at ? at.firewood : s.stores.firewood;
+  const woodDays = at ? at.firewoodDays : firewoodDays(def, s);
+  return [
+    { text: tr.t('ui.event.sum.food', { days }), warn: days < def.balance.ui.foodWarnDays },
+    { text: tr.t('ui.event.sum.firewood', { kg: Math.round(wood) }), warn: woodDays < def.balance.ui.firewoodWarnDays },
+    { text: tr.t('ui.event.sum.people', { n: present(s).length }) },
+  ];
+}
+
+/** 이 나이 아래 어른은 젊은 실루엣 (그림 고르기만, 화면 표시 값 — 엔진 규칙 아님) */
+export const YOUNG_PORTRAIT_AGE = 25;
+
+/** 초상 그림 id: 조언자 자리 → 그 자리 그림, 족장 → 족장, 그 밖은 나이대 공통 실루엣. 다치거나 아프거나 미리 알림이면 .hurt */
+export function personPortrait(def: ChapterDefinition, s: GameState, p: Person, hurt: boolean): { id: string; rim?: string } {
+  const seat = p.advisor?.seat;
+  let base: string;
+  let rim: string | undefined;
+  if (seat && manifest[`portrait.${seat}`]) {
+    base = `portrait.${seat}`;
+    rim = seat;
+  } else if (p.isChief) {
+    base = 'portrait.chief';
+    rim = 'chief';
+  } else {
+    const b = band(def, s, p);
+    base = b === 'elder' ? 'portrait.generic.elder' : ageYears(s, p) < YOUNG_PORTRAIT_AGE ? 'portrait.generic.young' : 'portrait.generic.adult';
+  }
+  return { id: hurt && manifest[`${base}.hurt`] ? `${base}.hurt` : base, ...(rim ? { rim } : {}) };
+}
+
+/** 사건 화면에 서는 사람 하나 (초상 · 이름 · 맡은 일 · 대사) */
+function eventPerson(tr: Translator, def: ChapterDefinition, s: GameState, p: Person, omen: ReadonlySet<string>, line?: string): EventPerson {
+  const hurt = p.ailments.length > 0 || omen.has(p.id);
+  const pic = personPortrait(def, s, p, hurt);
+  const role = personRole(def, s, p);
+  return {
+    personId: p.id,
+    ...(p.advisor?.seat ? { seat: p.advisor.seat } : {}),
+    portrait: pic.id,
+    ...(pic.rim ? { rim: pic.rim } : {}),
+    hurt,
+    name: personText(tr, s, p, def),
+    title: personTitledText(tr, s, p, def),
+    ...(role ? { role: tr.label(role.role) } : {}),
+    ...(line ? { line } : {}),
+  };
 }
 
 function kicker(tr: Translator, def: ChapterDefinition, s: GameState, slot?: string): string {
@@ -675,6 +770,9 @@ export function decisionModel(tr: Translator, def: ChapterDefinition, s: GameSta
       chips: keyChips(tr, def, s),
       quotes: [],
       intro: { text: tr.t('leftover.text', { kg: Math.round(d.kg) }) },
+      people: [],
+      summary: eventSummary(tr, def, s, 'late'),
+      slot: 'late',
       choices: LEFTOVER_OPTIONS.map((id) => {
         const ok = leftoverAvailable(def, s, id);
         return {
@@ -692,6 +790,11 @@ export function decisionModel(tr: Translator, def: ChapterDefinition, s: GameSta
   const ev = findEvent(def, d.eventId);
   const leaderId = currentEntry(s)?.bound.leaderId;
   const quotes: Quote[] = [];
+  const people: EventPerson[] = [];
+  const omen = new Set(omenHolders(def, s).filter((h) => h.rec.omens.length > 0).map((h) => h.person.id));
+  // 선택지 · 대가 문구에도 사건 본문의 변수(묶인 인물 actor_<슬롯>, 자리에 앉은 사람 seat_<자리>)를 쓴다 (S2-d-4 계승 사건)
+  const text = eventText(def, s, ev, d.actors);
+  const tp = textParams(tr, text.params);
   for (const sp of ev.speakers ?? []) {
     const who = sp.who;
     let id: string | undefined;
@@ -701,11 +804,12 @@ export function decisionModel(tr: Translator, def: ChapterDefinition, s: GameSta
     else if (typeof who === 'object' && 'actor' in who) id = d.actors[who.actor];
     const p = id ? s.people[id] : undefined;
     if (!isPresent(p)) continue;
-    quotes.push({ key: `${sp.line}-${p.id}`, seat: p.advisor?.seat, name: personTitledText(tr, s, p), text: tr.t(sp.line), ailing: p.ailments.length > 0 });
+    const line = tr.t(sp.line, tp);
+    quotes.push({ key: `${sp.line}-${p.id}`, seat: p.advisor?.seat, name: personTitledText(tr, s, p), text: line, ailing: p.ailments.length > 0 });
+    people.push(eventPerson(tr, def, s, p, omen, line));
   }
-  // 선택지 · 대가 문구에도 사건 본문의 변수(묶인 인물 actor_<슬롯>, 자리에 앉은 사람 seat_<자리>)를 쓴다 (S2-d-4 계승 사건)
-  const text = eventText(def, s, ev, d.actors);
-  const tp = textParams(tr, text.params);
+  // 선택지를 미는 조언자 (엔진 읽기 함수, 좋아함 +1만): 사건 화면 버튼의 메달과 아치에 설 사람
+  const backing = optionBackers(def, s, ev, d.actors);
   return {
     kind: 'event',
     key: d.uid,
@@ -713,6 +817,10 @@ export function decisionModel(tr: Translator, def: ChapterDefinition, s: GameSta
     title: tr.t(`event.${ev.id}.title`),
     chips: keyChips(tr, def, s, d.slot),
     quotes,
+    people,
+    summary: eventSummary(tr, def, s, d.slot),
+    eventId: ev.id,
+    slot: d.slot,
     intro: { text: lineText(tr, text), scene: resolveSceneSpec(def, s, ev.scene, currentPlace(s) ?? s.campPlace, s.work.weather[1] ?? '') },
     lead: eventLead(tr, ev.id),
     choices: optionStatuses(def, s, ev, d.actors).map(({ option, available, hint }) => ({
@@ -722,6 +830,10 @@ export function decisionModel(tr: Translator, def: ChapterDefinition, s: GameSta
       hint,
       disabled: !available,
       lockText: available ? undefined : (opt(tr, `event.${ev.id}.opt.${option.id}.lock`) ?? tr.t('ui.sheet.locked')),
+      backers: (backing[option.id] ?? []).flatMap((b) => {
+        const p = s.people[b.personId];
+        return b.score > 0 && isPresent(p) ? [eventPerson(tr, def, s, p, omen)] : [];
+      }),
     })),
     command: (optionId) => ({ type: 'chooseOption', uid: d.uid, optionId }),
   };

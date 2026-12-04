@@ -365,3 +365,10 @@
     min-height: 220px;
   }
 }
+
+/* 사건 화면이 열린 동안 (S3-B-e): 기둥 · 탭 판은 숨긴다 — 지우지 않아 닫으면 상황 글이 그대로 */
+.screen[data-event-open] > .left,
+.screen[data-event-open] > .right,
+.screen[data-event-open] > .sheet {
+  visibility: hidden;
+}

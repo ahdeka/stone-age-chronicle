@@ -86,7 +86,7 @@ export function stripCrop(state: GameState, slot: StripSlot, target: string | nu
 
 const sigOf = (s: StripSpec) => `${s.season}|${s.box}|${s.shelter}`;
 
-function StripArt({ state, spec }: { state: GameState; spec: StripSpec }) {
+export function StripArt({ state, spec }: { state: GameState; spec: StripSpec }) {
   const camp = pointOf(state, '$camp');
   const campAsset: LandAsset = landManifest[`map.camp.${spec.shelter}` as LandId] ?? landManifest['map.camp.tent'];
   return (

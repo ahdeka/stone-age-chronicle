@@ -31,6 +31,8 @@ interface Props {
   frame?: 'cover' | 'progress';
   /** 표식을 누를 때 (명령 화면에서 소식 줄로 옮기기 등 — c 단계) */
   onMark?: (mark: LandMark) => void;
+  /** 사건 화면이 위에 열렸을 때 (S3-B-e): 그림만 남기고 글(땅 이름 · 야영지 이름 · 표식 · 무리)은 그리지 않는다 */
+  bare?: boolean;
   children?: ReactNode;
 }
 
@@ -84,7 +86,7 @@ function nearParty(r: { x: number; y: number }, p: { x: number; y: number }): bo
 
 const pct = (v: number, of: number) => `${((v / of) * 100).toFixed(3)}%`;
 
-export function LandMap({ state, season, marks = [], route, party, dim = false, quiet = false, frame = 'cover', onMark, children }: Props) {
+export function LandMap({ state, season, marks = [], route, party, dim = false, quiet = false, frame = 'cover', onMark, bare = false, children }: Props) {
   const tr = useT();
   const camp = pointOf(state, '$camp');
   const shelter = state.shelter?.kind ?? 'tent';
@@ -109,17 +111,17 @@ export function LandMap({ state, season, marks = [], route, party, dim = false, 
           <MapLayer asset={campAsset} x={camp.x} y={camp.y} size={{ w: 480, h: 480 }} />
         </svg>
 
-        {REGION_LABELS.filter((r) => !placed.hiddenRegions.has(r.key) && !(partyAt && nearParty(r, partyAt))).map((r) => (
+        {!bare && REGION_LABELS.filter((r) => !placed.hiddenRegions.has(r.key) && !(partyAt && nearParty(r, partyAt))).map((r) => (
           <span key={r.key} className={m.region} style={{ left: pct(r.x, LAND_W), top: pct(r.y, LAND_H), ...(r.rotate ? { transform: `translate(-50%, -50%) rotate(${r.rotate}deg)` } : {}) }} aria-hidden="true">
             {tr.t(r.key)}
           </span>
         ))}
 
-        <span className={m.campName} style={{ left: pct(camp.x, LAND_W), top: pct(camp.y + CAMP_NAME_DY, LAND_H) }}>
+        {!bare && <span className={m.campName} style={{ left: pct(camp.x, LAND_W), top: pct(camp.y + CAMP_NAME_DY, LAND_H) }}>
           {campName}
-        </span>
+        </span>}
 
-        {placed.marks.map((k) => {
+        {!bare && placed.marks.map((k) => {
           const text = tr.t(k.label);
           const place = k.edge ? tr.t('ui.land.edge', { place: tr.t(k.placeKey) }) : tr.t(k.placeKey);
           const body = (
@@ -145,7 +147,7 @@ export function LandMap({ state, season, marks = [], route, party, dim = false, 
           );
         })}
 
-        {party && partyAt && (
+        {!bare && party && partyAt && (
           <span className={m.party} style={{ left: pct(partyAt.x, LAND_W), top: pct(partyAt.y, LAND_H) }}>
             <FaceIcon name="people" size={14} />
             {party}

@@ -617,3 +617,9 @@
     display: none;
   }
 }
+
+/* 사건 화면이 열린 동안 (S3-B-e): 패널은 숨긴다 — 지우지 않아 닫으면 글 · 스크롤 자리가 그대로 */
+.screen[data-event-open] > .story,
+.screen[data-event-open] > .right {
+  visibility: hidden;
+}

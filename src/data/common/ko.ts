@@ -458,6 +458,18 @@ export const commonKo: Record<string, string> = {
   'ui.progress.fold.close': '접기',
   // 접힌 단계 머리의 화면 읽기 글: 회고 한 줄이 말줄임으로 줄어도 온전한 문장 (S3-B-d-2)
   'ui.progress.fold.aria': '{head}. {recap}. {act}',
+  // 사건 화면 (S3-B-e-1)
+  'ui.event.dialog': '사건 · {title}',
+  'ui.event.kicker': '사건',
+  'ui.event.kicker.leftover': '남은 고기',
+  'ui.event.sum.food': '식량 {days:days}',
+  'ui.event.sum.firewood': '장작 {kg}kg',
+  'ui.event.sum.people': '사람 {n}명',
+  'ui.event.backers': '미는 사람 {names}',
+  'ui.event.backs': '“{option}” 쪽에 선다',
+  'ui.event.back': '앞 글 다시 보기',
+  'ui.event.pickFirst': '하나를 고른다',
+  'ui.event.picked': '고른 것 · {name}',
   // 진행 화면 오른쪽 기둥 (S3-B-d-2): 단계 띠 · 명령 요약
   'ui.trail.month': '{num}월',
   'ui.trail.days.early': '1~10일',

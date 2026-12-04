@@ -3,6 +3,7 @@
 //   생길 때까지 결정을 첫 선택지로 넘긴 뒤, 진행 화면을 그 단계에 세워 둔다: 자동 진행 멈춤 · 결정 팝업 저절로 열지 않음.
 // - ?turns=N (S3-B-d-2): 그 전에 N턴을 끝까지 보낸다(명령은 첫 식량 전략, 결정은 첫 선택지). year2_spring에서 여름 · 가을을 볼 때.
 // - ?fill=N (S3-B-d-2): 진행 화면의 단계마다 서술을 N자 시험 글 한 문단으로 바꾼다(1366×650에서 지금 단계가 다 보이는지 잴 때).
+// - ?event=1 (S3-B-e): 기다리는 결정(중순 사건 · 월초 사건 · 남은 고기)이 있으면 사건 화면을 바로 연다(?stage=로 세워 둔 때도).
 
 import { commonStrings, getChapter } from '../../data/registry';
 import { reduce, type ChapterDefinition, type GameState } from '../../engine';
@@ -16,6 +17,11 @@ const param = (k: string): string | null => (import.meta.env.DEV && typeof windo
 export function devStage(): Stage | null {
   const v = param('stage');
   return v === 'early' || v === 'mid' || v === 'late' ? v : null;
+}
+
+/** ?event=1: 사건 화면을 바로 연다 */
+export function devEventOpen(): boolean {
+  return param('event') === '1';
 }
 
 /** ?fill=N: 단계마다 N자 시험 글 (없으면 null) */

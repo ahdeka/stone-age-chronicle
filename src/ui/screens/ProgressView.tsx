@@ -6,7 +6,7 @@
 // 계절 턴 서술에는 수치가 없다(seasonProgressLines). 지표(상단 띠)는 계절 초 / 달 초 기준 그대로.
 // 오른쪽 기둥(S3-B-d-2): 단계 띠(StageTrail, 단계 이름을 말로 — 지난 것 흐림 · 지금 것 강조) · 명령 요약(OrderSummary,
 // 이번 턴 명령 셋 + "계절 초부터 지금까지" — 글이 다 나온 단계의 끝 값까지만) · 아래 버튼(일시정지 · 글 바로 보기 / 결과 보기).
-// 결정(중순 사건 · 남은 고기)은 DecisionGate 한 곳에서 연다(e에서 사건 화면으로 그것만 바꾼다).
+// 결정(중순 사건 · 남은 고기)은 DecisionGate 한 곳에서 사건 화면(EventView)으로 연다. 열린 동안 이 화면의 패널은 숨긴다(지우지 않음).
 // 흐름(자동 진행 · 일시정지 · 다음 단계 · 결과 보기 · 결정)은 flow.ts 그대로.
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type WheelEvent } from 'react';
@@ -345,8 +345,8 @@ export function ProgressView({ def, state, index, onNext, send, paused = false, 
   });
 
   return (
-    <div className={p.screen} style={progressVars()} data-screen="progress" data-turn={state.work.turn.kind} {...(tight ? { 'data-tight': '' } : {})}>
-      <LandMap state={state} season={season} route={route?.target ?? null} {...(party ? { party } : {})} frame="progress" />
+    <div className={p.screen} style={progressVars()} data-screen="progress" data-turn={state.work.turn.kind} {...(tight ? { 'data-tight': '' } : {})} {...(model && open ? { 'data-event-open': '' } : {})}>
+      <LandMap state={state} season={season} route={route?.target ?? null} {...(party ? { party } : {})} frame="progress" bare={!!model && open} />
       <TopBand def={def} state={state} mode="start" />
 
       <Panel className={p.story} label={title}>
@@ -388,7 +388,7 @@ export function ProgressView({ def, state, index, onNext, send, paused = false, 
         </div>
       </div>
 
-      {model && <DecisionView model={model} open={open} setOpen={setOpen} send={send} />}
+      {model && <DecisionView def={def} state={state} model={model} open={open} setOpen={setOpen} send={send} />}
     </div>
   );
 }

@@ -2,7 +2,7 @@
 // 바탕은 땅 그림(LandMap, 화면 전체), 위에 상단 띠, 왼쪽 기둥(연구 · 세 길 / 불가의 회의 / 이번 계절의 상황),
 // 오른쪽 기둥(명령판 / 큰 버튼). 패널 사이 가운데가 안전 영역이다(표식 · 장소 이름 · 경로 끝점, layout.ts · layout.test.ts).
 // 페이지 스크롤 없음 — 안쪽 스크롤은 상황 글과 탭 판(사람들 · 기록)에만.
-// 고르기는 명령판(CommandPanel, S3-B-c-2)에서 하고 큰 버튼이 보낸다. 월초 사건이 있으면 큰 버튼이 사건 팝업을 연다(e 단계에서 사건 화면).
+// 고르기는 명령판(CommandPanel, S3-B-c-2)에서 하고 큰 버튼이 보낸다. 월초 사건이 있으면 큰 버튼이 사건 화면(EventView)을 연다.
 // 땅은 분위기: 명령 화면에서는 어둡고 흐리게 물러나 표식 · 글자가 떠 보이게 한다(계획 §7 가시성 원칙).
 // 부족원 개인 기록(이름·나이·건강)은 엔진에만 둔다 (이름 있는 죽음·부상 서술에 쓴다).
 
@@ -29,7 +29,7 @@ import {
 } from '../../engine';
 import type { Translator } from '../../i18n';
 import { Caret } from '../components/bits';
-import { decisionModel, DecisionPopup, type DecisionModel } from '../components/Decision';
+import { decisionModel, type DecisionModel } from '../components/Decision';
 import { Portrait } from '../components/SceneView';
 import { TopBand } from '../b/TopBand';
 import { LandMap } from '../b/LandMap';
@@ -46,6 +46,8 @@ import { cellName, cellPct, workDur } from '../techText';
 import { useTree } from '../tree';
 import { useTight } from '../hooks/useTight';
 import { CommandPanel } from './CommandPanel';
+import { DecisionView } from './DecisionGate';
+import { devEventOpen } from '../dev/stage';
 import c from './command.module.css';
 import v from './situation.module.css';
 import u from '../ui.module.css';
@@ -74,7 +76,8 @@ export function SituationScreen({ def, state, send }: Props) {
 
   const model = decisionModel(tr, def, state);
   // 월초 사건 팝업 (전략은 팝업 없이 명령판에서)
-  const [open, setOpen] = useState(false);
+  // 개발용 ?event=1: 월초 사건 화면을 바로 연다 (캡처 · 측정)
+  const [open, setOpen] = useState(devEventOpen);
   const tree = useTree();
   const tight = useTight();
 
@@ -87,8 +90,8 @@ export function SituationScreen({ def, state, send }: Props) {
   const route = food ? routeTarget(def, food, state.caches[0]?.place) : null;
 
   return (
-    <div className={c.screen} style={layoutVars()} data-screen="command" {...(tight ? { 'data-tight': '' } : {})}>
-      <LandMap state={state} season={season} marks={marks} dim={tab !== 'situation'} quiet route={isPolicy ? route : null} />
+    <div className={c.screen} style={layoutVars()} data-screen="command" {...(tight ? { 'data-tight': '' } : {})} {...(model && !isPolicy && open ? { 'data-event-open': '' } : {})}>
+      <LandMap state={state} season={season} marks={marks} dim={tab !== 'situation'} quiet route={isPolicy ? route : null} bare={!!model && !isPolicy && open} />
       <TopBand def={def} state={state} mode="live" tab={{ active: tab, onPick: (id) => setTab(id as SituationTab) }} />
 
       <div className={c.left}>
@@ -149,7 +152,7 @@ export function SituationScreen({ def, state, send }: Props) {
         <LandCard def={def} state={state} />
       </TabSheet>
 
-      {model && !isPolicy && <DecisionPopup model={model} open={open} setOpen={setOpen} send={send} />}
+      {model && !isPolicy && <DecisionView def={def} state={state} model={model} open={open} setOpen={setOpen} send={send} />}
     </div>
   );
 }

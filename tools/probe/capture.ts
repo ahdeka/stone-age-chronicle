@@ -3,10 +3,13 @@
 // --measure: 찍은 뒤 같은 화면을 ?measure=1로 한 번 더 열어 페이지 스크롤 · 잘린 요소 · 화면 밖 요소를 잰다 (src/ui/dev/measure.ts)
 // 개발 서버(Vite)를 이 스크립트 안에서 열고, 헤드리스 Chrome의 --screenshot으로 한 장씩 찍은 뒤 서버를 닫는다
 // (끝나지 않는 명령을 따로 띄우지 않는다 — CLAUDE.md 작업 규칙). prefers-reduced-motion을 켜고 찍는다.
+// --cdp (S3-B-e): --screenshot 대신 Chrome DevTools Protocol로 찍고 잰다 — 안쪽 화면을 크기 그대로 맞추고(Emulation),
+// 글꼴이 들어온 뒤 2초 기다려 찍는다. --screenshot(가상 시간)은 visibility가 바뀐 패널을 바뀌기 전 모습으로 찍는 일이 있었다
+// (사건 화면 뒤 진행 화면 패널이 비쳐 보임 — 실제 Chrome에서는 숨겨져 있음, CDP로 확인).
 
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createServer } from 'vite';
@@ -23,6 +26,8 @@ const flag = (name: string, dflt: string) => {
 };
 const doMeasure = args.includes('--measure');
 if (doMeasure) args.splice(args.indexOf('--measure'), 1);
+const useCdp = args.includes('--cdp');
+if (useCdp) args.splice(args.indexOf('--cdp'), 1);
 const out = resolve(flag('--out', 'docs/design/ui-b/review'));
 const sizes = flag('--sizes', '1366x650,1536x695,1920x950')
   .split(',')
@@ -44,6 +49,81 @@ async function measureAt(port: number, profile: string, q: string, w: number, h:
   return m ? JSON.parse(m[1]!.replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')) : undefined;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function report(r: any, w: number, h: number) {
+  if (!r) console.log('  잼: 결과 없음');
+  else {
+    console.log(`  잼 ${w}×${h} (안쪽 ${r.w}×${r.h}): 페이지 스크롤 ${r.scroll.x}×${r.scroll.y} · 잘림 ${r.clipped.length}${r.ellipsis?.length ? ` (말줄임 ${r.ellipsis.length})` : ''} · 화면 밖 ${r.outside.length} · 가장 작은 글자 ${r.minFont}px${r.small.length ? ` (${r.small.join(', ')})` : ''}${r.briefLines !== undefined ? ` · 상황 글 ${r.briefLines}줄` : ''}${r.fit !== undefined ? ` · 명령판 줄임 ${r.fit}` : ''}${r.event ? ` · 사건 ${r.event.cast} 줄임 ${r.event.fit} 본문 ${r.event.bodyH}px(넘침 ${r.event.bodyOver}) 한 줄 ${r.event.lineEm ?? '-'}em 버튼 ${r.event.optionsShown}/${r.event.options} 확정 ${r.event.confirmShown ? '보임' : '안 보임'}` : ''} · 안쪽 스크롤 ${r.scrollers.join(', ') || '없음'}`);
+    for (const x of [...r.clipped.map((c: string) => `잘림 ${c}`), ...r.outside.map((c: string) => `밖 ${c}`)]) console.log('    ', x);
+  }
+}
+
+const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+
+/** --cdp: 아주 작은 CDP 손잡이로 찍고 잰다 (progress-probe.ts와 같은 방식) */
+async function mainCdp(port: number) {
+  const dport = 9335;
+  const profile = mkdtempSync(join(tmpdir(), 'capc-'));
+  const chrome = spawn(CHROME!, ['--headless=new', '--disable-gpu', '--hide-scrollbars', `--remote-debugging-port=${dport}`, `--user-data-dir=${profile}`, '--window-size=1920,1080', 'about:blank'], { stdio: 'ignore' });
+  try {
+    let target: { webSocketDebuggerUrl: string } | undefined;
+    for (let i = 0; i < 50 && !target; i++) {
+      await sleep(200);
+      target = await fetch(`http://127.0.0.1:${dport}/json/list`)
+        .then((r) => r.json() as Promise<{ type: string; webSocketDebuggerUrl: string }[]>)
+        .then((l) => l.find((x) => x.type === 'page'))
+        .catch(() => undefined);
+    }
+    if (!target) throw new Error('Chrome 페이지에 붙지 못했다');
+    const ws = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise((ok, no) => {
+      ws.addEventListener('open', ok, { once: true });
+      ws.addEventListener('error', no, { once: true });
+    });
+    let id = 0;
+    const wait = new Map<number, (m: { result?: unknown; error?: { message: string } }) => void>();
+    ws.addEventListener('message', (e) => {
+      const m = JSON.parse(String(e.data));
+      if (m.id && wait.has(m.id)) {
+        wait.get(m.id)!(m);
+        wait.delete(m.id);
+      }
+    });
+    const send = <T,>(method: string, params: Record<string, unknown> = {}) =>
+      new Promise<T>((ok, no) => {
+        const n = ++id;
+        wait.set(n, (m) => (m.error ? no(new Error(`${method}: ${m.error.message}`)) : ok(m.result as T)));
+        ws.send(JSON.stringify({ id: n, method, params }));
+      });
+    const evaluate = async <T,>(expression: string) => (await send<{ result: { value?: T } }>('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result.value as T;
+    await send('Page.enable');
+    await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    for (const { name, query } of shots) {
+      for (const [w, h] of sizes) {
+        await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+        const q = query.includes('?') ? `${query}&probe=1` : '?probe=1';
+        await send('Page.navigate', { url: `http://localhost:${port}/${q}` });
+        // 그려지고 글꼴이 들어올 때까지
+        for (let i = 0; i < 60; i++) {
+          await sleep(250);
+          if (await evaluate<boolean>("document.readyState === 'complete' && document.fonts.status === 'loaded' && !!document.querySelector('[data-screen]')")) break;
+        }
+        await sleep(2000);
+        const shot = await send<{ data: string }>('Page.captureScreenshot', { format: 'png' });
+        const file = join(out, `${name}-${w}.png`);
+        writeFileSync(file, Buffer.from(shot.data, 'base64'));
+        console.log('찍음', file);
+        if (doMeasure) report(await evaluate('window.__measure ? window.__measure() : undefined'), w, h);
+      }
+    }
+    ws.close();
+  } finally {
+    chrome.kill();
+    await sleep(300);
+    rmSync(profile, { recursive: true, force: true });
+  }
+}
+
 async function main() {
   if (!CHROME) throw new Error('Chrome을 찾지 못했다');
   if (shots.length === 0) throw new Error('찍을 화면이 없다: <이름>=<주소인자>');
@@ -51,6 +131,14 @@ async function main() {
   const port = 5199;
   const server = await createServer({ server: { port, strictPort: true }, logLevel: 'error' });
   await server.listen();
+  if (useCdp) {
+    try {
+      await mainCdp(port);
+    } finally {
+      await server.close();
+    }
+    return;
+  }
   const profile = mkdtempSync(join(tmpdir(), 'cap-'));
   try {
     for (const { name, query } of shots) {
@@ -78,11 +166,7 @@ async function main() {
           // (S3-B-c-2에서 찾음 — c-1 측정은 1366×650이 아니라 1348×554였다)
           let r = await measureAt(port, profile, q, w, h);
           if (r && (r.w !== w || r.h !== h)) r = await measureAt(port, profile, q, w + (w - r.w), h + (h - r.h));
-          if (!r) console.log('  잼: 결과 없음');
-          else {
-            console.log(`  잼 ${w}×${h} (안쪽 ${r.w}×${r.h}): 페이지 스크롤 ${r.scroll.x}×${r.scroll.y} · 잘림 ${r.clipped.length}${r.ellipsis?.length ? ` (말줄임 ${r.ellipsis.length})` : ''} · 화면 밖 ${r.outside.length} · 가장 작은 글자 ${r.minFont}px${r.small.length ? ` (${r.small.join(', ')})` : ''}${r.briefLines !== undefined ? ` · 상황 글 ${r.briefLines}줄` : ''}${r.fit !== undefined ? ` · 명령판 줄임 ${r.fit}` : ''} · 안쪽 스크롤 ${r.scrollers.join(', ') || '없음'}`);
-            for (const x of [...r.clipped.map((c: string) => `잘림 ${c}`), ...r.outside.map((c: string) => `밖 ${c}`)]) console.log('    ', x);
-          }
+          report(r, w, h);
         }
       }
     }

@@ -11,6 +11,8 @@
 // - progress (S3-B-d-2, 진행 화면에서만): 지금 단계 본문의 한 줄 폭(em = 한글 글자 수 어림, 계획 §7.2의 "약 32자" 잣대)과
 //   실제 글자 수(다 찬 줄의 가장 큰 값 · 가장 작은 값 · 가운데 값, 띄어쓰기 · 문장부호 포함),
 //   계절 턴 서술 문단 속 숫자(있으면 그 문단 앞부분), 띠 그림 겹 수, 이야기 칸 넘침(px, 0이면 안쪽 스크롤 없이 다 보임)
+// - event (S3-B-e, 사건 화면이 열렸을 때): 아치 수(two · one · none), 줄임 단계, 본문 칸 높이 · 넘침(안쪽 스크롤 px),
+//   선택지 버튼 수와 화면 안에 다 보이는 수, 확정 버튼이 보이는가, 본문 한 줄 폭(em)
 
 export interface Measure {
   w: number;
@@ -24,6 +26,7 @@ export interface Measure {
   fit?: string;
   minFont: number;
   small: string[];
+  event?: { cast: string; fit: string; bodyH: number; bodyOver: number; options: number; optionsShown: number; confirmShown: boolean; lineEm?: number };
   progress?: { lineEm?: number; lineW?: string; lineChars?: { max: number; min: number; median: number; lines: number }; digits: string[]; strips: number; storyOver: number; storyParts?: string[] };
 }
 
@@ -134,6 +137,29 @@ export function measure(): Measure {
       ...(story && story.scrollHeight > story.clientHeight + 1
         ? { storyParts: [`칸 ${story.clientHeight}`, ...[...story.children].map((c) => `${name(c)} ${Math.round(c.getBoundingClientRect().height)}`), ...[...(live?.querySelectorAll('p, ul, h2') ?? [])].map((c) => `  ${name(c)} ${Math.round(c.getBoundingClientRect().height)}`)] }
         : {}),
+    };
+  }
+  const ev = document.querySelector<HTMLElement>('[data-screen=event]');
+  if (ev) {
+    const col = ev.querySelector<HTMLElement>('[data-event-col]');
+    const body = ev.querySelector<HTMLElement>('[data-event-body]');
+    const inView = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      const c = col?.getBoundingClientRect();
+      return r.top >= -1 && r.bottom <= h + 1 && r.left >= -1 && r.right <= w + 1 && (!c || (r.top >= c.top - 1 && r.bottom <= c.bottom + 1));
+    };
+    const opts = [...ev.querySelectorAll('[data-option]')];
+    const confirm = ev.querySelector('[data-event-confirm]');
+    const p0 = body?.querySelector('p') as HTMLElement | null | undefined;
+    out.event = {
+      cast: ev.dataset.cast ?? '',
+      fit: col?.dataset.fit ?? '',
+      bodyH: body ? body.clientHeight : 0,
+      bodyOver: body ? Math.max(0, body.scrollHeight - body.clientHeight) : 0,
+      options: opts.length,
+      optionsShown: opts.filter(inView).length,
+      confirmShown: !!confirm && inView(confirm),
+      ...(p0 ? { lineEm: Math.round((p0.clientWidth / parseFloat(getComputedStyle(p0).fontSize)) * 10) / 10 } : {}),
     };
   }
   const fit = document.querySelector<HTMLElement>('[data-cmd-fit]');
