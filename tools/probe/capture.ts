@@ -80,7 +80,7 @@ async function main() {
           if (r && (r.w !== w || r.h !== h)) r = await measureAt(port, profile, q, w + (w - r.w), h + (h - r.h));
           if (!r) console.log('  잼: 결과 없음');
           else {
-            console.log(`  잼 ${w}×${h} (안쪽 ${r.w}×${r.h}): 페이지 스크롤 ${r.scroll.x}×${r.scroll.y} · 잘림 ${r.clipped.length} · 화면 밖 ${r.outside.length} · 가장 작은 글자 ${r.minFont}px${r.small.length ? ` (${r.small.join(', ')})` : ''}${r.briefLines !== undefined ? ` · 상황 글 ${r.briefLines}줄` : ''}${r.fit !== undefined ? ` · 명령판 줄임 ${r.fit}` : ''} · 안쪽 스크롤 ${r.scrollers.join(', ') || '없음'}`);
+            console.log(`  잼 ${w}×${h} (안쪽 ${r.w}×${r.h}): 페이지 스크롤 ${r.scroll.x}×${r.scroll.y} · 잘림 ${r.clipped.length}${r.ellipsis?.length ? ` (말줄임 ${r.ellipsis.length})` : ''} · 화면 밖 ${r.outside.length} · 가장 작은 글자 ${r.minFont}px${r.small.length ? ` (${r.small.join(', ')})` : ''}${r.briefLines !== undefined ? ` · 상황 글 ${r.briefLines}줄` : ''}${r.fit !== undefined ? ` · 명령판 줄임 ${r.fit}` : ''} · 안쪽 스크롤 ${r.scrollers.join(', ') || '없음'}`);
             for (const x of [...r.clipped.map((c: string) => `잘림 ${c}`), ...r.outside.map((c: string) => `밖 ${c}`)]) console.log('    ', x);
           }
         }

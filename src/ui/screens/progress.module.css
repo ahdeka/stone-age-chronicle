@@ -1,191 +1,277 @@
-/* 진행 화면 (화면 시안 Progress). 1366×650, 1920×950에서 페이지 세로 스크롤 없음:
-   지표 바 · 가운데(남는 높이) · 아래 버튼 줄. 세 순이 쌓이는 서술 칸 안쪽만 스크롤한다. */
+/* 진행 화면 (B안, S3-B-d-1). 배치 수치는 src/ui/b/layout.ts(PROGRESS_LAYOUT · progressVars)가 CSS 변수로 넘긴다.
+   페이지 스크롤 없음: 화면 전체를 덮고, 안쪽 스크롤은 이야기 칸에만. 값은 docs/design/ui-b/html/2-progress.html에서 읽음.
+   상자는 패널 하나 + 결정 띠, 알약 칩 없음 (계획 §11). */
 
-.page {
-  height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  background: var(--bg);
-}
-
-.body {
-  flex: 1;
-  min-height: 0;
-  width: 100%;
-  max-width: 1600px;
-  margin: 0 auto;
-  padding: 16px 24px;
-  display: flex;
-  gap: 20px;
-}
-
-.sceneBox {
-  flex: 0 0 38%;
-  max-width: 640px;
-  min-height: 0;
-  border-radius: 16px;
+.screen {
+  position: fixed;
+  inset: 0;
   overflow: hidden;
-  border: 1px solid var(--border);
   background: var(--bg-deep);
+  /* 패널 바탕은 거의 불투명 (땅이 글 뒤로 비치지 않게, 계획 §7.2) */
+  --panel-glass: #0f1619f7;
+  /* 패널 폭: 폭 1500 아래는 좁게 (layout.ts PROGRESS_LAYOUT.narrowBelow · progressStory · progressRight).
+     땅 상자 식(land.module.css .progress)이 쓰는 안전 영역 변수도 여기서 */
+  --pv-story: var(--pv-story-narrow);
+  --pv-right: var(--pv-right-narrow);
+  --pv-cut: calc(var(--cmd-pad) + var(--pv-story));
+  --pv-safe-l: calc(var(--cmd-pad) + var(--pv-story) + var(--cmd-gap));
+  --pv-safe-r: calc(var(--cmd-pad) + var(--pv-right) + var(--cmd-gap));
+}
+
+@media (min-width: 1500px) {
+  .screen {
+    --pv-story: var(--pv-story-wide);
+    --pv-right: var(--pv-right-wide);
+  }
+}
+
+/* ── 왼쪽 이야기 패널 (패널 부품의 position: relative보다 앞서게 두 단계로) ── */
+.screen .story {
+  position: absolute;
+  left: var(--cmd-pad);
+  top: calc(var(--cmd-band) + var(--cmd-gap));
+  bottom: var(--cmd-pad);
+  width: var(--pv-story);
+  z-index: 2;
   display: flex;
   flex-direction: column;
-}
-
-.scene {
-  flex: 1;
   min-height: 0;
-  position: relative;
+  padding: 14px 20px 12px;
 }
 
-.scene svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-/* 그림 겹쳐 바꾸기: 새 그림이 옛 그림 위에서 서서히 나타난다 (5차 피드백, 깜빡임 없이) */
-@keyframes sceneIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-.sceneLayer {
-  position: absolute;
-  inset: 0;
-}
-
-.sceneIn {
-  animation: sceneIn calc(0.9s * var(--motion-scale)) ease-in-out both;
-}
-
-.caption {
+.head {
   flex: none;
-  padding: 10px 16px;
-  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  flex: none;
+  font-family: var(--font-title);
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--text);
+}
+
+.planLine {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-sans);
   font-size: var(--fs-xs);
   color: var(--text-muted);
-  line-height: 1.5;
 }
 
-/* 서술 칸: 세 순이 차례로 쌓인다. 이 칸 안쪽만 스크롤한다 (2026-11-25 4차 피드백) */
-.storyWrap {
+/* 이야기 칸: 단계가 차례로 쌓이고 지난 단계는 접힌다. 이 칸 안쪽만 스크롤한다 */
+.scroll {
   flex: 1;
-  min-width: 0;
   min-height: 0;
-  position: relative;
-  display: flex;
-}
-
-.story {
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
+  margin-top: 8px;
   overflow-y: auto;
   overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  padding-right: 8px;
-  padding-bottom: 8px;
+  padding-right: 6px;
+  padding-bottom: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--bronze-soft) transparent;
 }
 
-/* 한 순: 소제목 + 문단 + 사람 소식 띠 */
+/* 지금 단계 머리의 띠 그림 */
+.stripWrap {
+  flex: none;
+  margin-top: 6px;
+}
+
+/* 한 단계 덩이: 머리(소제목 · 접히면 회고 한 줄) + 본문 */
 .phase {
   flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  border-top: 1px solid var(--bronze-faint);
+  padding: 9px 0 6px;
 }
 
-.phaseLabel {
+.stripWrap + .phase {
+  border-top: 0;
+  padding-top: 10px;
+}
+
+.phaseHead {
   margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.headBtn {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding-bottom: 4px;
-  border-bottom: 1px solid var(--border);
-  font-size: var(--fs-xs);
-  font-weight: 400;
-  letter-spacing: 0.2em;
+  align-items: baseline;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* 지금 단계의 머리는 누를 것이 없다 (흐리게 하지 않음) */
+.headBtn:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.headBtn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+.headText {
+  flex: none;
+  white-space: nowrap;
+  font-family: var(--font-title);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--growth-ink);
+}
+
+.live .headText {
+  font-size: var(--fs-lg);
   color: var(--accent);
 }
 
-/* 위로 올려 읽는 동안 새 글이 붙으면 */
-.newBelow {
-  position: absolute;
-  left: 50%;
-  bottom: 10px;
-  transform: translateX(-50%);
-  min-height: 36px;
-  padding: 0 16px;
-  border-radius: 18px;
-  border: 1px solid var(--accent);
-  background: #2a2119;
-  color: var(--text);
-  font-family: var(--font-sans);
-  font-size: var(--fs-sm);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
-}
-
 .tier {
-  letter-spacing: 0;
-  padding: 2px 10px;
-  border-radius: 10px;
-  background: var(--risk-fair-bg);
+  flex: none;
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
   color: var(--risk-fair);
 }
 
-/* 문단 이름표: 문단 앞에 붙여 쓰는 작은 꼬리표 */
-.paraLabel,
-.leadLabel {
-  display: inline-block;
-  margin-right: 10px;
-  padding: 0 8px;
-  border-radius: 8px;
-  font-family: var(--font-sans);
-  font-size: var(--fs-xs);
-  line-height: 1.7;
-  vertical-align: 0.15em;
-  background: var(--inset);
+/* 접힌 단계의 한 줄 회고 */
+.recap {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-serif);
+  font-size: var(--fs-md);
   color: var(--text-muted);
 }
 
-.leadLabel {
-  background: var(--warn-bg);
-  color: var(--warn-soft);
+/* 펼치면 회고 줄은 본문과 겹치므로 감춘다 (자리는 그대로) */
+.phase:not(.folded) .recap {
+  visibility: hidden;
 }
 
-.paraText {
-  margin: 0;
-  font-size: calc(1.1875rem * var(--font-scale));
-  line-height: 1.85;
+.foldHint {
+  flex: none;
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  color: var(--bronze-ink);
+}
+
+/* 본문: 접힘은 높이로만 (글 노드는 그대로 남는다) */
+.body {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows calc(300ms * var(--motion-scale)) ease,
+    opacity calc(300ms * var(--motion-scale)) ease;
+}
+
+.bodyInner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.folded .body {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    grid-template-rows calc(300ms * var(--motion-scale)) ease,
+    opacity calc(200ms * var(--motion-scale)) ease,
+    visibility 0s linear calc(300ms * var(--motion-scale));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .body,
+  .folded .body {
+    transition: none;
+  }
+}
+
+/* 이야기 글: 17px · 줄 높이 1.7 · 글 기둥 36em 안 (계획 §7.2) */
+.para {
+  margin: 8px 0 0;
+  max-width: 36em;
+  font-family: var(--font-serif);
+  font-size: var(--fs-body);
+  line-height: 1.7;
   color: var(--prose-strong);
 }
 
-.alerts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+/* 문단 이름표: 문단 앞에 붙여 쓰는 작은 글 (알약 아님) */
+.paraLabel,
+.leadLabel {
+  margin-right: 10px;
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.08em;
+  color: var(--bronze-ink);
 }
 
-.alert {
-  padding: 5px 12px;
-  border-radius: 10px;
-  background: var(--alert-bg);
-  border: 1px solid var(--alert-border);
-  color: var(--alert-text);
+.leadLabel {
+  color: var(--warn-text);
+}
+
+/* 사람 알림 줄 (떠남 · 돌아옴 · 나음 · 다침) */
+.alerts {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.alert,
+.alertGood {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-family: var(--font-sans);
   font-size: var(--fs-sm);
+  color: var(--alert-text);
 }
 
 .alertGood {
-  background: #1a2620;
-  border-color: #3c5a46;
   color: var(--up);
+}
+
+.alert::before,
+.alertGood::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--warn-text);
+  transform: translateY(-2px);
+}
+
+.alertGood::before {
+  background: var(--up);
 }
 
 /* 결정이 필요하다 띠 */
@@ -193,41 +279,96 @@
   flex: none;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 14px;
-  border-radius: 12px;
-  background: var(--warn-bg);
-  border: 1px solid var(--warn-border);
-  color: var(--warn-soft);
-  font-size: var(--fs-sm);
-  font-family: var(--font-sans);
+  gap: 14px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  background: #2b2116;
+  color: var(--text);
+  font-family: var(--font-title);
+  font-size: var(--fs-body);
+  font-weight: 600;
   text-align: left;
+  cursor: pointer;
 }
 
-.decideDot {
+.decideMark {
   flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 4px;
-  background: var(--warn-text);
+  width: 18px;
+  height: 18px;
+  margin: 0 4px;
+  transform: rotate(45deg);
+  background: var(--accent);
 }
 
-/* 아래: 일시정지 · 글 바로 보기(하순 끝에는 결과 보기). 속도는 설정에서만 (5차 피드백) */
-.foot {
-  flex: none;
-  padding: 10px 24px;
-  border-top: 1px solid var(--border);
+/* 위로 올려 읽는 동안 새 글이 붙으면 (화살표 없이 말로) */
+.newBelow {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 1;
+  min-height: 36px;
+  padding: 0 16px;
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  background: var(--panel);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  box-shadow: 0 6px 20px #000a;
+}
+
+/* ── 오른쪽 기둥: (d-2 단계 띠 · 명령 요약) + 아래 버튼 ── */
+.right {
+  position: absolute;
+  right: var(--cmd-pad);
+  top: calc(var(--cmd-band) + var(--cmd-gap));
+  bottom: var(--cmd-pad);
+  width: var(--pv-right);
+  z-index: 2;
   display: flex;
-  align-items: center;
+  flex-direction: column;
   justify-content: flex-end;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: var(--cmd-gap);
+  pointer-events: none;
+}
+
+.foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  pointer-events: auto;
 }
 
 .btn {
-  min-height: 46px;
-  padding: 0 22px;
+  min-height: 48px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--text);
+  font-family: var(--font-sans);
   font-size: var(--fs-md);
+  white-space: nowrap;
+  box-shadow:
+    inset 0 0 0 1px var(--bronze),
+    inset 0 0 0 4px var(--panel),
+    inset 0 0 0 5px var(--bronze-soft),
+    0 10px 30px #000c;
+  cursor: pointer;
+}
+
+.btnMain {
+  background: var(--cta);
+  color: var(--cta-ink);
+  font-weight: 600;
+  box-shadow:
+    inset 0 0 0 2px var(--cta-hi),
+    inset 0 0 0 5px var(--cta),
+    inset 0 0 0 6px var(--cta-lo),
+    0 10px 30px #000c;
 }
 
 .btn:disabled {
@@ -235,26 +376,30 @@
   cursor: default;
 }
 
+.btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* 낮은 화면 (높이 760 아래): 글자는 그대로, 여백만 줄인다 */
+.screen[data-tight] .story {
+  padding: 10px 18px 8px;
+}
+
+.screen[data-tight] .btn {
+  min-height: 44px;
+}
+
+/* 좁은 화면 (모바일 세로): 이야기 패널이 화면 폭, 버튼은 아래 — 깨지지 않음만 */
 @media (max-width: 900px) {
-  .page {
-    height: auto;
-    min-height: 100dvh;
-  }
-  .body {
-    flex-direction: column;
-  }
-  .sceneBox {
-    flex: none;
-    max-width: none;
-  }
-  .scene {
-    flex: none;
-    aspect-ratio: 2 / 1;
-  }
   .story {
-    overflow: visible;
+    right: var(--cmd-pad);
+    width: auto;
+    bottom: 80px;
   }
-  .newBelow {
-    display: none;
+  .right {
+    left: var(--cmd-pad);
+    width: auto;
+    top: auto;
   }
 }

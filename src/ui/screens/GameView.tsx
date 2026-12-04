@@ -8,8 +8,9 @@ import type { BandMode } from '../b/TopBand';
 import { TechTree } from '../components/TechTree';
 import { TreeContext, type TreeApi } from '../tree';
 import { screenKey } from '../flow';
+import { devStageView } from '../dev/stage';
 import { EndingScreen } from './EndingScreen';
-import { ProgressScreen } from './ProgressScreen';
+import { ProgressView } from './ProgressView';
 import { ResultScreen } from './ResultScreen';
 import { SituationScreen } from './SituationScreen';
 
@@ -28,7 +29,8 @@ function situationTime(s: GameState): boolean {
 
 export function GameView({ def, state, onChange, onQuit }: Props) {
   // 진행 화면에서 보고 있는 보고 번호. 불러온 직후에는 마지막 보고부터
-  const [view, setView] = useState<{ turn: number; index: number } | null>(null);
+  // (개발 모드 ?stage=: 그 단계에서 시작, dev/stage.ts)
+  const [view, setView] = useState<{ turn: number; index: number } | null>(() => devStageView(state));
   const [showEnding, setShowEnding] = useState(false);
   // 자동 진행 일시정지: 한 턴 동안 유지하고 새 턴에는 풀린다 (계절 턴은 턴 안에서 달이 바뀐다)
   const [pausedTurn, setPausedTurn] = useState<number | null>(null);
@@ -121,7 +123,7 @@ export function GameView({ def, state, onChange, onQuit }: Props) {
     body = result ? (
       <ResultScreen def={def} state={state} onNext={finish} />
     ) : (
-      <ProgressScreen key={key} def={def} state={state} index={index} onNext={onNext} send={send} paused={paused} setPaused={setPaused} />
+      <ProgressView key={key} def={def} state={state} index={index} onNext={onNext} send={send} paused={paused} setPaused={setPaused} />
     );
   }
 

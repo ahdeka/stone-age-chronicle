@@ -17,7 +17,6 @@ const SYMBOL = /[←-⇿➡➔-➿⬅-⬇⭠-⮕①-⓿❶-➓]/u;
  */
 const PENDING: readonly { file: string; snippet: string; stage: string }[] = [
   { file: 'components/TechTree.tsx', snippet: "join(' → ')", stage: 'g' },
-  { file: 'screens/ProgressScreen.tsx', snippet: "{tr.t('ui.progress.newBelow')} ↓", stage: 'd' },
 ];
 
 function walk(dir: string): string[] {

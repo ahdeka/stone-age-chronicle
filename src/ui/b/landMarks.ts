@@ -196,6 +196,17 @@ export function landMarks(state: GameState, newsKeys: readonly string[]): LandMa
   return out;
 }
 
+/**
+ * 이번 턴 고른 식량 전략(큰 일이면 큰 일)의 경로 도착점과 무리 (진행 화면, S3-B-d-1).
+ * 묶인 은닉물 자리는 그 후보의 자리, 없으면 첫 은닉물.
+ */
+export function planRoute(def: ChapterDefinition, state: GameState): { policyId: Id; target: string | null; crew: number; leaderId?: Id } | undefined {
+  const e = state.work.plan.find((x) => x.slot === 'major') ?? state.work.plan.find((x) => x.slot === 'food');
+  if (!e) return undefined;
+  const target = routeTarget(def, e.bound.policyId, e.bound.place ?? state.caches[0]?.place);
+  return { policyId: e.bound.policyId, target, crew: e.bound.crew.length, ...(e.bound.leaderId ? { leaderId: e.bound.leaderId } : {}) };
+}
+
 /** 전략 → 경로 도착점 (경로를 그리지 않으면 null, 야영지 둘레 일이면 '$camp') */
 export function routeTarget(def: ChapterDefinition, policyId: Id, cachePlace?: Id): string | null {
   const p = def.content.policies.find((x) => x.id === policyId);

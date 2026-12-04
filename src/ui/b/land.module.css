@@ -29,11 +29,77 @@
   filter: brightness(0.7) saturate(0.75) contrast(0.88);
 }
 
+/* 진행 화면 (S3-B-d-1): 땅을 화면 높이에 맞춰 키우고, 관심 영역을 패널 사이 가운데로 옮긴다.
+   식은 src/ui/b/layout.ts progressLandBox와 같다 (변수는 progressVars). 그림은 명령 화면보다 한 단계 더 물러난다 */
+.progress .box {
+  --pv-w: max(160cqh, calc(100cqw - var(--pv-cut)));
+  --pv-cx: calc((var(--pv-safe-l) + 100cqw - var(--pv-safe-r)) / 2);
+  left: clamp(calc(100cqw - var(--pv-w)), calc(var(--pv-cx) - var(--pv-w) * var(--pv-fx)), var(--pv-cut));
+  width: var(--pv-w);
+  transform: translate(0, -50%);
+}
+
+/* 땅 상자의 왼쪽 끝은 이야기 패널 뒤지만 패널 아래 · 옆 여백으로 보일 수 있다: 패널 오른쪽 끝부터만 땅을 보인다 (화면 좌표).
+   패널 기둥이 화면 아래까지 이어진 듯 보인다 */
+.progress {
+  mask-image: linear-gradient(90deg, transparent calc(var(--pv-cut) - 1px), #000 var(--pv-cut));
+}
+
+.progress .svg {
+  filter: brightness(0.6) saturate(0.7) contrast(0.86);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .box {
     transition: none;
   }
 }
+
+/* 단계 띠 그림 (S3-B-d-1, 계획 §0 결정 1): 같은 땅 그림을 그 장소 둘레로 잘라 계절 색만 입힌 작은 띠 */
+.strip {
+  position: relative;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--bg-deep);
+  box-shadow: inset 0 0 0 1px var(--bronze-faint);
+}
+
+.stripLayer {
+  position: absolute;
+  inset: 0;
+}
+
+.stripLayer svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* 새 그림이 옛 그림 위에서 서서히 나타난다 (깜빡임 없이, 겹침 최대 2장) */
+@keyframes stripIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.stripIn {
+  animation: stripIn calc(0.9s * var(--motion-scale)) ease-in-out both;
+}
+
+/* 가장자리를 패널 쪽으로 어둡게 (띠가 패널에 스며들게) */
+.strip::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, var(--panel) 0, transparent 14%, transparent 86%, var(--panel) 100%),
+    linear-gradient(0deg, color-mix(in srgb, var(--panel) 55%, transparent) 0, transparent 40%);
+}
+
 
 .svg {
   position: absolute;
@@ -44,32 +110,32 @@
 }
 
 /* ── 그림 속 면 ── */
-.land :global(.l-ground) { fill: var(--land-ground); }
-.land :global(.l-steppe) { fill: var(--land-steppe); }
-.land :global(.l-marsh) { fill: var(--land-marsh); }
-.land :global(.l-forest-floor) { fill: var(--land-forest-floor); }
-.land :global(.l-mount) { fill: var(--land-mount); }
-.land :global(.l-mount-hi) { fill: var(--land-mount-hi); }
-.land :global(.l-stone) { fill: var(--land-stone); }
-.land :global(.l-stone-dark) { fill: var(--land-stone-dark); }
-.land :global(.l-grass) { fill: var(--land-grass); }
-.land :global(.l-pool) { fill: var(--land-pool); }
-.land :global(.l-reed) { fill: var(--land-reed); }
-.land :global(.l-clearing) { fill: var(--land-clearing); }
-.land :global(.l-cliff) { fill: var(--land-cliff); }
-.land :global(.l-cliff-sh) { fill: var(--land-cliff-sh); }
-.land :global(.l-tree-sh) { fill: var(--land-tree-sh); }
-.land :global(.l-tree-a) { fill: var(--land-tree-a); }
-.land :global(.l-tree-b) { fill: var(--land-tree-b); }
-.land :global(.l-tree-c) { fill: var(--land-tree-c); }
-.land :global(.l-bank) { stroke: var(--land-bank); }
-.land :global(.l-water) { stroke: var(--land-water); }
-.land :global(.l-water-hi) { stroke: var(--land-water-hi); }
-.land :global(.l-ford) { fill: var(--land-ford); }
-.land :global(.l-floe) { opacity: var(--land-floe-op); }
-.land :global(.l-snowdot) { fill-opacity: var(--land-snow-op); }
-.land :global(.l-tent) { fill: var(--land-tent); }
-.land :global(.l-camp-ground) { fill: var(--land-camp-ground); }
+.paint :global(.l-ground) { fill: var(--land-ground); }
+.paint :global(.l-steppe) { fill: var(--land-steppe); }
+.paint :global(.l-marsh) { fill: var(--land-marsh); }
+.paint :global(.l-forest-floor) { fill: var(--land-forest-floor); }
+.paint :global(.l-mount) { fill: var(--land-mount); }
+.paint :global(.l-mount-hi) { fill: var(--land-mount-hi); }
+.paint :global(.l-stone) { fill: var(--land-stone); }
+.paint :global(.l-stone-dark) { fill: var(--land-stone-dark); }
+.paint :global(.l-grass) { fill: var(--land-grass); }
+.paint :global(.l-pool) { fill: var(--land-pool); }
+.paint :global(.l-reed) { fill: var(--land-reed); }
+.paint :global(.l-clearing) { fill: var(--land-clearing); }
+.paint :global(.l-cliff) { fill: var(--land-cliff); }
+.paint :global(.l-cliff-sh) { fill: var(--land-cliff-sh); }
+.paint :global(.l-tree-sh) { fill: var(--land-tree-sh); }
+.paint :global(.l-tree-a) { fill: var(--land-tree-a); }
+.paint :global(.l-tree-b) { fill: var(--land-tree-b); }
+.paint :global(.l-tree-c) { fill: var(--land-tree-c); }
+.paint :global(.l-bank) { stroke: var(--land-bank); }
+.paint :global(.l-water) { stroke: var(--land-water); }
+.paint :global(.l-water-hi) { stroke: var(--land-water-hi); }
+.paint :global(.l-ford) { fill: var(--land-ford); }
+.paint :global(.l-floe) { opacity: var(--land-floe-op); }
+.paint :global(.l-snowdot) { fill-opacity: var(--land-snow-op); }
+.paint :global(.l-tent) { fill: var(--land-tent); }
+.paint :global(.l-camp-ground) { fill: var(--land-camp-ground); }
 
 /* ── 경로 · 야영지 ── */
 .route {

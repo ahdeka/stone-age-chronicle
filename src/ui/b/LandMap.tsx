@@ -27,6 +27,8 @@ interface Props {
   dim?: boolean;
   /** 명령 화면: 그림만 조금 어둡고 흐리게 (표식 · 이름 글은 그대로 떠 보이게, 계획 §7 가시성 원칙) */
   quiet?: boolean;
+  /** 진행 화면 (S3-B-d-1): 땅을 높이에 맞춰 키우고 관심 영역을 패널 사이로 옮김, 그림은 한 단계 더 물러남 (layout.ts progressLandBox) */
+  frame?: 'cover' | 'progress';
   /** 표식을 누를 때 (명령 화면에서 소식 줄로 옮기기 등 — c 단계) */
   onMark?: (mark: LandMark) => void;
   children?: ReactNode;
@@ -55,7 +57,7 @@ export function landStyle(season: string): CSSProperties {
   return out as CSSProperties;
 }
 
-function MapLayer({ asset, x = 0, y = 0, size }: { asset: LandAsset; x?: number; y?: number; size?: { w: number; h: number } }) {
+export function MapLayer({ asset, x = 0, y = 0, size }: { asset: LandAsset; x?: number; y?: number; size?: { w: number; h: number } }) {
   if (asset.kind === 'palette') return null;
   if ('image' in asset) {
     const w = size?.w ?? LAND_W;
@@ -75,9 +77,14 @@ function routePath(a: { x: number; y: number }, b: { x: number; y: number }): st
   return `M${a.x} ${a.y} Q${Math.round(mx - dy * k)} ${Math.round(my + dx * k)} ${b.x} ${b.y}`;
 }
 
+/** 넓은 땅 이름이 무리 글과 겹칠 만큼 가까운가 (땅 단위 어림 — 이름은 분위기 글이라 겹치면 숨긴다) */
+function nearParty(r: { x: number; y: number }, p: { x: number; y: number }): boolean {
+  return Math.abs(r.x - p.x) < 220 && Math.abs(r.y - (p.y - 20)) < 70;
+}
+
 const pct = (v: number, of: number) => `${((v / of) * 100).toFixed(3)}%`;
 
-export function LandMap({ state, season, marks = [], route, party, dim = false, quiet = false, onMark, children }: Props) {
+export function LandMap({ state, season, marks = [], route, party, dim = false, quiet = false, frame = 'cover', onMark, children }: Props) {
   const tr = useT();
   const camp = pointOf(state, '$camp');
   const shelter = state.shelter?.kind ?? 'tent';
@@ -87,10 +94,12 @@ export function LandMap({ state, season, marks = [], route, party, dim = false, 
   const s = seasonOf(season);
   const campName = tr.t(`ui.land.camp.${landManifest[`map.camp.${shelter}` as LandId] ? shelter : 'tent'}`, { place: tr.t(`place.${state.campPlace}`) });
   // 표식 자리 잡기 (세 화면 크기에서 패널 사이 · 서로 · 야영지와 겹치지 않게, 겹치는 땅 이름은 숨김 — placeMarks.ts)
+  // 진행 중 무리 글의 자리 (도착점 위, 야영지 둘레 일이면 야영지 위)
+  const partyAt = party ? (target ? { x: target.x + (route && EDGE_PLACES.has(route) ? PARTY_EDGE_DX : 0), y: target.y + PARTY_DY } : { x: camp.x, y: camp.y - 96 }) : null;
   const placed = useMemo(() => placeMarks(state, marks, (k) => markTag(tr, k), (key) => tr.t(key), campName), [state, marks, tr, campName]);
 
   return (
-    <div className={`${m.land} ${dim ? m.dim : ''} ${quiet ? m.quiet : ''}`} data-season={s} style={landStyle(s)} data-measure-skip="">
+    <div className={`${m.land} ${m.paint} ${dim ? m.dim : ''} ${quiet ? m.quiet : ''} ${frame === 'progress' ? m.progress : ''}`} data-season={s} style={landStyle(s)} data-measure-skip="">
       <div className={m.box}>
         <svg className={m.svg} viewBox={`0 0 ${LAND_W} ${LAND_H}`} aria-hidden="true" focusable="false">
           <MapLayer asset={landManifest['map.base']} />
@@ -100,7 +109,7 @@ export function LandMap({ state, season, marks = [], route, party, dim = false, 
           <MapLayer asset={campAsset} x={camp.x} y={camp.y} size={{ w: 480, h: 480 }} />
         </svg>
 
-        {REGION_LABELS.filter((r) => !placed.hiddenRegions.has(r.key)).map((r) => (
+        {REGION_LABELS.filter((r) => !placed.hiddenRegions.has(r.key) && !(partyAt && nearParty(r, partyAt))).map((r) => (
           <span key={r.key} className={m.region} style={{ left: pct(r.x, LAND_W), top: pct(r.y, LAND_H), ...(r.rotate ? { transform: `translate(-50%, -50%) rotate(${r.rotate}deg)` } : {}) }} aria-hidden="true">
             {tr.t(r.key)}
           </span>
@@ -136,8 +145,8 @@ export function LandMap({ state, season, marks = [], route, party, dim = false, 
           );
         })}
 
-        {party && (
-          <span className={m.party} style={target ? { left: pct(target.x + (route && EDGE_PLACES.has(route) ? PARTY_EDGE_DX : 0), LAND_W), top: pct(target.y + PARTY_DY, LAND_H) } : { left: pct(camp.x, LAND_W), top: pct(camp.y - 96, LAND_H) }}>
+        {party && partyAt && (
+          <span className={m.party} style={{ left: pct(partyAt.x, LAND_W), top: pct(partyAt.y, LAND_H) }}>
             <FaceIcon name="people" size={14} />
             {party}
           </span>

@@ -141,6 +141,21 @@ export function recapOf(tr: Translator, def: ChapterDefinition, state: GameState
   };
 }
 
+/**
+ * 진행 화면의 접힌 단계 한 줄 (S3-B-d-1): 사건이 있었으면 "사건 이름 · 고른 것", 없으면 첫 문단의 첫 문장.
+ * 글은 화면에 보인 문단(계절 턴은 수치 없는 변형)에서 만든다.
+ */
+export function phaseRecap(tr: Translator, paras: readonly Para[], lines: readonly Line[]): string {
+  const lead = paras.find((p) => p.lead);
+  const option = lines.find((l) => l.key === 'line.chose')?.params?.['option'];
+  if (lead?.label) {
+    if (option === undefined) return lead.label;
+    return tr.t('ui.progress.recap.event', { event: lead.label, chose: typeof option === 'object' ? tr.label(option) : String(option) });
+  }
+  const first = paras[0];
+  return first ? firstSentence(first.text) : '';
+}
+
 /** 이 장부 출처가 원정에 나간 전략인가 ("메고 온 고기"로 보인다) */
 export function crewSourceTest(def: ChapterDefinition, state: GameState): (source: string) => boolean {
   const ids = new Set(planPolicies(def, state).filter((p) => p.crew && !p.crew.atHome).map((p) => `policy.${p.id}`));

@@ -20,7 +20,7 @@ import { I18nProvider } from './i18n';
 import { MotionProvider } from './motion';
 import { EndingScreen } from './screens/EndingScreen';
 import { IntroScreen } from './screens/IntroScreen';
-import { ProgressScreen } from './screens/ProgressScreen';
+import { ProgressView } from './screens/ProgressView';
 import { ResultScreen } from './screens/ResultScreen';
 import { SituationScreen } from './screens/SituationScreen';
 import { TitleScreen } from './screens/TitleScreen';
@@ -487,13 +487,13 @@ describe('화면', () => {
     const last = end.work.reports.length - 1;
     end.work.reports.forEach((_, i) => {
       if (i === 0 || i === last) return;
-      const h = html(<ProgressScreen def={ch1} state={end} index={i} onNext={noop} send={noop} />);
+      const h = html(<ProgressView def={ch1} state={end} index={i} onNext={noop} send={noop} />);
       expect(h, `report ${i}`).not.toContain('⟨');
       // 진행 중에는 장부가 없고 지표는 월초 기준이다
       expect(h, `report ${i}`).not.toContain('식량 장부');
       expect(h, `report ${i}`).toContain('월초 기준');
     });
-    const early = html(<ProgressScreen def={ch1} state={end} index={1} onNext={noop} send={noop} />);
+    const early = html(<ProgressView def={ch1} state={end} index={1} onNext={noop} send={noop} />);
     expect(early).toContain('상순 · 1~10일');
     expect(early).toContain('순록 떼 대사냥');
     expect(early).toContain('글 바로 보기');
@@ -502,7 +502,7 @@ describe('화면', () => {
     expect(early).not.toContain('느림');
     expect(early).not.toMatch(/>계속</);
     // 세 순은 한 칸에 쌓인다: 하순 화면에도 상순·중순 소제목이 그대로 있다 (4차 피드백)
-    const late = html(<ProgressScreen def={ch1} state={end} index={last - 1} onNext={noop} send={noop} />);
+    const late = html(<ProgressView def={ch1} state={end} index={last - 1} onNext={noop} send={noop} />);
     expect(late).toContain('상순 · 1~10일');
     expect(late).toContain('중순 · 11~20일');
     expect(late).toContain('하순 · 21~30일');
@@ -519,8 +519,8 @@ describe('화면', () => {
     expect(result).toContain('다음 달로');
     expect(result).not.toContain('⟨');
     // 자동 진행(기본): 다음 순이 있는 화면에만 일시정지가 있다
-    expect(html(<ProgressScreen def={ch1} state={end} index={1} onNext={noop} send={noop} setPaused={noop} />)).toContain('일시정지');
-    expect(html(<ProgressScreen def={ch1} state={end} index={1} onNext={noop} send={noop} paused setPaused={noop} />)).toContain('다시 진행');
+    expect(html(<ProgressView def={ch1} state={end} index={1} onNext={noop} send={noop} setPaused={noop} />)).toContain('일시정지');
+    expect(html(<ProgressView def={ch1} state={end} index={1} onNext={noop} send={noop} paused setPaused={noop} />)).toContain('다시 진행');
   });
 
   it('팝업 머리 칩: 기본 칩(식량·장작·날씨) → 경고 칩 → 나머지, 묶음 안은 들어온 순서 (5차 피드백)', () => {
@@ -546,7 +546,7 @@ describe('화면', () => {
     const waiting = states.find((s) => s.step === 'decision' && s.work.decision?.kind === 'event');
     expect(waiting).toBeDefined();
     const w = waiting!;
-    const h = html(<ProgressScreen def={ch1} state={w} index={w.work.reports.length - 1} onNext={noop} send={noop} />);
+    const h = html(<ProgressView def={ch1} state={w} index={w.work.reports.length - 1} onNext={noop} send={noop} />);
     const d = w.work.decision!;
     expect(d.kind === 'event' && h.includes(eventLead(tr, d.eventId))).toBe(true);
     const end = states[states.length - 1]!;
@@ -640,7 +640,7 @@ describe('화면', () => {
     s0.bonds['hunt_leader']!.level = 'turned';
     s0.arcs['rokan_north'] = { stage: 'leave', since: s0.turn - 1, opened: s0.turn - 1, pushed: 0, history: [] };
     const s = finishMonth(ch1, pick(ch1, s0, 'season_camp_work'));
-    const early = html(<ProgressScreen def={ch1} state={s} index={1} onNext={noop} send={noop} />);
+    const early = html(<ProgressView def={ch1} state={s} index={1} onNext={noop} send={noop} />);
     expect(early).toContain('새벽에 창을 챙겨 북쪽 길로 나섰다');
     // 알림 칩은 그 단계의 글이 다 나온 뒤에 보인다 (서버 렌더링에서는 아직): 엔진 보고에 있는지만 본다
     expect(s.work.reports[1]!.alerts.filter((a) => a.kind === 'departed').map((a) => a.personId)).toContain('rokan');
@@ -681,12 +681,12 @@ describe('화면', () => {
     const mid = pick(ch1, s0, 'season_camp_work');
     expect(mid.step).toBe('decision');
     expect(sheet(mid)).toContain('불가의 긴 밤');
-    const midHtml = html(<ProgressScreen def={ch1} state={mid} index={2} onNext={noop} send={noop} />);
+    const midHtml = html(<ProgressView def={ch1} state={mid} index={2} onNext={noop} send={noop} />);
     expect(midHtml).toContain('초입 · 3월');
     expect(midHtml).toContain('한가운데 · 4월');
     expect(midHtml).toContain('계절 초 기준');
     const end = choose(ch1, mid, 'big_fire');
-    const late = html(<ProgressScreen def={ch1} state={end} index={3} onNext={noop} send={noop} />);
+    const late = html(<ProgressView def={ch1} state={end} index={3} onNext={noop} send={noop} />);
     expect(late).toContain('끝자락 · 5월');
     expect(late).not.toContain('상순');
     const result = html(<ResultScreen def={ch1} state={end} onNext={noop} />);

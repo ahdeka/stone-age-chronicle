@@ -110,6 +110,78 @@ export function inside(area: Rect, p: Pt, f: Foot): boolean {
   return p.x - f.l >= area.left && p.x + f.r <= area.right && p.y - f.t >= area.top && p.y + f.b <= area.bottom;
 }
 
+// ── 진행 화면 (S3-B-d-1) ──
+// 왼쪽 이야기 패널(글 기둥 한 줄 약 35자) · 오른쪽 기둥(단계 띠 · 명령 요약 · 아래 버튼)을 뺀 가운데가 안전 영역이다.
+// 명령 화면보다 가운데가 좁아서, 땅 그림을 화면 높이에 맞춰 키우고(위아래를 덮음) 관심 영역(야영지 · 경로 끝 · 무리)을
+// 안전 영역 가운데로 옮긴다. 왼쪽 빈 곳은 이야기 패널 뒤라 보이지 않는다. CSS(land.module.css .progress)와 같은 식.
+
+export const PROGRESS_LAYOUT = {
+  /** 이야기 패널 폭: 넓은 화면(글 기둥 약 36em) · 좁은 화면(폭 narrowBelow 아래 — 1366에서 가운데 땅이 경로 · 무리 글을 담게) */
+  story: 656,
+  storyNarrow: 600,
+  /** 오른쪽 기둥 폭: 넓은 화면 · 좁은 화면(폭 narrowBelow 아래 — 1366에서 가운데 땅을 넓히려고) */
+  right: 300,
+  rightNarrow: 250,
+  /** 이 폭 아래는 오른쪽 기둥이 좁다 (CSS progress.module.css의 @media (min-width: 1500px)와 같은 값) */
+  narrowBelow: 1500,
+  /** 땅 그림에서 안전 영역 가운데에 올 x (경로 끝 · 무리 글 전체 범위의 가운데, 땅 단위) */
+  focusX: 750,
+} as const;
+
+/** 화면 폭 → 진행 화면 이야기 패널 폭 */
+export function progressStory(w: number): number {
+  return w < PROGRESS_LAYOUT.narrowBelow ? PROGRESS_LAYOUT.storyNarrow : PROGRESS_LAYOUT.story;
+}
+
+/** 화면 폭 → 진행 화면 오른쪽 기둥 폭 */
+export function progressRight(w: number): number {
+  return w < PROGRESS_LAYOUT.narrowBelow ? PROGRESS_LAYOUT.rightNarrow : PROGRESS_LAYOUT.right;
+}
+
+/** 진행 화면 안전 영역 (px) */
+export function progressSafeArea(w: number, h: number): Rect {
+  const L = LAYOUT;
+  return { left: L.pad + progressStory(w) + L.gap, right: w - L.pad - progressRight(w) - L.gap, top: L.band + L.gap, bottom: h - L.pad };
+}
+
+/** 진행 화면의 땅 상자: 폭(px) · 왼쪽(px) · 위(px). 높이를 덮고, 이야기 패널 오른쪽부터 화면 끝까지 빈 곳이 없게 */
+export function progressLandBox(w: number, h: number): { width: number; left: number; top: number } {
+  const L = LAYOUT;
+  const P = PROGRESS_LAYOUT;
+  const cut = L.pad + progressStory(w);
+  const width = Math.max((h * LAND_W) / LAND_H, w - cut);
+  const area = progressSafeArea(w, h);
+  const cx = (area.left + area.right) / 2;
+  const want = cx - (width * P.focusX) / LAND_W;
+  const left = Math.min(Math.max(want, w - width), cut);
+  return { width, left, top: (h - (width * LAND_H) / LAND_W) / 2 };
+}
+
+/** 진행 화면에서 땅 좌표 → 화면 px */
+export function progressLandToScreen(w: number, h: number, p: Pt): Pt {
+  const b = progressLandBox(w, h);
+  const s = b.width / LAND_W;
+  return { x: b.left + p.x * s, y: b.top + p.y * s };
+}
+
+/** 진행 화면에 넘길 CSS 변수 (땅 상자 식은 land.module.css .progress가 이 값으로 계산한다) */
+export function progressVars(): Record<string, string> {
+  const L = LAYOUT;
+  const P = PROGRESS_LAYOUT;
+  return {
+    '--cmd-band': `${L.band}px`,
+    '--cmd-pad': `${L.pad}px`,
+    '--cmd-gap': `${L.gap}px`,
+    '--pv-story': `${P.story}px`,
+    // 패널 폭은 화면 폭에 따라 CSS가 고른다 (progress.module.css .screen — 안전 영역 변수도 거기서)
+    '--pv-story-wide': `${P.story}px`,
+    '--pv-story-narrow': `${P.storyNarrow}px`,
+    '--pv-right-wide': `${P.right}px`,
+    '--pv-right-narrow': `${P.rightNarrow}px`,
+    '--pv-fx': `${P.focusX / LAND_W}`,
+  };
+}
+
 /** CommandScreen에 넘길 CSS 변수 */
 export function layoutVars(): Record<string, string> {
   const L = LAYOUT;

@@ -9,7 +9,7 @@ import { chapters, commonStrings } from '../../data/registry';
 import { createGame, type GameState } from '../../engine';
 import { createTranslator } from '../../i18n';
 import { CAMP_NAME_DY, EDGE_PLACES, LAND_POINTS, PARTY_DY, PARTY_EDGE_DX, NEWS_MARKS, REGION_LABELS, SCHEDULED_MARKS, landMarks, pointOf, routeTarget, type LandMark } from './landMarks';
-import { SCREEN_SIZES, campNameWidth, edgeFoot, inside, landToScreen, markFoot, overlaps, regionWidth, safeArea, type Foot, type Rect } from './layout';
+import { SCREEN_SIZES, campNameWidth, edgeFoot, inside, landToScreen, markFoot, overlaps, progressLandBox, progressLandToScreen, progressSafeArea, regionWidth, safeArea, tagWidth, type Foot, type Rect } from './layout';
 import { campRects, markRects, placeMarks, regionRect } from './placeMarks';
 
 const def = chapters['ch1']!.definition;
@@ -160,4 +160,57 @@ describe('상황 화면 안전 영역', () => {
     expect(landToScreen(1366, 650, { x: 800, y: 500 }).y).toBeCloseTo(325);
     expect(landToScreen(1920, 950, { x: 800, y: 500 }).y).toBeCloseTo(475);
   });
+});
+
+// 진행 화면 (S3-B-d-1): 왼쪽 이야기 패널 · 오른쪽 기둥 사이에 경로 끝 · 무리 글이 들고, 땅 그림이 화면을 빈 곳 없이 덮는다.
+// 무리 글은 가장 긴 경우로 어림: "{무리 이름} 14명 · {긴 이끄는 사람 설명}" (LandMap .party — 글 앞 사람 아이콘 14 + 틈 5)
+describe('진행 화면 안전 영역', () => {
+  const LONG_LEADER = '젊은 사냥꾼';
+  const partyWidth = (policyId: string) => {
+    const k = `policy.${policyId}.crewLabel`;
+    const text = tr.has(k) ? tr.t('ui.land.party.crewLed', { label: tr.t(k), n: 14, leader: LONG_LEADER }) : tr.t('ui.land.party.led', { n: 14, leader: LONG_LEADER });
+    return tagWidth(text) + 19;
+  };
+  /** 경로 끝 · 무리 글 (야영지 둘레 일이면 무리 글이 야영지 위 96) */
+  function progressPieces(s: GameState): { name: string; x: number; y: number; foot: Foot }[] {
+    const out: { name: string; x: number; y: number; foot: Foot }[] = [];
+    const camp = pointOf(s, '$camp');
+    for (const p of def.content.policies.filter((x) => x.slot === 'food' || x.slot === 'major')) {
+      const half = partyWidth(p.id) / 2;
+      for (const cache of Object.keys(LAND_POINTS).filter((k) => !k.startsWith('@'))) {
+        const t = routeTarget(def, p.id, cache);
+        if (!t) continue;
+        if (t === '$camp') {
+          out.push({ name: `무리 ${p.id} 야영지`, x: camp.x, y: camp.y - 96, foot: { l: half, r: half, t: 26, b: 0 } });
+          continue;
+        }
+        const pt = pointOf(s, t);
+        out.push({ name: `경로 끝 ${p.id} ${t}`, x: pt.x, y: pt.y, foot: { l: 0, r: 0, t: 0, b: 0 } });
+        out.push({ name: `무리 ${p.id} ${t}`, x: pt.x +(EDGE_PLACES.has(t) ? PARTY_EDGE_DX : 0), y: pt.y + PARTY_DY, foot: { l: half, r: half, t: 26, b: 0 } });
+      }
+    }
+    return out;
+  }
+
+  for (const [w, h] of SIZES) {
+    for (const camp of CAMPS) {
+      it(`${w}×${h} · ${camp.place}: 경로 끝 · 무리 글이 이야기 패널과 오른쪽 기둥 사이에 들어온다`, () => {
+        const area = progressSafeArea(w, h);
+        expect(area.right - area.left).toBeGreaterThan(380);
+        const bad: string[] = [];
+        for (const p of progressPieces(at(camp))) {
+          const sc = progressLandToScreen(w, h, p);
+          if (!inside(area, sc, p.foot)) bad.push(`${p.name} (${Math.round(sc.x)}, ${Math.round(sc.y)}) 차지 ${Math.round(sc.x - p.foot.l)}~${Math.round(sc.x + p.foot.r)}`);
+        }
+        expect(bad).toEqual([]);
+      });
+    }
+    it(`${w}×${h}: 땅 그림이 위아래 · 이야기 패널 오른쪽부터 화면 끝까지 빈 곳 없이 덮는다`, () => {
+      const b = progressLandBox(w, h);
+      expect(b.top).toBeLessThanOrEqual(0);
+      expect(b.top + (b.width * 1000) / 1600).toBeGreaterThanOrEqual(h - 0.5);
+      expect(b.left).toBeLessThanOrEqual(progressSafeArea(w, h).left);
+      expect(b.left + b.width).toBeGreaterThanOrEqual(w - 0.5);
+    });
+  }
 });

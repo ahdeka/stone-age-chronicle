@@ -13,6 +13,7 @@ import { IntroScreen } from './screens/IntroScreen';
 import { TitleScreen } from './screens/TitleScreen';
 import { LandGallery, PortraitGallery } from './dev/LandGallery';
 import { measureLater } from './dev/measure';
+import { devPlayTo, devStage } from './dev/stage';
 import { autosave, clearAutosave, loadAutosave } from './storage';
 import { applyTheme } from './theme/applyTheme';
 
@@ -25,7 +26,10 @@ function devQuickStart(): GameState | null {
   if (q.get('go') !== '1') return null;
   const def = getChapter(DEFAULT_CHAPTER)!.definition;
   const preset = def.presets.find((p) => p.id === q.get('preset')) ?? def.presets.find((p) => !p.hidden) ?? def.presets[0]!;
-  return createGame(def, { seed: q.get('seed') ?? 'dev', presetId: preset.id });
+  const s = createGame(def, { seed: q.get('seed') ?? 'dev', presetId: preset.id });
+  // ?stage=early|mid|late: 첫 턴을 그 단계까지 돌려 진행 화면에 세운다 (S3-B-d-1, 캡처용)
+  const stage = devStage();
+  return stage ? devPlayTo(def, s, stage) : s;
 }
 
 export function App() {
