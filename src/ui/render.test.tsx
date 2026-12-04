@@ -506,6 +506,23 @@ describe('화면', () => {
     expect(late).toContain('상순 · 1~10일');
     expect(late).toContain('중순 · 11~20일');
     expect(late).toContain('하순 · 21~30일');
+    // 오른쪽 기둥 (S3-B-d-2): 단계 띠는 말로(지난 것은 화면 읽기에 "완료"), 명령 요약은 이번 달 명령 셋 + 달 초부터 지금까지
+    expect(early).toContain('이번 달 진행 단계');
+    expect(early).toMatch(/aria-current="step" data-mark="now"><span[^>]*><\/span><span[^>]*>상순<\/span><span[^>]*>1~10일<\/span>/);
+    expect(early).not.toContain('완료');
+    expect(late).toMatch(/data-mark="past"><span[^>]*><\/span><span[^>]*>상순<\/span><span[^>]*>1~10일<\/span><span class="visually-hidden">완료<\/span>/);
+    expect(early).toContain('이번 달의 명령');
+    expect(early).toContain('달 초부터 지금까지');
+    expect(early).toMatch(/data-order="food"><span[^>]*>식량<\/span><span[^>]*>순록 떼 대사냥<\/span>/);
+    expect(early).toMatch(/data-order="village"><span[^>]*>마을 일<\/span><span[^>]*>큰 일이 두 칸을 쓴다<\/span>/);
+    // 지금 단계 글이 나오는 중(서버 렌더)이면 지난 단계의 끝 값까지만: 첫 단계는 달 초 값, 하순은 중순 끝 값
+    const totalFood = (h: string) => /data-total="food"><span[^>]*>식량<\/span><span[^>]*>([\d,]+kg)<\/span>/.exec(h)?.[1];
+    expect(early).toContain('data-order-totals="0"');
+    expect(totalFood(early)).toBe(`${Math.round(end.work.start.food).toLocaleString('ko-KR')}kg`);
+    expect(late).toContain(`data-order-totals="${end.work.reports.slice(1, last - 1).filter((r) => r.slot !== 'settlement').length}"`);
+    expect(totalFood(late)).toBe(`${Math.round(end.work.reports[last - 2]!.to!.food).toLocaleString('ko-KR')}kg`);
+    // 접힌 지난 단계: 화면 읽기에는 소제목 · 온전한 회고 문장 · 펼치기
+    expect(late).toMatch(/aria-label="상순 · 1~10일\. [^"]+\. 펼치기"/);
     const result = html(<ResultScreen def={ch1} state={end} onNext={noop} />);
     expect(result).toContain('이달의 결과');
     expect(result).toContain('식량 장부');
@@ -685,6 +702,14 @@ describe('화면', () => {
     expect(midHtml).toContain('초입 · 3월');
     expect(midHtml).toContain('한가운데 · 4월');
     expect(midHtml).toContain('계절 초 기준');
+    // 오른쪽 기둥 (S3-B-d-2): 초입 · 한가운데 · 끝자락 · 결과, 이번 계절의 명령, 계절 초부터 지금까지
+    expect(midHtml).toContain('이번 계절 진행 단계');
+    expect(midHtml).toMatch(/data-mark="past"><span[^>]*><\/span><span[^>]*>초입<\/span><span[^>]*>3월<\/span>/);
+    expect(midHtml).toMatch(/aria-current="step" data-mark="now"><span[^>]*><\/span><span[^>]*>한가운데<\/span><span[^>]*>4월<\/span>/);
+    expect(midHtml).toMatch(/data-mark="next"><span[^>]*><\/span><span[^>]*>결과<\/span>/);
+    expect(midHtml).toContain('이번 계절의 명령');
+    expect(midHtml).toContain('계절 초부터 지금까지');
+    expect(midHtml).not.toContain('상순');
     const end = choose(ch1, mid, 'big_fire');
     const late = html(<ProgressView def={ch1} state={end} index={3} onNext={noop} send={noop} />);
     expect(late).toContain('끝자락 · 5월');

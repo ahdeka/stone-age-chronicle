@@ -154,7 +154,7 @@ export function ResultScreen({ def, state, onNext }: Props) {
   const unit = (id: string, n: number) => tr.t(tr.has(`unit.${id}`) ? `unit.${id}` : 'ui.result.amount', { n: Math.round(n) });
 
   return (
-    <div className={r.page}>
+    <div className={r.page} data-screen="result">
       <TopBand def={def} state={state} mode="result" />
 
       <div className={r.body} data-fit="result">

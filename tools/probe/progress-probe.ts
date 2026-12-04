@@ -1,0 +1,364 @@
+// 진행 화면 측정 (S3-B-d-2, docs/plan/s3-ui-b.md §8.0 d-2). 실행: npx tsx tools/probe/progress-probe.ts [--sizes 1366x650,...] [--only <이름>]
+// 개발 서버(Vite)와 헤드리스 Chrome을 이 스크립트 안에서 열고, 끝에서 둘 다 닫는다(오류가 나도 finally에서).
+// Chrome DevTools Protocol(WebSocket, Node 내장)로 실제 시간 · 실제 키 입력(Input.dispatchKeyEvent)으로 돈다.
+//
+// 경우마다(프리셋 · 시드 · 먼저 보낸 턴 · 고를 전략) 한 크기에서:
+//   1. 명령 화면에서 키보드만으로 명령을 보내고(숫자 · Enter) 진행 → (사건이면 숫자 · Enter) → 결과 화면까지 간다.
+//      설정: 속도 보통 · "한 순씩 넘기기"(글이 다 나오면 Space로 다음 단계 — 자동으로 넘어가기를 기다리지 않으려고).
+//   2. 단계마다: 새 단계가 시작된 뒤 300ms 동안 지금 단계 글이 통째로 보인 적이 있는가(보인 글 / 전문의 가장 큰 비율),
+//      그다음 Space(글 바로 보기)로 글을 다 내고 화면을 잰다(src/ui/dev/measure.ts: 페이지 스크롤 · 잘림 · 화면 밖 · 가장 작은 글자 ·
+//      한 줄 글자 수 · 계절 턴 서술 속 숫자 · 이야기 칸 넘침).
+//   3. 턴 내내: 지난 단계 글 노드가 지워지거나 글이 바뀐 횟수(MutationObserver), 띠 그림 겹 수의 가장 큰 값.
+// 그리고 300자 시험 글(?fill=300) × 초입 · 한가운데 · 끝자락을 움직임 줄이기로 세워 1366×650에서 지금 단계가 이야기 칸 안에 다 보이는지.
+
+import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createServer } from 'vite';
+
+const CHROME = ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find((p) => existsSync(p));
+const args = process.argv.slice(2);
+const flag = (name: string, dflt: string) => {
+  const i = args.indexOf(name);
+  return i >= 0 ? args[i + 1]! : dflt;
+};
+const sizes = flag('--sizes', '1366x650,1536x695,1920x950')
+  .split(',')
+  .map((s) => s.split('x').map(Number) as [number, number]);
+const only = flag('--only', '');
+
+interface Case {
+  name: string;
+  query: string;
+}
+
+/** year2_spring 시드 셋 × 봄 · 여름 · 가을 + year1_feb + year2_cave */
+const CASES: Case[] = [
+  ...['a', 'b', 'c'].flatMap((seed) =>
+    ([
+      ['spring', 0],
+      ['summer', 1],
+      ['autumn', 2],
+    ] as const).map(([season, turns]) => ({ name: `y2-${seed}-${season}`, query: `preset=year2_spring&seed=probe-${seed}${turns ? `&turns=${turns}` : ''}` })),
+  ),
+  { name: 'year1_feb', query: 'preset=year1_feb&seed=probe-a' },
+  { name: 'year2_cave', query: 'preset=year2_cave&seed=probe-a' },
+];
+
+/** 300자 시험 글: 1366×650에서 단계마다 */
+const FILL_CASES: Case[] = (['early', 'mid', 'late'] as const).flatMap((stage) => [
+  { name: `fill300-y2-${stage}`, query: `preset=year2_spring&seed=probe-a&stage=${stage}&fill=300&pick=season_forest_hunt` },
+  { name: `fill300-y1-${stage}`, query: `preset=year1_feb&seed=probe-a&stage=${stage}&fill=300` },
+]);
+
+// ── 아주 작은 CDP 손잡이 ──
+class Cdp {
+  private id = 0;
+  private wait = new Map<number, (v: { result?: unknown; error?: { message: string } }) => void>();
+  constructor(private ws: WebSocket) {
+    ws.addEventListener('message', (e) => {
+      const m = JSON.parse(String(e.data));
+      if (m.id && this.wait.has(m.id)) {
+        this.wait.get(m.id)!(m);
+        this.wait.delete(m.id);
+      }
+    });
+  }
+  static async open(url: string): Promise<Cdp> {
+    const ws = new WebSocket(url);
+    await new Promise((ok, no) => {
+      ws.addEventListener('open', ok, { once: true });
+      ws.addEventListener('error', no, { once: true });
+    });
+    return new Cdp(ws);
+  }
+  send<T = unknown>(method: string, params: Record<string, unknown> = {}): Promise<T> {
+    const id = ++this.id;
+    this.ws.send(JSON.stringify({ id, method, params }));
+    return new Promise((ok, no) =>
+      this.wait.set(id, (m) => {
+        if (m.error) no(new Error(`${method}: ${m.error.message}`));
+        else ok(m.result as T);
+      }),
+    );
+  }
+  async eval<T = unknown>(expr: string): Promise<T> {
+    const r = await this.send<{ result: { value?: T }; exceptionDetails?: { text: string; exception?: { description?: string } } }>('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true });
+    if (r.exceptionDetails) throw new Error(`eval: ${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}`);
+    return r.result.value as T;
+  }
+  close() {
+    this.ws.close();
+  }
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+const KEYS: Record<string, { key: string; code: string; keyCode: number; text?: string }> = {
+  ' ': { key: ' ', code: 'Space', keyCode: 32, text: ' ' },
+  Enter: { key: 'Enter', code: 'Enter', keyCode: 13, text: '\r' },
+  Tab: { key: 'Tab', code: 'Tab', keyCode: 9 },
+  ...Object.fromEntries([1, 2, 3, 4].map((n) => [String(n), { key: String(n), code: `Digit${n}`, keyCode: 48 + n, text: String(n) }])),
+};
+
+async function press(cdp: Cdp, k: string) {
+  const d = KEYS[k]!;
+  await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: d.key, code: d.code, windowsVirtualKeyCode: d.keyCode, ...(d.text ? { text: d.text } : {}) });
+  await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: d.key, code: d.code, windowsVirtualKeyCode: d.keyCode });
+}
+
+/** 페이지 안 관찰기: 지난 단계 노드 지워짐 · 글 바뀜, 띠 그림 겹 수, 새 단계 300ms 안에 보인 글 비율 */
+const PAGE_PROBE = String.raw`(() => {
+  const st = { removedPast: [], changedPast: 0, removedArticles: 0, maxStrips: 0, phases: [], measures: [] };
+  window.__pst = st;
+  const mo = new MutationObserver((recs) => {
+    for (const r of recs) {
+      const t = r.target.nodeType === 1 ? r.target : r.target.parentElement;
+      if (!t || !t.closest) continue;
+      const art = t.closest('article[data-phase]');
+      if (r.type === 'childList') {
+        for (const n of r.removedNodes) {
+          // 진행 화면을 떠나며(결과 화면으로) 통째로 내려가는 것은 세지 않는다
+          if (n.nodeType === 1 && (n.matches('article[data-phase]') || n.querySelector('article[data-phase]')) && document.querySelector('[data-screen=progress]')) st.removedArticles++;
+        }
+        if (art && !art.hasAttribute('data-live') && r.removedNodes.length) {
+          for (const n of r.removedNodes) st.removedPast.push(art.dataset.phase + ':' + (n.nodeType === 3 ? 'text ' + (n.textContent || '').slice(0, 20) : n.nodeName));
+        }
+      } else if (r.type === 'characterData' && art && !art.hasAttribute('data-live') && r.oldValue !== r.target.nodeValue) st.changedPast++;
+    }
+  });
+  mo.observe(document.body, { subtree: true, childList: true, characterData: true, characterDataOldValue: true });
+  let now = null;
+  let t0 = 0;
+  let cur = null;
+  const tick = () => {
+    const pv = document.querySelector('[data-screen=progress]');
+    if (pv) {
+      st.maxStrips = Math.max(st.maxStrips, pv.querySelectorAll('[data-strip-layer]').length);
+      const n = pv.querySelector('[data-mark=now]');
+      const slot = n ? n.textContent : null;
+      if (slot !== now) {
+        now = slot;
+        t0 = performance.now();
+        cur = { slot, maxRatio: 0, samples: 0 };
+        st.phases.push(cur);
+      }
+      if (cur && performance.now() - t0 <= 300) {
+        const live = pv.querySelector('article[data-live]');
+        const full = pv.querySelector('[data-fit=story] > .visually-hidden');
+        const shown = live ? [...live.querySelectorAll('h2 [class*=headText], p')].map((e) => e.textContent || '').join(' ').length : 0;
+        const total = full ? (full.textContent || '').length : 1;
+        cur.maxRatio = Math.max(cur.maxRatio, total ? shown / total : 0);
+        cur.samples++;
+      } else if (cur) cur.window = true;
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+})()`;
+
+/** 지금 화면 상태 (키보드로 무엇을 누를지 고르려고) */
+const STATUS = String.raw`(() => {
+  const dialog = !!document.querySelector('[role=dialog][aria-modal=true]');
+  const screen = document.querySelector('[data-screen]')?.dataset.screen ?? null;
+  const open = document.querySelector('section[data-section] > button[aria-expanded=true]')?.parentElement?.dataset.section ?? null;
+  const btns = [...document.querySelectorAll('button')].map((b) => (b.textContent || '').trim());
+  const st = window.__pst;
+  const cur = st && st.phases[st.phases.length - 1];
+  const focus = (document.activeElement && document.activeElement.textContent || '').trim().slice(0, 20);
+  return { dialog, screen, open, btns, windowDone: !!(cur && cur.window), focus };
+})()`;
+
+interface RunResult {
+  name: string;
+  size: string;
+  reached: string[];
+  keys: number;
+  phases: { slot: string; maxRatio: number; samples: number }[];
+  removedPast: string[];
+  changedPast: number;
+  removedArticles: number;
+  maxStrips: number;
+  measures: Measure[];
+  error?: string;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Measure = any;
+
+const SETTINGS = { speed: 'normal', reduceMotion: false, autoOpenPlan: false, fontScale: 1, stepByStep: true, autoDelay: 'normal' };
+
+async function setup(cdp: Cdp, port: number, w: number, h: number, query: string, reduced: boolean) {
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+  await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: reduced ? 'reduce' : 'no-preference' }] });
+  await cdp.send('Page.navigate', { url: `http://localhost:${port}/` });
+  await sleep(400);
+  await cdp.eval(`localStorage.clear(); localStorage.setItem('sac.settings', ${JSON.stringify(JSON.stringify(SETTINGS))}); true`);
+  await cdp.send('Page.navigate', { url: `http://localhost:${port}/?go=1&probe=1&${query}` });
+  // 그림 · 글꼴이 들어올 때까지
+  for (let i = 0; i < 100; i++) {
+    await sleep(150);
+    const ok = await cdp.eval<boolean>(`!!document.querySelector('[data-screen]') && !!window.__measure && document.fonts.status === 'loaded'`).catch(() => false);
+    if (ok) break;
+  }
+  await sleep(300);
+}
+
+async function playCase(cdp: Cdp, port: number, c: Case, w: number, h: number): Promise<RunResult> {
+  const res: RunResult = { name: c.name, size: `${w}x${h}`, reached: [], keys: 0, phases: [], removedPast: [], changedPast: 0, removedArticles: 0, maxStrips: 0, measures: [] };
+  await setup(cdp, port, w, h, c.query, false);
+  await cdp.eval(PAGE_PROBE);
+  const key = async (k: string) => {
+    res.keys++;
+    await press(cdp, k);
+    await sleep(120);
+  };
+  let lastPhaseMeasured = -1;
+  let tabs = 0;
+  let dialogTries = 0;
+  const started = Date.now();
+  try {
+    while (Date.now() - started < 90_000) {
+      const s = await cdp.eval<{ dialog: boolean; screen: string | null; open: string | null; btns: string[]; windowDone: boolean; focus: string }>(STATUS);
+      if (s.screen && res.reached[res.reached.length - 1] !== (s.dialog ? `${s.screen}+결정` : s.screen)) res.reached.push(s.dialog ? `${s.screen}+결정` : s.screen);
+      if (s.screen === 'result') break;
+      if (s.dialog) {
+        // 고를 수 없는 선택지면 다음 번호로 (1 · 2 · 3 · 4 차례)
+        await key(String((dialogTries++ % 4) + 1));
+        await key('Enter');
+        await sleep(300);
+        continue;
+      }
+      if (s.screen === 'command') {
+        if (s.btns.includes('결정하기')) {
+          // 월초 사건: 키보드로 "결정하기"까지 옮겨 간다 (Tab)
+          if (s.focus === '결정하기') await key('Enter');
+          else if (tabs++ < 60) await key('Tab');
+          continue;
+        }
+        if (s.open === 'food' && !(await cdp.eval<boolean>(`!!document.querySelector('section[data-section=food] [aria-pressed=true]')`))) await key('1');
+        await key('Enter');
+        await sleep(200);
+        continue;
+      }
+      if (s.screen === 'progress') {
+        const pst = await cdp.eval<{ phases: { slot: string }[] }>('window.__pst');
+        const idx = pst.phases.length - 1;
+        if (!s.windowDone) {
+          await sleep(60);
+          continue;
+        }
+        if (s.btns.includes('글 바로 보기') && !s.btns.includes('이어서 보기') && !s.btns.includes('결과 보기') && !s.btns.includes('결정하기')) {
+          await key(' ');
+          continue;
+        }
+        if (s.btns.includes('결정하기')) {
+          await sleep(400); // 결정 창이 저절로 열린다 (decideOpen × 배율)
+          continue;
+        }
+        if (idx !== lastPhaseMeasured) {
+          lastPhaseMeasured = idx;
+          await sleep(500); // 접힘 · 띠 그림 바뀜이 끝나게
+          res.measures.push({ at: pst.phases[idx]?.slot, ...(await cdp.eval<Measure>('window.__measure()')) });
+        }
+        await key(' ');
+        await sleep(150);
+        continue;
+      }
+      await sleep(150);
+    }
+  } catch (e) {
+    res.error = String(e);
+  }
+  const pst = await cdp.eval<Omit<RunResult, 'name' | 'size' | 'reached' | 'keys' | 'measures'>>('window.__pst').catch(() => undefined);
+  if (pst) Object.assign(res, { phases: pst.phases, removedPast: pst.removedPast, changedPast: pst.changedPast, removedArticles: pst.removedArticles, maxStrips: pst.maxStrips });
+  return res;
+}
+
+async function fillCase(cdp: Cdp, port: number, c: Case): Promise<Measure> {
+  await setup(cdp, port, 1366, 650, c.query, true);
+  await sleep(600);
+  return { name: c.name, ...(await cdp.eval<Measure>('window.__measure()')) };
+}
+
+function summary(m: Measure): string {
+  const pr = m.progress ?? {};
+  const lc = `한 줄 폭 ${pr.lineEm ?? '-'}em(${pr.lineW ?? ''})${pr.lineChars ? ` (실제 글자 띄어쓰기 포함 ${pr.lineChars.min}~${pr.lineChars.max} · 가운데 ${pr.lineChars.median}, ${pr.lineChars.lines}줄)` : ''}`;
+  return `${m.at ?? ''} 스크롤 ${m.scroll.x}×${m.scroll.y} · 잘림 ${m.clipped.length} · 밖 ${m.outside.length} · 글자 ${m.minFont}px · ${lc} · 숫자 ${pr.digits?.length ?? 0} · 띠 ${pr.strips} · 이야기 넘침 ${pr.storyOver}px`;
+}
+
+async function main() {
+  if (!CHROME) throw new Error('Chrome을 찾지 못했다');
+  const port = 5198;
+  const dport = 9333;
+  const server = await createServer({ server: { port, strictPort: true }, logLevel: 'error' });
+  await server.listen();
+  const profile = mkdtempSync(join(tmpdir(), 'pprobe-'));
+  const chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', '--hide-scrollbars', `--remote-debugging-port=${dport}`, `--user-data-dir=${profile}`, '--window-size=1920,1080', 'about:blank'], { stdio: 'ignore' });
+  let cdp: Cdp | undefined;
+  const t0 = Date.now();
+  const bad: string[] = [];
+  try {
+    let target: { webSocketDebuggerUrl: string } | undefined;
+    for (let i = 0; i < 50 && !target; i++) {
+      await sleep(200);
+      target = await fetch(`http://127.0.0.1:${dport}/json/list`)
+        .then((r) => r.json() as Promise<{ type: string; webSocketDebuggerUrl: string }[]>)
+        .then((l) => l.find((x) => x.type === 'page'))
+        .catch(() => undefined);
+    }
+    if (!target) throw new Error('Chrome 페이지에 붙지 못했다');
+    cdp = await Cdp.open(target.webSocketDebuggerUrl);
+    await cdp.send('Page.enable');
+    await cdp.send('Runtime.enable');
+
+    for (const c of CASES.filter((x) => !only || x.name.includes(only))) {
+      for (const [w, h] of sizes) {
+        const r = await playCase(cdp, port, c, w, h);
+        const ratios = r.phases.map((p) => `${p.slot} ${p.maxRatio.toFixed(2)}`).join(' · ');
+        console.log(`\n[${r.name} ${r.size}] 지나간 화면 ${r.reached.join(' > ')} · 키 ${r.keys}번${r.error ? ` · 오류 ${r.error}` : ''}`);
+        console.log(`  300ms 안에 보인 글 비율: ${ratios} · 지난 단계 노드 지워짐 ${r.removedPast.length} · 글 바뀜 ${r.changedPast} · 덩이 지워짐 ${r.removedArticles} · 띠 그림 겹 최대 ${r.maxStrips}`);
+        for (const m of r.measures) console.log('  ', summary(m));
+        // 판정
+        const why: string[] = [];
+        if (r.reached[r.reached.length - 1] !== 'result') why.push('결과까지 못 감');
+        if (r.phases.some((p) => p.maxRatio >= 0.999)) why.push('300ms 안에 글이 통째로 보임');
+        if (r.removedPast.length || r.changedPast || r.removedArticles) why.push('지난 단계 노드 바뀜');
+        if (r.maxStrips > 2) why.push('띠 그림 3장 이상');
+        for (const m of r.measures) {
+          if (m.scroll.x || m.scroll.y) why.push(`${m.at} 페이지 스크롤`);
+          if (m.clipped.length) why.push(`${m.at} 잘림 ${m.clipped.join(' / ')}`);
+          if (m.outside.length) why.push(`${m.at} 화면 밖 ${m.outside.join(' / ')}`);
+          if (m.minFont < 13) why.push(`${m.at} 글자 ${m.minFont}px`);
+          if (m.progress?.digits?.length) why.push(`${m.at} 서술 속 숫자 ${m.progress.digits.join(' / ')}`);
+          if (m.progress?.lineEm !== undefined && m.progress.lineEm < 32) why.push(`${m.at} 한 줄 폭 ${m.progress.lineEm}em`);
+        }
+        if (why.length) bad.push(`${r.name} ${r.size}: ${why.join(' · ')}`);
+      }
+    }
+    if (!only || only.startsWith('fill')) {
+      console.log('\n[300자 시험 글 · 1366×650 · 움직임 줄이기]');
+      for (const c of FILL_CASES.filter((x) => !only || x.name.includes(only))) {
+        const m = await fillCase(cdp, port, c);
+        console.log(`  ${m.name}: ${summary(m)} · 안쪽 스크롤 ${m.scrollers.join(', ') || '없음'}`);
+        if (m.progress?.storyParts) console.log(`    ${m.progress.storyParts.join(' | ')}`);
+        if (m.progress?.storyOver > 0) bad.push(`${m.name}: 이야기 칸 넘침 ${m.progress.storyOver}px`);
+        if (m.scroll.x || m.scroll.y || m.clipped.length || m.outside.length) bad.push(`${m.name}: 스크롤 · 잘림 · 화면 밖`);
+      }
+    }
+  } finally {
+    cdp?.close();
+    chrome.kill();
+    await server.close();
+    await sleep(300);
+    rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+  console.log(`\n걸린 시간 ${Math.round((Date.now() - t0) / 1000)}초`);
+  console.log(bad.length ? `\n문제 ${bad.length}:\n${bad.map((x) => `  - ${x}`).join('\n')}` : '\n문제 없음');
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

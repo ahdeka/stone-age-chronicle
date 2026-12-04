@@ -456,6 +456,17 @@ export const commonKo: Record<string, string> = {
   'ui.progress.recap.event': '{event} · {chose}',
   'ui.progress.fold.open': '펼치기',
   'ui.progress.fold.close': '접기',
+  // 접힌 단계 머리의 화면 읽기 글: 회고 한 줄이 말줄임으로 줄어도 온전한 문장 (S3-B-d-2)
+  'ui.progress.fold.aria': '{head}. {recap}. {act}',
+  // 진행 화면 오른쪽 기둥 (S3-B-d-2): 단계 띠 · 명령 요약
+  'ui.trail.month': '{num}월',
+  'ui.trail.days.early': '1~10일',
+  'ui.trail.days.mid': '11~20일',
+  'ui.trail.days.late': '21~30일',
+  'ui.trail.done': '완료',
+  'ui.order.since.season': '계절 초부터 지금까지',
+  'ui.order.since.month': '달 초부터 지금까지',
+  'ui.order.people': '사람',
   'ui.result.title': '이달의 결과',
   'ui.result.chose': '고른 것: {option}',
   'ui.result.thanks': '덕분에',

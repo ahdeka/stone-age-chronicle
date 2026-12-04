@@ -8,6 +8,9 @@
 // - briefLines: 상황 글([data-brief]) 칸에 스크롤 없이 보이는 소식 본문 줄 수 (S3-B-c-2: 1366×650에서 4줄 이상)
 // - fit: 명령판 줄임 단계 (data-fit, 0 = 다 보임)
 // - minFont: 보이는 글자 중 가장 작은 크기(px)와, 13px 아래 글자가 있는 요소 (S3-B-c-2 가시성 원칙)
+// - progress (S3-B-d-2, 진행 화면에서만): 지금 단계 본문의 한 줄 폭(em = 한글 글자 수 어림, 계획 §7.2의 "약 32자" 잣대)과
+//   실제 글자 수(다 찬 줄의 가장 큰 값 · 가장 작은 값 · 가운데 값, 띄어쓰기 · 문장부호 포함),
+//   계절 턴 서술 문단 속 숫자(있으면 그 문단 앞부분), 띠 그림 겹 수, 이야기 칸 넘침(px, 0이면 안쪽 스크롤 없이 다 보임)
 
 export interface Measure {
   w: number;
@@ -21,6 +24,33 @@ export interface Measure {
   fit?: string;
   minFont: number;
   small: string[];
+  progress?: { lineEm?: number; lineW?: string; lineChars?: { max: number; min: number; median: number; lines: number }; digits: string[]; strips: number; storyOver: number; storyParts?: string[] };
+}
+
+/** 문단들의 줄마다 글자 수 (Range로 글자마다 줄 위치를 읽음). 문단마다 마지막 줄은 덜 찬 줄이라 뺀다 */
+function lineChars(paras: readonly Element[]): { max: number; min: number; median: number; lines: number } | undefined {
+  const full: number[] = [];
+  const range = document.createRange();
+  for (const p of paras) {
+    const tops = new Map<number, number>();
+    const walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const t = n.textContent ?? '';
+      for (let i = 0; i < t.length; i++) {
+        range.setStart(n, i);
+        range.setEnd(n, i + 1);
+        const r = range.getClientRects()[0];
+        if (!r) continue;
+        const k = Math.round(r.top / 4);
+        tops.set(k, (tops.get(k) ?? 0) + 1);
+      }
+    }
+    const counts = [...tops.entries()].sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+    full.push(...counts.slice(0, -1));
+  }
+  if (full.length === 0) return undefined;
+  const sorted = [...full].sort((a, b) => a - b);
+  return { max: sorted[sorted.length - 1]!, min: sorted[0]!, median: sorted[Math.floor(sorted.length / 2)]!, lines: full.length };
 }
 
 function name(el: Element): string {
@@ -81,6 +111,30 @@ export function measure(): Measure {
       const pad = parseFloat(getComputedStyle(brief).paddingBottom);
       out.briefLines = Math.floor((box.bottom - pad - news.getBoundingClientRect().top + 1) / lh);
     }
+  }
+  const pv = document.querySelector<HTMLElement>('[data-screen=progress]');
+  if (pv) {
+    const live = pv.querySelector('article[data-live]') ?? [...pv.querySelectorAll('article[data-phase]')].pop();
+    const story = pv.querySelector<HTMLElement>('[data-fit=story]');
+    const fill = new URLSearchParams(window.location.search).has('fill');
+    const paras = live ? [...live.querySelectorAll('p')] : [];
+    const lc = lineChars(paras);
+    const p0 = paras[0] as HTMLElement | undefined;
+    const lineEm = p0 ? Math.round((p0.clientWidth / parseFloat(getComputedStyle(p0).fontSize)) * 10) / 10 : undefined;
+    out.progress = {
+      ...(lineEm !== undefined ? { lineEm, lineW: `${p0!.clientWidth}px / ${getComputedStyle(p0!).fontSize}` } : {}),
+      ...(lc ? { lineChars: lc } : {}),
+      digits:
+        pv.dataset.turn === 'season' && !fill
+          ? [...pv.querySelectorAll('article[data-phase] p')].map((p) => p.textContent ?? '').filter((t) => /[0-9]/.test(t)).map((t) => t.slice(0, 40))
+          : [],
+      strips: pv.querySelectorAll('[data-strip-layer]').length,
+      storyOver: story ? Math.max(0, story.scrollHeight - story.clientHeight) : 0,
+      // 넘치면 원인 찾기: 이야기 칸 안 덩이마다 높이
+      ...(story && story.scrollHeight > story.clientHeight + 1
+        ? { storyParts: [`칸 ${story.clientHeight}`, ...[...story.children].map((c) => `${name(c)} ${Math.round(c.getBoundingClientRect().height)}`), ...[...(live?.querySelectorAll('p, ul, h2') ?? [])].map((c) => `  ${name(c)} ${Math.round(c.getBoundingClientRect().height)}`)] }
+        : {}),
+    };
   }
   const fit = document.querySelector<HTMLElement>('[data-cmd-fit]');
   if (fit) out.fit = fit.dataset.fit;

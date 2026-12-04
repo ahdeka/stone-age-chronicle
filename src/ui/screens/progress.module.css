@@ -235,14 +235,16 @@
   color: var(--warn-text);
 }
 
-/* 사람 알림 줄 (떠남 · 돌아옴 · 나음 · 다침) */
+/* 사람 알림 줄 (떠남 · 돌아옴 · 나음 · 다침): 한 줄에 이어 쓰고 넘치면 다음 줄로 (S3-B-d-2 — 알림이 많은 단계도 이야기 칸 안에) */
 .alerts {
   list-style: none;
   margin: 8px 0 0;
   padding: 0;
+  max-width: 36em;
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  flex-wrap: wrap;
+  column-gap: 16px;
+  row-gap: 2px;
 }
 
 .alert,
@@ -320,7 +322,7 @@
   box-shadow: 0 6px 20px #000a;
 }
 
-/* ── 오른쪽 기둥: (d-2 단계 띠 · 명령 요약) + 아래 버튼 ── */
+/* ── 오른쪽 기둥: 단계 띠(위) · 명령 요약 · 아래 버튼 (S3-B-d-2) ── */
 .right {
   position: absolute;
   right: var(--cmd-pad);
@@ -330,16 +332,196 @@
   z-index: 2;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
   gap: var(--cmd-gap);
+  min-height: 0;
   pointer-events: none;
 }
 
+.right > * {
+  pointer-events: auto;
+}
+
+/* 단계 띠: 단계 이름을 말로 (지난 것 흐림 · 지금 것 강조). 마름모와 선은 꾸밈 (화살표 · 체크 없음) */
+.screen .trail {
+  flex: none;
+  padding: 12px 10px 10px;
+}
+
+/* 칸 폭은 글 폭대로, 사이는 고르게 (좁은 기둥 228에서도 "한가운데"가 들어가게). 단계 사이 선은 목록 뒤 한 줄 */
+.trailList {
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 0 4px;
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.trailList::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  left: 18px;
+  right: 18px;
+  height: 1px;
+  background: var(--bronze-soft);
+}
+
+.trailItem {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  text-align: center;
+}
+
+.trailDot {
+  width: 12px;
+  height: 12px;
+  margin: 2px 0 4px;
+  transform: rotate(45deg);
+  border: 1px solid var(--bronze-soft);
+  background: var(--bg-deep);
+}
+
+.trailName {
+  font-family: var(--font-title);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.trailSub {
+  min-height: 1.2em;
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  line-height: 1.2;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.trailPast .trailName {
+  font-weight: 400;
+  color: var(--text-past);
+}
+
+.trailPast .trailDot {
+  background: var(--growth-ink);
+  border-color: var(--growth-ink);
+  opacity: 0.7;
+}
+
+.trailNow .trailName {
+  color: var(--text);
+}
+
+.trailNow .trailDot {
+  width: 15px;
+  height: 15px;
+  margin: 1px 0 2px;
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 10px var(--accent);
+}
+
+.trailNext .trailName {
+  color: var(--text-muted);
+}
+
+/* 명령 요약: 이번 턴 명령 셋 + 턴 초부터 지금까지 */
+.screen .order {
+  flex: none;
+  padding: 12px 14px 10px;
+}
+
+.orderHead {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  color: var(--bronze-ink);
+}
+
+.orderList + .orderHead {
+  margin-top: 12px;
+}
+
+.orderList {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+}
+
+.orderRow,
+.totalRow {
+  display: grid;
+  align-items: baseline;
+  gap: 10px;
+  padding: 6px 0;
+  border-top: 1px solid var(--bronze-faint);
+}
+
+.orderRow {
+  grid-template-columns: 4.2em 1fr;
+}
+
+.totalRow {
+  grid-template-columns: 3.2em 1fr auto;
+}
+
+.orderLabel {
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.orderValue {
+  min-width: 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text);
+  /* 한글 이름이 낱말 가운데서 끊기지 않게 ("모두 먹을 것 모으 / 기") */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.totalValue {
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.totalDelta {
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.up {
+  color: var(--up);
+}
+
+.down {
+  color: var(--warn-text);
+}
+
 .foot {
+  margin-top: auto;
   display: flex;
   justify-content: flex-end;
   gap: 10px;
-  pointer-events: auto;
 }
 
 .btn {
@@ -390,6 +572,33 @@
   min-height: 44px;
 }
 
+/* 낮은 화면: 접힌 단계 줄 · 결정 띠 · 단계 사이를 촘촘하게 (글자는 그대로) */
+.screen[data-tight] .phase {
+  padding: 6px 0 4px;
+}
+
+.screen[data-tight] .stripWrap + .phase {
+  padding-top: 8px;
+}
+
+.screen[data-tight] .decide {
+  margin-top: 8px;
+  padding: 8px 12px;
+}
+
+.screen[data-tight] .trail {
+  padding: 8px 8px 6px;
+}
+
+.screen[data-tight] .order {
+  padding: 8px 12px 6px;
+}
+
+.screen[data-tight] .orderRow,
+.screen[data-tight] .totalRow {
+  padding: 4px 0;
+}
+
 /* 좁은 화면 (모바일 세로): 이야기 패널이 화면 폭, 버튼은 아래 — 깨지지 않음만 */
 @media (max-width: 900px) {
   .story {
@@ -401,5 +610,10 @@
     left: var(--cmd-pad);
     width: auto;
     top: auto;
+  }
+  /* 모바일 세로: 단계 띠 · 명령 요약은 숨긴다 (상단 띠와 이야기 패널 머리로 충분, 깨지지 않음만) */
+  .screen .trail,
+  .screen .order {
+    display: none;
   }
 }

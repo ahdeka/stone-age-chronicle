@@ -1,6 +1,8 @@
-// 개발 모드에서만: ?stage=early|mid|late (S3-B-d-1, 캡처용).
-// ?go=1과 함께 쓰면 첫 턴의 명령을 보내고(?pick=<전략 id>가 있으면 그 전략) 그 단계 보고가 생길 때까지 결정을 첫 선택지로 넘긴 뒤,
-// 진행 화면을 그 단계에 세워 둔다: 자동 진행 멈춤 · 결정 팝업 저절로 열지 않음. 빌드에서는 늘 꺼져 있다.
+// 개발 모드에서만 (캡처 · 측정용). 빌드에서는 늘 꺼져 있다.
+// - ?stage=early|mid|late (S3-B-d-1): ?go=1과 함께 쓰면 첫 턴의 명령을 보내고(?pick=<전략 id>가 있으면 그 전략) 그 단계 보고가
+//   생길 때까지 결정을 첫 선택지로 넘긴 뒤, 진행 화면을 그 단계에 세워 둔다: 자동 진행 멈춤 · 결정 팝업 저절로 열지 않음.
+// - ?turns=N (S3-B-d-2): 그 전에 N턴을 끝까지 보낸다(명령은 첫 식량 전략, 결정은 첫 선택지). year2_spring에서 여름 · 가을을 볼 때.
+// - ?fill=N (S3-B-d-2): 진행 화면의 단계마다 서술을 N자 시험 글 한 문단으로 바꾼다(1366×650에서 지금 단계가 다 보이는지 잴 때).
 
 import { commonStrings, getChapter } from '../../data/registry';
 import { reduce, type ChapterDefinition, type GameState } from '../../engine';
@@ -9,16 +11,38 @@ import { decisionModel } from '../components/Decision';
 
 type Stage = 'early' | 'mid' | 'late';
 
+const param = (k: string): string | null => (import.meta.env.DEV && typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get(k) : null);
+
 export function devStage(): Stage | null {
-  if (!import.meta.env.DEV || typeof window === 'undefined') return null;
-  const v = new URLSearchParams(window.location.search).get('stage');
+  const v = param('stage');
   return v === 'early' || v === 'mid' || v === 'late' ? v : null;
+}
+
+/** ?fill=N: 단계마다 N자 시험 글 (없으면 null) */
+export function devFill(): number | null {
+  const n = Number(param('fill'));
+  return Number.isFinite(n) && n > 0 ? Math.min(2000, Math.floor(n)) : null;
+}
+
+/** ?turns=N: 먼저 끝까지 보낼 턴 수 */
+export function devTurns(): number {
+  const n = Number(param('turns'));
+  return Number.isFinite(n) && n > 0 ? Math.min(40, Math.floor(n)) : 0;
+}
+
+const FILL_UNIT = '사냥꾼들은 새벽에 강을 따라 올라가 젖은 모래에 찍힌 발자국을 살폈다. ';
+
+/** N자 시험 글 (띄어쓰기 포함 글자 수) */
+export function fillText(n: number): string {
+  let s = '';
+  while (s.length < n) s += FILL_UNIT;
+  return s.slice(0, n).trimEnd();
 }
 
 const stageIndex = (s: GameState, stage: Stage) => s.work.reports.findIndex((r) => r.slot === stage);
 
-/** 첫 턴을 그 단계까지 돌린다 (명령 · 결정은 화면 모델과 같은 길로) */
-export function devPlayTo(def: ChapterDefinition, s0: GameState, stage: Stage): GameState {
+/** 첫 턴을 그 단계까지 돌린다 (명령 · 결정은 화면 모델과 같은 길로). stage가 없으면 다음 명령 앞에서 멈춘다 */
+export function devPlayTo(def: ChapterDefinition, s0: GameState, stage: Stage | null, turns = 0): GameState {
   const tr = createTranslator([commonStrings.ko, getChapter(s0.chapterId)!.strings.ko], { tribe: s0.tribeName ?? '' });
   let s = s0;
   const step = (cmd: Parameters<typeof reduce>[2]) => {
@@ -31,16 +55,26 @@ export function devPlayTo(def: ChapterDefinition, s0: GameState, stage: Stage): 
     const ch = m.choices.find((c) => !c.disabled) ?? m.choices[0]!;
     step(m.command(ch.id));
   };
+  const sendPlan = (usePick: boolean) => {
+    const m = decisionModel(tr, def, s)!;
+    const plan = m.plan!;
+    const id = usePick ? param('pick') : null;
+    // 고를 전략: ?pick, 없으면 첫 식량 전략
+    const ch = (id ? m.choices.find((c) => c.policyId === id) : undefined) ?? m.choices.find((c) => c.group === 'food' && !c.disabled);
+    const picked = ch?.group ? (ch.group === 'major' ? [ch.id] : [...plan.initial.filter((x) => m.choices.find((c) => c.id === x)?.group !== ch.group), ch.id]) : plan.initial;
+    step(plan.command(picked));
+  };
+  // 먼저 보낼 턴들
+  const until = s.turn + turns;
+  for (let guard = 0; guard < turns * 20 && s.turn < until && s.step !== 'ended'; guard++) {
+    if (s.step === 'policy') sendPlan(false);
+    else if (s.step === 'decision') decideFirst();
+    else if (s.step === 'settlement') step({ type: 'nextMonth' });
+  }
+  if (!stage) return s;
   for (let guard = 0; guard < 20; guard++) {
-    if (s.step === 'policy') {
-      const m = decisionModel(tr, def, s)!;
-      const plan = m.plan!;
-      const id = new URLSearchParams(window.location.search).get('pick');
-      // 고를 전략: ?pick, 없으면 첫 식량 전략
-      const ch = (id ? m.choices.find((c) => c.policyId === id) : undefined) ?? m.choices.find((c) => c.group === 'food' && !c.disabled);
-      const picked = ch?.group ? (ch.group === 'major' ? [ch.id] : [...plan.initial.filter((x) => m.choices.find((c) => c.id === x)?.group !== ch.group), ch.id]) : plan.initial;
-      step(plan.command(picked));
-    } else if (s.step === 'decision' && stageIndex(s, stage) < 0) decideFirst();
+    if (s.step === 'policy') sendPlan(true);
+    else if (s.step === 'decision' && stageIndex(s, stage) < 0) decideFirst();
     else break;
   }
   return s;

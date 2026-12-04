@@ -4,29 +4,34 @@
 // 지난 단계는 한 줄 회고로 접힌다(누르면 펼침). 글 노드는 지우거나 다시 만들지 않는다: 같은 열쇠, 접힘은 클래스 · 높이로.
 // 지금 단계만 타이핑하고, 안쪽 스크롤은 이 칸에만 (새 글을 따라 내려가고, 위로 올려 읽는 중이면 "새 글 아래에 있음").
 // 계절 턴 서술에는 수치가 없다(seasonProgressLines). 지표(상단 띠)는 계절 초 / 달 초 기준 그대로.
-// 오른쪽 기둥: 아래 버튼(일시정지 · 글 바로 보기 / 결과 보기). 단계 띠 · 명령 요약은 d-2.
+// 오른쪽 기둥(S3-B-d-2): 단계 띠(StageTrail, 단계 이름을 말로 — 지난 것 흐림 · 지금 것 강조) · 명령 요약(OrderSummary,
+// 이번 턴 명령 셋 + "계절 초부터 지금까지" — 글이 다 나온 단계의 끝 값까지만) · 아래 버튼(일시정지 · 글 바로 보기 / 결과 보기).
+// 결정(중순 사건 · 남은 고기)은 DecisionGate 한 곳에서 연다(e에서 사건 화면으로 그것만 바꾼다).
 // 흐름(자동 진행 · 일시정지 · 다음 단계 · 결과 보기 · 결정)은 flow.ts 그대로.
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type WheelEvent } from 'react';
-import { calendarDate, monthDef, type ChapterDefinition, type Command, type GameState, type PhaseReport } from '../../engine';
+import { calendarDate, monthDef, researchClosed, type ChapterDefinition, type Command, type GameState, type PhaseReport } from '../../engine';
 import { Caret } from '../components/bits';
-import { decisionModel, DecisionPopup } from '../components/Decision';
+import { decisionModel } from '../components/Decision';
 import { TopBand } from '../b/TopBand';
 import { LandMap } from '../b/LandMap';
 import { planRoute } from '../b/landMarks';
-import { progressVars } from '../b/layout';
+import { LAYOUT, progressVars } from '../b/layout';
 import { Panel } from '../b/parts';
-import { StageStrip } from '../b/StageStrip';
-import { devStage } from '../dev/stage';
+import { reportEvent, StageStrip, stripCrop, type StripSlot } from '../b/StageStrip';
+import { devFill, devStage, fillText } from '../dev/stage';
 import { autoAdvanceDue, canPause, progressAction } from '../flow';
-import { alertWhat, groupAlerts, personText, phaseHead } from '../format';
+import { alertWhat, groupAlerts, kg, personText, phaseHead } from '../format';
 import { typedLines, typeSchedule, useClock } from '../hooks/useClock';
 import { useInView } from '../hooks/useInView';
-import { useTight } from '../hooks/useTight';
+import { useMaxHeight, useTight } from '../hooks/useTight';
 import { useT } from '../i18n';
 import { useMotion } from '../motion';
+import { orderTotals, signedText, stageTrail } from '../progressSummary';
+import { cellName } from '../techText';
 import { paragraphs, phaseRecap, planPolicies, seasonProgressLines, type Para } from '../story';
 import { AUTO_DELAY_MS, PROGRESS_TIMING } from '../timing';
+import { DecisionView, useDecisionOpen } from './DecisionGate';
 import p from './progress.module.css';
 
 interface Props {
@@ -43,8 +48,8 @@ interface Props {
 
 /** 바닥에서 이만큼 안쪽이면 "바닥에 있다"(새 글을 따라간다)고 본다 */
 const FOLLOW_SLACK_PX = 40;
-/** 단계 띠 그림 높이: 보통 · 낮은 화면(높이 760 아래) */
-export const STRIP_H = { normal: 108, tight: 72 } as const;
+/** 단계 띠 그림 높이: 보통 · 낮은 화면(높이 760 아래) · 더 낮은 화면(680 아래, 1366×650) */
+export const STRIP_H = { normal: 108, tight: 72, short: 56 } as const;
 
 const isPhase = (r: PhaseReport) => r.slot === 'early' || r.slot === 'mid' || r.slot === 'late';
 
@@ -52,6 +57,7 @@ export function ProgressView({ def, state, index, onNext, send, paused = false, 
   const tr = useT();
   const { progressMul: pm, settings, reduced } = useMotion();
   const tight = useTight();
+  const short = useMaxHeight(LAYOUT.shortH);
   const reports = state.work.reports;
   const report = reports[index] as PhaseReport | undefined;
   const isLast = index === reports.length - 1;
@@ -64,7 +70,9 @@ export function ProgressView({ def, state, index, onNext, send, paused = false, 
     const shown = reports.slice(0, index + 1).filter(isPhase);
     const lines = seasonTurn ? seasonProgressLines(tr, shown.map((r) => r.lines)) : shown.map((r) => r.lines);
     return shown.map((r, i) => {
-      const paras = paragraphs(tr, def, state, lines[i]!);
+      // 개발용 ?fill=N: 단계마다 N자 시험 글 한 문단 (측정용, 빌드에서는 늘 null)
+      const fill = devFill();
+      const paras = fill ? [{ text: fillText(fill) }] : paragraphs(tr, def, state, lines[i]!);
       return { report: r, head: phaseHead(tr, def, state, r.slot, r.month), paras, recap: phaseRecap(tr, paras, r.lines) };
     });
   }, [reports, index, tr, def, state, seasonTurn]);
@@ -108,18 +116,9 @@ export function ProgressView({ def, state, index, onNext, send, paused = false, 
   }, [auto, paused, hasNext, model, clock.run, end, delay, onNext, key]);
   const typed = typedLines(texts, sched, clock.elapsed, perChar);
 
-  // 결정 띠가 뜬 뒤 잠시 있다가 팝업을 연다 (결정을 기다리는 곳이라 늘 자동으로 연다)
-  const [open, setOpen] = useState(false);
+  // 결정 띠가 뜬 뒤 잠시 있다가 결정 창을 연다 (결정을 기다리는 곳이라 늘 자동으로 연다, DecisionGate)
   const deciding = !!model && clock.done;
-  useEffect(() => {
-    if (!model) {
-      setOpen(false);
-      return;
-    }
-    if (!deciding || hold) return;
-    const t = setTimeout(() => setOpen(true), PROGRESS_TIMING.decideOpen * pm);
-    return () => clearTimeout(t);
-  }, [model?.key, deciding, pm, hold]);
+  const [open, setOpen] = useDecisionOpen(model, clock.done, hold, pm);
 
   const action = progressAction({ done: clock.done, deciding: !!model, toResult, hasNext, auto });
   const act = useCallback(() => {
@@ -214,10 +213,9 @@ export function ProgressView({ def, state, index, onNext, send, paused = false, 
         : tr.t('ui.land.party', { n: route.crew })
       : undefined;
   const season = monthDef(def, state).season;
-  // 단계 띠 그림: 그 단계의 달의 계절, 장소는 경로 끝 (없으면 야영지 둘레)
-  const stripAt = route?.target && route.target !== '$camp' ? route.target : '$camp';
+  // 단계 띠 그림: 그 단계의 달의 계절, 자르는 자리는 단계마다 (초입 = 야영지 · 한가운데 = 도착지나 사건 장소 · 끝자락 = 둘 다, stripCrop)
   const stripSeason = (r: PhaseReport) => (r.month !== undefined ? calendarDate(def, state, r.month).season : season);
-  const stripH = tight ? STRIP_H.tight : STRIP_H.normal;
+  const stripH = short ? STRIP_H.short : tight ? STRIP_H.tight : STRIP_H.normal;
 
   // 패널 머리: "봄의 기록" / "3월의 기록" + 이번 턴 명령 이름
   const title = seasonTurn
@@ -288,7 +286,12 @@ export function ProgressView({ def, state, index, onNext, send, paused = false, 
   const items: ReactElement[] = [];
   const strip = (r: PhaseReport) => (
     <div key="strip" className={p.stripWrap} aria-hidden="true">
-      <StageStrip state={state} spec={{ season: stripSeason(r), at: stripAt, shelter: state.shelter?.kind ?? 'tent' }} height={stripH} scene={r.scene} />
+      <StageStrip
+        state={state}
+        spec={{ season: stripSeason(r), box: stripCrop(state, r.slot as StripSlot, route?.target ?? null, stripH, reportEvent(r)), shelter: state.shelter?.kind ?? 'tent' }}
+        height={stripH}
+        scene={r.scene}
+      />
     </div>
   );
   phases.forEach((ph, i) => {
@@ -304,13 +307,15 @@ export function ProgressView({ def, state, index, onNext, send, paused = false, 
     const finished = past || clock.done;
     const lines = live ? body.map((t, j) => ({ x: ph.paras[j] ?? { text: '' }, text: t.text, typing: t.typing })) : ph.paras.map((x) => ({ x, text: x.text, typing: false }));
     items.push(
-      <article key={ph.report.slot} className={`${p.phase} ${live ? p.live : ''} ${folded ? p.folded : ''}`} data-phase={ph.report.slot} {...(folded ? { 'data-folded': '' } : {})}>
+      <article key={ph.report.slot} className={`${p.phase} ${live ? p.live : ''} ${folded ? p.folded : ''}`} data-phase={ph.report.slot} {...(folded ? { 'data-folded': '' } : {})} {...(live ? { 'data-live': '' } : {})}>
         <h2 className={p.phaseHead}>
           <button
             type="button"
             className={p.headBtn}
             disabled={live}
             {...(past ? { 'aria-expanded': !folded } : {})}
+            // 접힌 회고 한 줄은 말줄임으로 줄어들 수 있다: 화면 읽기에는 소제목 · 온전한 회고 문장 · 펼치기를 그대로
+            {...(past ? { 'aria-label': tr.t('ui.progress.fold.aria', { head: ph.head, recap: ph.recap, act: tr.t(folded ? 'ui.progress.fold.open' : 'ui.progress.fold.close') }) } : {})}
             onClick={(e) => {
               e.stopPropagation();
               toggle(ph.report.slot);
@@ -321,7 +326,11 @@ export function ProgressView({ def, state, index, onNext, send, paused = false, 
               {live && head!.typing && <Caret />}
             </span>
             {ph.report.tier && finished && <span className={p.tier}>{tr.t(`tier.${ph.report.tier}`)}</span>}
-            {past && <span className={p.recap}>{ph.recap}</span>}
+            {past && (
+              <span className={p.recap} title={ph.recap} data-recap="">
+                {ph.recap}
+              </span>
+            )}
             {past && <span className={p.foldHint}>{tr.t(folded ? 'ui.progress.fold.open' : 'ui.progress.fold.close')}</span>}
           </button>
         </h2>
@@ -336,7 +345,7 @@ export function ProgressView({ def, state, index, onNext, send, paused = false, 
   });
 
   return (
-    <div className={p.screen} style={progressVars()} data-screen="progress" {...(tight ? { 'data-tight': '' } : {})}>
+    <div className={p.screen} style={progressVars()} data-screen="progress" data-turn={state.work.turn.kind} {...(tight ? { 'data-tight': '' } : {})}>
       <LandMap state={state} season={season} route={route?.target ?? null} {...(party ? { party } : {})} frame="progress" />
       <TopBand def={def} state={state} mode="start" />
 
@@ -367,6 +376,8 @@ export function ProgressView({ def, state, index, onNext, send, paused = false, 
       </Panel>
 
       <div className={p.right}>
+        <StageTrail def={def} state={state} index={index} />
+        <OrderSummary def={def} state={state} index={index} liveDone={clock.done} />
         <div className={p.foot}>
           {pausable && setPaused && (
             <button type="button" className={p.btn} aria-pressed={paused} onClick={() => setPaused(!paused)}>
@@ -377,7 +388,86 @@ export function ProgressView({ def, state, index, onNext, send, paused = false, 
         </div>
       </div>
 
-      {model && <DecisionPopup model={model} open={open} setOpen={setOpen} send={send} />}
+      {model && <DecisionView model={model} open={open} setOpen={setOpen} send={send} />}
     </div>
+  );
+}
+
+/** 단계 띠 (오른쪽 위): 단계 이름을 말로. 지난 것은 흐리게(화면 읽기에는 "완료"), 지금 것은 강조. 화살표 · 체크 기호 없음 */
+function StageTrail({ def, state, index }: { def: ChapterDefinition; state: GameState; index: number }) {
+  const tr = useT();
+  const season = state.work.turn.kind === 'season';
+  const items = stageTrail(state, index);
+  const name = (slot: string) => (slot === 'settlement' ? tr.t(season ? 'ui.stage.trail.settlement' : 'ui.phase.settlement') : tr.t(season ? `ui.stage.${slot}` : `ui.phase.${slot}`));
+  const sub = (slot: string, month?: number) => {
+    if (slot === 'settlement') return '';
+    if (season) return month !== undefined ? tr.t('ui.trail.month', { num: calendarDate(def, state, month).number }) : '';
+    return tr.t(`ui.trail.days.${slot}`);
+  };
+  return (
+    <Panel className={p.trail} label={tr.t(season ? 'ui.steps.season' : 'ui.steps')}>
+      <ol className={p.trailList} data-trail="">
+        {items.map((x) => (
+          <li key={x.slot} className={`${p.trailItem} ${x.mark === 'past' ? p.trailPast : x.mark === 'now' ? p.trailNow : p.trailNext}`} {...(x.mark === 'now' ? { 'aria-current': 'step' as const } : {})} data-mark={x.mark}>
+            <span className={p.trailDot} aria-hidden="true" />
+            <span className={p.trailName}>{name(x.slot)}</span>
+            <span className={p.trailSub}>{sub(x.slot, x.month)}</span>
+            {x.mark === 'past' && <span className="visually-hidden">{tr.t('ui.trail.done')}</span>}
+          </li>
+        ))}
+      </ol>
+    </Panel>
+  );
+}
+
+/**
+ * 명령 요약 (오른쪽): 이번 턴 명령 셋(연구 · 식량 · 마을 일)과 "계절 초부터 지금까지"(1년차 "달 초부터 지금까지").
+ * 값은 글이 다 나온 단계 보고의 끝 값까지만(orderTotals) — 지금 단계 글보다 숫자가 앞서지 않는다. 변화는 부호 + 색.
+ */
+function OrderSummary({ def, state, index, liveDone }: { def: ChapterDefinition; state: GameState; index: number; liveDone: boolean }) {
+  const tr = useT();
+  const season = state.work.turn.kind === 'season';
+  const plan = state.work.plan;
+  const major = plan.find((x) => x.slot === 'major');
+  const food = major ?? plan.find((x) => x.slot === 'food');
+  const village = plan.find((x) => x.slot === 'village');
+  const target = state.research.target;
+  const research = researchClosed(def, state) ? tr.t('ui.cmd.research.closed') : !target ? tr.t('ui.cmd.research.none') : target === 'rest' ? tr.t('ui.cmd.research.rest') : cellName(tr, target);
+  const orders: { kind: string; label: string; value: string }[] = [
+    { kind: 'research', label: tr.t('ui.cmd.research'), value: research },
+    { kind: 'food', label: tr.t('ui.cmd.food'), value: food ? tr.t(`policy.${food.bound.policyId}.name`) : tr.t('ui.cmd.none') },
+    { kind: 'village', label: tr.t('ui.cmd.village'), value: major ? tr.t('ui.cmd.majorHolds') : village ? tr.t(`policy.${village.bound.policyId}.name`) : tr.t('ui.cmd.none') },
+  ];
+  const t = orderTotals(state, index, liveDone);
+  const rows = [
+    { key: 'food', label: tr.t('res.food'), value: kg(t.food.value), delta: t.food.delta, unit: 'kg' },
+    { key: 'firewood', label: tr.t('res.firewood'), value: kg(t.firewood.value), delta: t.firewood.delta, unit: 'kg' },
+    { key: 'people', label: tr.t('ui.order.people'), value: tr.t('ui.top.people', { n: t.people.value }), delta: t.people.delta, unit: '' },
+  ];
+  return (
+    <Panel className={p.order} label={tr.t(season ? 'ui.cmd.title.season' : 'ui.cmd.title.month')}>
+      <h2 className={p.orderHead}>{tr.t(season ? 'ui.cmd.title.season' : 'ui.cmd.title.month')}</h2>
+      <ul className={p.orderList}>
+        {orders.map((o) => (
+          <li key={o.kind} className={p.orderRow} data-order={o.kind}>
+            <span className={p.orderLabel}>{o.label}</span>
+            <span className={p.orderValue}>{o.value}</span>
+          </li>
+        ))}
+      </ul>
+      <h3 className={p.orderHead}>{tr.t(season ? 'ui.order.since.season' : 'ui.order.since.month')}</h3>
+      <ul className={p.orderList} data-order-totals={t.counted}>
+        {rows.map((r) => (
+          <li key={r.key} className={p.totalRow} data-total={r.key}>
+            <span className={p.orderLabel}>{r.label}</span>
+            <span className={p.totalValue}>{r.value}</span>
+            <span className={`${p.totalDelta} ${Math.round(r.delta) > 0 ? p.up : Math.round(r.delta) < 0 ? p.down : ''}`}>
+              {signedText(r.delta)}
+              {r.unit && Math.round(r.delta) !== 0 ? r.unit : ''}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Panel>
   );
 }

@@ -18,6 +18,8 @@ export const LAYOUT = {
   right: 400,
   /** 이 높이 아래는 낮은 화면: 글자는 그대로, 보이는 정보를 줄인다 (CSS @media (max-height: 760px)와 같은 값, 계획 §7) */
   tightH: 760,
+  /** 이 높이 아래는 더 낮은 화면: 진행 화면의 띠 그림을 한 단계 더 낮게 (1366×650에서 300자 단계가 이야기 칸 안에 들게, S3-B-d-2) */
+  shortH: 680,
 } as const;
 
 /** 측정 · 캡처 · 안전 영역 시험 크기 (2026-12-04): 최소 · 사용자 노트북(14인치, 배율 125%) · 큰 화면 */
@@ -116,12 +118,13 @@ export function inside(area: Rect, p: Pt, f: Foot): boolean {
 // 안전 영역 가운데로 옮긴다. 왼쪽 빈 곳은 이야기 패널 뒤라 보이지 않는다. CSS(land.module.css .progress)와 같은 식.
 
 export const PROGRESS_LAYOUT = {
-  /** 이야기 패널 폭: 넓은 화면(글 기둥 약 36em) · 좁은 화면(폭 narrowBelow 아래 — 1366에서 가운데 땅이 경로 · 무리 글을 담게) */
-  story: 656,
-  storyNarrow: 600,
-  /** 오른쪽 기둥 폭: 넓은 화면 · 좁은 화면(폭 narrowBelow 아래 — 1366에서 가운데 땅을 넓히려고) */
+  /** 이야기 패널 폭: 넓은 화면(글 기둥 약 36em — d-2: 656에서 664로, 본문 18px로 한 줄 34자 이상) · 좁은 화면(폭 narrowBelow 아래 — 1366에서 가운데 땅이 경로 · 무리 글을 담게).
+   *  좁은 화면 624: 본문(18px, 1.0625rem) 한 줄이 32자 아래로 내려가지 않는 폭 (글 칸 582px = 32.2자, S3-B-d-2 결정) */
+  story: 664,
+  storyNarrow: 624,
+  /** 오른쪽 기둥 폭: 넓은 화면 · 좁은 화면(폭 narrowBelow 아래 — 1366에서 가운데 땅을 넓히려고. d-2: 이야기 패널을 624로 넓힌 만큼 250에서 228로) */
   right: 300,
-  rightNarrow: 250,
+  rightNarrow: 228,
   /** 이 폭 아래는 오른쪽 기둥이 좁다 (CSS progress.module.css의 @media (min-width: 1500px)와 같은 값) */
   narrowBelow: 1500,
   /** 땅 그림에서 안전 영역 가운데에 올 x (경로 끝 · 무리 글 전체 범위의 가운데, 땅 단위) */
@@ -172,8 +175,8 @@ export function progressVars(): Record<string, string> {
     '--cmd-band': `${L.band}px`,
     '--cmd-pad': `${L.pad}px`,
     '--cmd-gap': `${L.gap}px`,
-    '--pv-story': `${P.story}px`,
-    // 패널 폭은 화면 폭에 따라 CSS가 고른다 (progress.module.css .screen — 안전 영역 변수도 거기서)
+    // 패널 폭은 화면 폭에 따라 CSS가 고른다 (progress.module.css .screen — 안전 영역 변수도 거기서).
+    // --pv-story를 여기(인라인)에 두면 CSS의 좁은 화면 값을 덮어 버린다 (d-1에서 1366도 656이던 까닭, d-2에서 고침)
     '--pv-story-wide': `${P.story}px`,
     '--pv-story-narrow': `${P.storyNarrow}px`,
     '--pv-right-wide': `${P.right}px`,

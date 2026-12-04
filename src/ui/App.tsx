@@ -12,8 +12,8 @@ import { GameView } from './screens/GameView';
 import { IntroScreen } from './screens/IntroScreen';
 import { TitleScreen } from './screens/TitleScreen';
 import { LandGallery, PortraitGallery } from './dev/LandGallery';
-import { measureLater } from './dev/measure';
-import { devPlayTo, devStage } from './dev/stage';
+import { measure, measureLater } from './dev/measure';
+import { devPlayTo, devStage, devTurns } from './dev/stage';
 import { autosave, clearAutosave, loadAutosave } from './storage';
 import { applyTheme } from './theme/applyTheme';
 
@@ -28,8 +28,10 @@ function devQuickStart(): GameState | null {
   const preset = def.presets.find((p) => p.id === q.get('preset')) ?? def.presets.find((p) => !p.hidden) ?? def.presets[0]!;
   const s = createGame(def, { seed: q.get('seed') ?? 'dev', presetId: preset.id });
   // ?stage=early|mid|late: 첫 턴을 그 단계까지 돌려 진행 화면에 세운다 (S3-B-d-1, 캡처용)
+  // ?turns=N: 그 전에 N턴을 끝까지 보낸다 (S3-B-d-2, 여름 · 가을 캡처)
   const stage = devStage();
-  return stage ? devPlayTo(def, s, stage) : s;
+  const turns = devTurns();
+  return stage || turns ? devPlayTo(def, s, stage, turns) : s;
 }
 
 export function App() {
@@ -38,6 +40,8 @@ export function App() {
   // 개발 모드에서만: ?measure=1이면 그린 뒤 화면을 재서 DOM에 남긴다 (tools/probe/capture.ts --measure)
   useEffect(() => {
     if (import.meta.env.DEV && new URLSearchParams(window.location.search).get('measure') === '1') measureLater();
+    // ?probe=1: 측정 함수를 창에 걸어 둔다 (tools/probe/progress-probe.ts가 단계마다 부른다, S3-B-d-2)
+    if (import.meta.env.DEV && new URLSearchParams(window.location.search).get('probe') === '1') (window as unknown as { __measure: typeof measure }).__measure = measure;
   }, []);
   const [saved, setSaved] = useState<GameState | null>(() => loadAutosave());
 
