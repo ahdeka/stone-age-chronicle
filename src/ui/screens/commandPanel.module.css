@@ -231,6 +231,11 @@
   flex: none;
 }
 
+/* 시작 몫의 출처 (S3-B-e-2) */
+.gift {
+  color: var(--growth-ink);
+}
+
 .rowLine {
   padding-left: 26px;
   font-family: var(--font-sans);

@@ -3,8 +3,8 @@
 // - 한 줄 회고: 순마다 첫 문장 하나 (중순 사건은 사건 이름과 고른 것)
 // - 장부 행의 이름과 순서
 
-import { findPolicy, type ChapterDefinition, type GameState, type LedgerLine, type Line, type PhaseReport, type PolicyTemplate } from '../engine';
-import type { Translator } from '../i18n';
+import { eventText, findEvent, findPolicy, type ChapterDefinition, type GameState, type LedgerLine, type Line, type LineParamValue, type PhaseReport, type PolicyTemplate } from '../engine';
+import { PLACEHOLDER, type Params, type Translator } from '../i18n';
 import { lineText } from './format';
 
 /** 문단의 첫 문장 (마침표·물음표·느낌표까지) */
@@ -13,10 +13,68 @@ export function firstSentence(text: string): string {
   return (m ? m[0] : text).trim();
 }
 
-/** 사건 직전 문장: event.<id>.lead가 있으면 그것, 없으면 본문 첫 문장 */
-export function eventLead(tr: Translator, eventId: string): string {
+/** 사건 문장의 변수와 본문 키 (묶인 인물 actor_* · 자리 seat_* · 본문 변형 키). 엔진 eventText에서 나온다 */
+export interface EventWords {
+  params: Params;
+  /** 본문 키 (변형이 맞으면 변형 키) */
+  textKey: string;
+}
+
+/**
+ * 고른 뒤의 사건 변수 (S3-B-e-2): 결정이 열린 동안에는 엔진 상태(work.decision.actors)에서 바로 얻지만,
+ * 고르고 나면 묶인 인물이 상태에서 지워진다. 같은 판 · 같은 턴의 진행 · 결과 화면이 사건 직전 글과 고른 것을
+ * 다시 그릴 수 있게, 열린 동안 얻은 값을 기억한다(최근 턴만). 기억이 없으면(턴 중간에 불러옴) 변수를 못 채운
+ * 문장은 그리지 않는다(eventLead · chosenText). 엔진 동작에는 영향이 없다.
+ */
+const remembered = new Map<string, EventWords>();
+const REMEMBER_MAX = 8;
+const wordsKey = (s: GameState, eventId: string) => `${s.seed}:${s.turn}:${eventId}`;
+
+function labelParams(tr: Translator, params: Record<string, LineParamValue>): Params {
+  const out: Params = {};
+  for (const [k, v] of Object.entries(params)) out[k] = typeof v === 'object' && v !== null ? tr.label(v) : v;
+  return out;
+}
+
+/** 사건 문장의 변수: 열린 결정이면 엔진에서(그리고 기억), 아니면 같은 턴에 기억해 둔 값 */
+export function eventWords(tr: Translator, def: ChapterDefinition, s: GameState, eventId: string): EventWords | undefined {
+  const d = s.work.decision;
+  const key = wordsKey(s, eventId);
+  if (d?.kind === 'event' && d.eventId === eventId) {
+    const text = eventText(def, s, findEvent(def, eventId), d.actors);
+    const w: EventWords = { params: labelParams(tr, text.params), textKey: text.key };
+    remembered.delete(key);
+    remembered.set(key, w);
+    while (remembered.size > REMEMBER_MAX) remembered.delete(remembered.keys().next().value!);
+    return w;
+  }
+  return remembered.get(key);
+}
+
+/** 채우지 못한 변수가 남았는가 ({actor_hero:이} 등) */
+export const hasHole = (text: string) => new RegExp(PLACEHOLDER.source).test(text);
+
+/**
+ * 사건 직전 문장: event.<id>.lead가 있으면 그것, 없으면 본문(변형이 맞으면 변형) 첫 문장. 사건 변수로 채운다.
+ * 변수를 채우지 못하면 빈 글(깨진 글 "{actor_hero:이}"를 보이지 않는다).
+ */
+export function eventLead(tr: Translator, eventId: string, words?: EventWords): string {
   const key = `event.${eventId}.lead`;
-  return tr.has(key) ? tr.t(key) : firstSentence(tr.t(`event.${eventId}.text`));
+  const params = words?.params ?? {};
+  const text = tr.has(key) ? tr.t(key, params) : firstSentence(tr.t(words?.textKey ?? `event.${eventId}.text`, params));
+  return hasHole(text) ? '' : text;
+}
+
+/** 사건 제목 줄의 사건 id (event.<id>.title) */
+const eventIdOf = (l: Line) => (l.group === 'event' && l.key.startsWith('event.') && l.key.endsWith('.title') ? l.key.slice('event.'.length, -'.title'.length) : undefined);
+
+/** "고른 것" 줄의 선택지 글: 사건 선택지면 그 사건의 변수로 채운다 (계승 "{actor_tir:을} 세운다"). 못 채우면 사건 제목 없이 빈 글 */
+export function chosenText(tr: Translator, def: ChapterDefinition, s: GameState, option: LineParamValue): string {
+  if (typeof option !== 'object' || option === null || !('key' in option)) return typeof option === 'object' && option !== null ? tr.label(option) : String(option);
+  const m = /^event\.(.+)\.opt\.[^.]+$/.exec(option.key);
+  const words = m ? eventWords(tr, def, s, m[1]!) : undefined;
+  const text = words ? tr.t(option.key, { ...words.params, ...labelParams(tr, option.params ?? {}) }) : tr.label(option);
+  return hasHole(text) ? '' : text;
 }
 
 export interface Para {
@@ -30,8 +88,6 @@ export interface Para {
 export function planPolicies(def: ChapterDefinition, state: GameState): PolicyTemplate[] {
   return state.work.plan.map((e) => findPolicy(def, e.bound.policyId));
 }
-
-const eventIdOf = (l: Line) => (l.group === 'event' && l.key.startsWith('event.') && l.key.endsWith('.title') ? l.key.slice('event.'.length, -'.title'.length) : undefined);
 
 /** 사람 줄 묶음 가운데 진행 서술에 그대로 보일 줄: 줄기 장면(arc.*)과 미리 알림(line.omen.*) (S2-d-2).
  *  나머지 사람 줄(죽음 · 다침 · 회복 등)은 알림과 겹치므로 따로 보여 준다 */
@@ -48,10 +104,13 @@ export function paragraphs(tr: Translator, def: ChapterDefinition, state: GameSt
     const ev = eventIdOf(l);
     if (ev) {
       // 사건 제목 줄 → 사건 직전 문장 문단 (이름표는 사건 제목). 그 뒤 사건 줄은 새 문단으로
-      out.push({ label: tr.t(l.key), text: eventLead(tr, ev), lead: true, group: 'event-lead' });
+      out.push({ label: tr.t(l.key), text: eventLead(tr, ev, eventWords(tr, def, state, ev)), lead: true, group: 'event-lead' });
       cur = undefined;
       continue;
     }
+    // 고른 것: 사건 선택지 글을 사건 변수로 채운다 (못 채우면 줄을 뺀다)
+    const chose = l.key === 'line.chose' && l.params?.['option'] !== undefined ? chosenText(tr, def, state, l.params['option']) : undefined;
+    if (chose === '') continue;
     if (!cur || cur.group !== l.group) {
       const label =
         l.group === 'crew'
@@ -66,10 +125,11 @@ export function paragraphs(tr: Translator, def: ChapterDefinition, state: GameSt
       cur = { ...(label ? { label } : {}), text: '', ...(l.group ? { group: l.group } : {}) };
       out.push(cur);
     }
-    const t = lineText(tr, l);
+    const t = chose !== undefined ? tr.t(l.key, { option: chose }) : lineText(tr, l);
     cur.text = cur.text ? `${cur.text} ${t}` : t;
   }
-  return out.filter((x) => x.text.length > 0).map(({ group: _g, ...p }) => p);
+  // 사건 직전 문장 문단은 글이 비어도 남긴다 (이름표 = 사건 제목, 한 줄 회고가 이것을 쓴다)
+  return out.filter((x) => x.text.length > 0 || x.lead).map(({ group: _g, ...p }) => p);
 }
 
 const HUNGER_LINE = /^line\.hunger\.\d$/;
@@ -134,10 +194,12 @@ export function recapOf(tr: Translator, def: ChapterDefinition, state: GameState
   const lead = paras.find((p) => p.lead);
   const first = lead ?? paras[0];
   const option = chose?.params?.['option'];
+  const chosen = option === undefined ? '' : chosenText(tr, def, state, option);
   return {
     slot: r.slot,
-    text: first ? firstSentence(first.text) : '',
-    ...(option !== undefined ? { chose: typeof option === 'object' ? tr.label(option) : String(option) } : {}),
+    // 사건 직전 문장을 채우지 못했으면(변수 없음) 사건 제목
+    text: first ? (first.text ? firstSentence(first.text) : (first.label ?? '')) : '',
+    ...(chosen ? { chose: chosen } : {}),
   };
 }
 
@@ -145,12 +207,13 @@ export function recapOf(tr: Translator, def: ChapterDefinition, state: GameState
  * 진행 화면의 접힌 단계 한 줄 (S3-B-d-1): 사건이 있었으면 "사건 이름 · 고른 것", 없으면 첫 문단의 첫 문장.
  * 글은 화면에 보인 문단(계절 턴은 수치 없는 변형)에서 만든다.
  */
-export function phaseRecap(tr: Translator, paras: readonly Para[], lines: readonly Line[]): string {
+export function phaseRecap(tr: Translator, def: ChapterDefinition, state: GameState, paras: readonly Para[], lines: readonly Line[]): string {
   const lead = paras.find((p) => p.lead);
   const option = lines.find((l) => l.key === 'line.chose')?.params?.['option'];
   if (lead?.label) {
-    if (option === undefined) return lead.label;
-    return tr.t('ui.progress.recap.event', { event: lead.label, chose: typeof option === 'object' ? tr.label(option) : String(option) });
+    const chose = option === undefined ? '' : chosenText(tr, def, state, option);
+    if (!chose) return lead.label;
+    return tr.t('ui.progress.recap.event', { event: lead.label, chose });
   }
   const first = paras[0];
   return first ? firstSentence(first.text) : '';

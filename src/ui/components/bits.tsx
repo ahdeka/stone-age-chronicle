@@ -1,22 +1,8 @@
-// 작은 공용 조각: 위험 배지, 굴러가는 숫자, 타이핑 줄, 상태 아이콘
+// 작은 공용 조각: 굴러가는 숫자, 타이핑 줄, 상태 아이콘
 
 import { useEffect, useRef, useState } from 'react';
-import type { Hint } from '../../engine';
-import { useT } from '../i18n';
 import { useMotion } from '../motion';
 import u from '../ui.module.css';
-
-const MARK: Record<Hint, string> = { sure: '●', fair: '◆', risky: '▲', unknown: '?' };
-
-/** 위험 단서 배지: 색과 모양을 함께 쓴다 (색만으로 정보를 전하지 않는다) */
-export function RiskBadge({ hint }: { hint: Hint }) {
-  const tr = useT();
-  return (
-    <span className={`${u.risk} ${u[hint]}`}>
-      <span aria-hidden="true">{MARK[hint]}</span> {tr.t(`hint.${hint}`)}
-    </span>
-  );
-}
 
 /** 값이 바뀌면 이전 값에서 굴러간다 (움직임을 줄였으면 바로 바뀐다) */
 export function RollingNumber({ value, ms = 700 }: { value: number; ms?: number }) {

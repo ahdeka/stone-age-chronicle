@@ -1,14 +1,12 @@
 // 결정 모델: 엔진 상태(전략 후보, 사건, 남은 고기)를 화면에 넣을 글과 줄로 바꾼다 (화면과 무관한 모델).
-// 전략은 상황 화면의 명령판(screens/CommandPanel.tsx, S3-B-c-2)이, 사건 · 남은 고기는 팝업(DecisionPopup)이 그린다.
+// 전략은 상황 화면의 명령판(screens/CommandPanel.tsx, S3-B-c-2)이, 사건 · 계승 · 애도 · 남은 고기는 사건 화면(screens/EventView.tsx, S3-B-e)이 그린다.
 
-import { useCallback, useEffect, useState } from 'react';
 import { manifest } from '../../assets/manifest';
 import {
   crewSplit,
   dailyFoodTotal,
   seatRank,
   currentEntry,
-  currentPlace,
   eventText,
   optionCostKey,
   policyCostKey,
@@ -20,7 +18,6 @@ import {
   leftoverAvailable,
   optionStatuses,
   previewPlan,
-  resolveSceneSpec,
   techView,
   totalKg,
   branchNext,
@@ -50,21 +47,23 @@ import {
   type PlanPreview,
   type Command,
   type GameState,
-  type LineParamValue,
   type Hint,
   type PolicySlot,
-  type SceneSpec,
+  type Effect,
 } from '../../engine';
 import type { Translator } from '../../i18n';
-import { dateText, lineText, personText, personTitledText, stepLabel, weatherSummary } from '../format';
-import { useT } from '../i18n';
-import { eventLead } from '../story';
-import { cellName, cellPct, costText, crewLine, crewWho, openName, personName, shortageText, workDur, branchName } from '../techText';
+import { dateText, lineText, personText, personTitledText, stepLabel } from '../format';
+import { cellGiftSource, giftSourceText, cellName, cellPct, costText, crewLine, crewWho, openName, personName, shortageText, workDur, branchName } from '../techText';
 import { villageEffectText } from '../villageText';
+import { eventWords } from '../story';
 
-import { DecisionSheet, EventBody, type Chip, type Quote } from './DecisionSheet';
-import c from './chrome.module.css';
-import u from '../ui.module.css';
+/** 머리 줄 한 조각 (식량 칸 머리의 겨울 준비 · 굶은 날). 계산 줄은 누르거나 포커스하면 펼친다 (예전 팝업 칩, S3-B-e-2에 이 파일로 옮김) */
+export interface Chip {
+  text: string;
+  tone: 'warn' | 'normal' | 'good';
+  /** 누르거나 마우스를 올리면 보이는 계산 줄 (겨울 준비, S1-d B1) */
+  detail?: string[];
+}
 
 export interface Choice {
   id: string;
@@ -75,14 +74,13 @@ export interface Choice {
   title: string;
   /** 한 줄 설명 (전략은 policy.<id>.brief) */
   brief?: string;
-  /** 긴 설명 (전략은 summary). 카드에는 없고 팝업 아래 줄에 보인다 */
+  /** 긴 설명 (전략은 summary). 명령판 고른 줄의 자세히 */
   desc?: string;
-  /** 대가 글 (긴 문장). 팝업 아래 줄의 "고른 전략의 대가" */
+  /** 대가 글 (긴 문장). 명령판 고른 줄 · 사건 화면 버튼의 대가 문장 */
   cost?: string;
   /** 카드의 대가 한 줄 (사람 수 · 곳 · 식량 kg) */
   meta?: string;
   hint?: Hint;
-  scene?: SceneSpec;
   disabled?: boolean;
   lockText?: string;
   /** 전략 칸 (전략 고르기에서만). 칸마다 하나씩 고른다 */
@@ -104,6 +102,10 @@ export interface Choice {
   durable?: boolean;
   /** 사건 선택지를 미는 조언자 (엔진 optionBackers의 좋아함 +1, 자리 순서). 사건 화면 버튼의 메달 (S3-B-e) */
   backers?: EventPerson[];
+  /** 이 선택지가 세우는 사람 (사건 선택지의 actor 슬롯 — 계승 후보, S3-B-e-2). 이름 없는 후보는 나이대 공통 실루엣 */
+  candidate?: EventPerson;
+  /** 이 선택지가 주는 연구 몫의 출처 한 줄 (첫 갈래: "아샤가 이미 알던 것 · 갈돌 1/3", S3-B-e-2) */
+  gift?: string;
 }
 
 /** 사건 화면에 서는 사람 (S3-B-e): 초상 · 이름 · 맡은 일 · (데이터에 있으면) 대사 */
@@ -193,6 +195,8 @@ export interface ResearchCard {
   tag: string;
   now: boolean;
   lines: { text: string; warn?: boolean }[];
+  /** 시작 몫의 출처 한 줄 ("아샤가 이미 알던 것 · 갈돌 1/3", S3-B-e-2). 고르지 않아도 늘 보인다 */
+  gift?: string;
   selected: boolean;
 }
 
@@ -217,11 +221,8 @@ export interface DecisionModel {
   key: string;
   kicker: string;
   title: string;
-  chips: Chip[];
-  quotes: Quote[];
-  intro?: { text: string; scene?: SceneSpec };
-  /** 진행 화면에서 결정 직전에 먼저 보여 줄 문장 */
-  lead?: string;
+  /** 사건 본문 */
+  intro?: { text: string };
   choices: Choice[];
   command: (id: string) => Command;
   plan?: PlanModel;
@@ -236,12 +237,6 @@ export interface DecisionModel {
 
 const opt = (tr: Translator, key: string) => (tr.has(key) ? tr.t(key) : undefined);
 const optWith = (tr: Translator, key: string, params: Record<string, string | number>) => (tr.has(key) ? tr.t(key, params) : undefined);
-/** 문장 변수 (Label은 글로 푼다) */
-function textParams(tr: Translator, params: Record<string, LineParamValue>): Record<string, string | number> {
-  const out: Record<string, string | number> = {};
-  for (const [k, v] of Object.entries(params)) out[k] = typeof v === 'object' && v !== null ? tr.label(v) : v;
-  return out;
-}
 
 /** 이번 턴을 돌려 본 결과 (S1-d B6 · B7). 상태(불변 객체)마다 기억해 다시 그릴 때 다시 돌리지 않는다 */
 const probeCache = new WeakMap<GameState, Map<string, ProbeResult[]>>();
@@ -287,7 +282,7 @@ function gapRangeText(tr: Translator, lo: number, hi: number): string {
   return tr.t('ui.plan.est.mixedRange', { short: -lo, left: hi });
 }
 
-/** 이번 턴 쓰는 양 (S1-e): 사람 수 · 한 달(한 철) 먹는 식량 · 태우는 장작. 상황 화면 칸과 팝업 머리 칩 */
+/** 이번 턴 쓰는 양 (S1-e): 사람 수 · 한 달(한 철) 먹는 식량 · 태우는 장작. 상단 띠 식량 · 장작 칸의 펼침 */
 export function turnUseText(tr: Translator, def: ChapterDefinition, s: GameState): string {
   return tr.t(`ui.use.${s.work.turn.kind}`, { n: present(s).length, food: round(turnEat(def, s), 10), wood: round(turnFirewood(def, s), 10) });
 }
@@ -309,29 +304,6 @@ export function winterChip(tr: Translator, def: ChapterDefinition, s: GameState)
 /** 굶은 날이 쌓인 사람 중 가장 많은 날 (없으면 0) */
 export function hungerNow(s: GameState): number {
   return Math.max(0, ...present(s).map((p) => p.hungerDays));
-}
-
-/** 팝업 머리의 기본 칩 (식량 · 장작 · 날씨) + 위험·기회 칩.
- *  계절 턴 한가운데의 사건은 단계 시작 때 값(work.stageStart)을 쓴다: 중간 정산은 이 칩으로만 보인다 (§B2.3, §B9 5번) */
-function keyChips(tr: Translator, def: ChapterDefinition, s: GameState, slot?: string): Chip[] {
-  const at = s.work.turn.kind === 'season' && slot === 'mid' ? s.work.stageStart : undefined;
-  const days = Math.floor(at ? at.foodDays : foodDays(def, s));
-  const kg = at ? at.foodKg : totalKg(s.stores.food);
-  const wood = at ? at.firewood : s.stores.firewood;
-  const woodDays = at ? at.firewoodDays : firewoodDays(def, s);
-  const chips: Chip[] = [
-    { text: tr.t('ui.chip.food', { kg: Math.round(kg), days }), tone: days < def.balance.ui.foodWarnDays ? 'warn' : 'normal', base: true },
-    { text: tr.t('ui.chip.firewood', { kg: Math.round(wood) }), tone: woodDays < def.balance.ui.firewoodWarnDays ? 'warn' : 'normal', base: true },
-    { text: weatherSummary(tr, s), tone: 'normal', base: true },
-  ];
-  // 이번 턴 쓰는 양 (S1-e): 전략을 고를 때만 (사건 · 남은 고기 팝업에는 넣지 않는다). 경고 칩 다음 자리
-  if (slot === 'plan') chips.push({ text: turnUseText(tr, def, s), tone: 'normal', lead: true });
-  // 겨울 준비 칩 (S1-d B1): 위험이면 경고 칩 묶음 맨 앞에
-  const winter = slot === 'mid' ? undefined : winterChip(tr, def, s);
-  if (winter) chips.push(winter);
-  // 위험·기회 칩 (늑대 무리, 곰, 물고기 떼 등)은 기본 칩 뒤에. 넘치면 팝업 머리에서 "외 n개"로 접힌다
-  for (const ch of s.work.brief?.chips ?? []) chips.push({ text: lineText(tr, ch), tone: ch.tone });
-  return chips;
 }
 
 /**
@@ -445,6 +417,8 @@ function researchCard(tr: Translator, def: ChapterDefinition, s: GameState, tech
   if (path[0] && path[0] !== id) lines.push({ text: tr.t('ui.plan.research.card.locked', { cell: cellName(tr, path[0]) }) });
   else if (v.shortage) lines.push({ text: tr.t('ui.plan.research.card.short', { short: shortageText(tr, v) }), warn: true });
   else if (v.cost && !v.costPaid) lines.push({ text: tr.t('ui.plan.research.card.cost', { cost: costText(tr, v) }) });
+  // 선물 출처 (S3-B-e-2): 시작 몫이 어디서 왔는지 — 첫 갈래의 33% 시작
+  const gift = cellGiftSource(tr, s, v);
   const open = v.opens[0];
   if (open) lines.push({ text: tr.t('ui.plan.research.card.opens', { name: openName(tr, open) }) });
   return {
@@ -453,6 +427,7 @@ function researchCard(tr: Translator, def: ChapterDefinition, s: GameState, tech
     tag: now ? tr.t('ui.plan.research.card.now') : tr.t('ui.plan.research.card.branch', { branch: branchName(tr, v.branch), n: v.order }),
     now,
     lines,
+    ...(gift ? { gift } : {}),
     selected: tech.research.target === id,
   };
 }
@@ -620,19 +595,6 @@ function forecastText(tr: Translator, def: ChapterDefinition, s: GameState, uids
 export const FORECAST_SAMPLES = 2;
 
 function policyModel(tr: Translator, def: ChapterDefinition, s: GameState): DecisionModel {
-  // 조언자 순서는 자리 정의 순서 (어른 · 사냥 · 씨앗 · 손재주, 2026-12-02). 엔진의 조언 순서는 그대로 둔다
-  const advice = s.work.advice.slice().sort((a, b) => seatRank(def, s.people[a.personId]!) - seatRank(def, s.people[b.personId]!));
-  const quotes: Quote[] = advice.map((a) => {
-    const p = s.people[a.personId]!;
-    return {
-      key: a.personId,
-      seat: p.advisor?.seat,
-      name: personTitledText(tr, s, p),
-      tag: p.advisor ? tr.t(`stance.${p.advisor.stance}`) : undefined,
-      text: lineText(tr, a.line),
-      ailing: p.ailments.length > 0,
-    };
-  });
   const cands = s.work.candidates;
   const slotOf = (uid: string) => {
     const c = cands.find((x) => x.uid === uid);
@@ -683,7 +645,6 @@ function policyModel(tr: Translator, def: ChapterDefinition, s: GameState): Deci
       ...(est ? { est } : {}),
       ...((p.slot === 'food' || p.slot === 'major') && policyDurable(def, p.id) ? { durable: true } : {}),
       hint: cand.hint,
-      scene: resolveSceneSpec(def, s, p.scene, cand.place ?? p.place ?? s.campPlace, s.work.weather[0] ?? ''),
       group: p.slot,
     };
   });
@@ -700,8 +661,6 @@ function policyModel(tr: Translator, def: ChapterDefinition, s: GameState): Deci
     key: `policy-${s.turn}-${s.month}`,
     kicker: kicker(tr, def, s),
     title: tr.t(s.work.turn.kind === 'season' ? 'ui.sheet.policies.season' : 'ui.sheet.policies'),
-    chips: keyChips(tr, def, s, 'plan'),
-    quotes,
     choices,
     command: (uid) => ({ type: 'choosePlan', uids: [uid] }),
     plan: {
@@ -767,8 +726,6 @@ export function decisionModel(tr: Translator, def: ChapterDefinition, s: GameSta
       key: d.uid,
       kicker: kicker(tr, def, s, 'late'),
       title: tr.t('leftover.title'),
-      chips: keyChips(tr, def, s),
-      quotes: [],
       intro: { text: tr.t('leftover.text', { kg: Math.round(d.kg) }) },
       people: [],
       summary: eventSummary(tr, def, s, 'late'),
@@ -789,12 +746,12 @@ export function decisionModel(tr: Translator, def: ChapterDefinition, s: GameSta
 
   const ev = findEvent(def, d.eventId);
   const leaderId = currentEntry(s)?.bound.leaderId;
-  const quotes: Quote[] = [];
   const people: EventPerson[] = [];
   const omen = new Set(omenHolders(def, s).filter((h) => h.rec.omens.length > 0).map((h) => h.person.id));
   // 선택지 · 대가 문구에도 사건 본문의 변수(묶인 인물 actor_<슬롯>, 자리에 앉은 사람 seat_<자리>)를 쓴다 (S2-d-4 계승 사건)
   const text = eventText(def, s, ev, d.actors);
-  const tp = textParams(tr, text.params);
+  // 변수는 진행 · 결과 글과 같은 곳에서 (고른 뒤 "결정: 티르를 세운다"를 다시 그릴 수 있게 기억된다, story.eventWords)
+  const tp = eventWords(tr, def, s, ev.id)!.params;
   for (const sp of ev.speakers ?? []) {
     const who = sp.who;
     let id: string | undefined;
@@ -805,24 +762,28 @@ export function decisionModel(tr: Translator, def: ChapterDefinition, s: GameSta
     const p = id ? s.people[id] : undefined;
     if (!isPresent(p)) continue;
     const line = tr.t(sp.line, tp);
-    quotes.push({ key: `${sp.line}-${p.id}`, seat: p.advisor?.seat, name: personTitledText(tr, s, p), text: line, ailing: p.ailments.length > 0 });
     people.push(eventPerson(tr, def, s, p, omen, line));
   }
   // 선택지를 미는 조언자 (엔진 읽기 함수, 좋아함 +1만): 사건 화면 버튼의 메달과 아치에 설 사람
   const backing = optionBackers(def, s, ev, d.actors);
+  // 선택지의 연구 선물 출처 (데이터의 tech 효과 gift · by)
+  const optionGift = (effects: readonly Effect[]): string | undefined =>
+    effects.flatMap((e) => (e.type === 'tech' && e.gift ? [giftSourceText(tr, s, e.by, e.id, e.gift)] : [])).find((x): x is string => !!x);
+  // 선택지가 세우는 사람 (계승 후보): 그 슬롯에 묶인 사람
+  const candidateOf = (slot: string | undefined): EventPerson | undefined => {
+    const p = slot ? s.people[d.actors[slot] ?? ''] : undefined;
+    return isPresent(p) ? eventPerson(tr, def, s, p, omen) : undefined;
+  };
   return {
     kind: 'event',
     key: d.uid,
     kicker: kicker(tr, def, s, d.slot),
     title: tr.t(`event.${ev.id}.title`),
-    chips: keyChips(tr, def, s, d.slot),
-    quotes,
     people,
     summary: eventSummary(tr, def, s, d.slot),
     eventId: ev.id,
     slot: d.slot,
-    intro: { text: lineText(tr, text), scene: resolveSceneSpec(def, s, ev.scene, currentPlace(s) ?? s.campPlace, s.work.weather[1] ?? '') },
-    lead: eventLead(tr, ev.id),
+    intro: { text: lineText(tr, text) },
     choices: optionStatuses(def, s, ev, d.actors).map(({ option, available, hint }) => ({
       id: option.id,
       title: tr.t(`event.${ev.id}.opt.${option.id}`, tp),
@@ -830,6 +791,8 @@ export function decisionModel(tr: Translator, def: ChapterDefinition, s: GameSta
       hint,
       disabled: !available,
       lockText: available ? undefined : (opt(tr, `event.${ev.id}.opt.${option.id}.lock`) ?? tr.t('ui.sheet.locked')),
+      ...(candidateOf(option.actor) ? { candidate: candidateOf(option.actor)! } : {}),
+      ...(optionGift(option.effects) ? { gift: optionGift(option.effects)! } : {}),
       backers: (backing[option.id] ?? []).flatMap((b) => {
         const p = s.people[b.personId];
         return b.score > 0 && isPresent(p) ? [eventPerson(tr, def, s, p, omen)] : [];
@@ -863,79 +826,4 @@ export function lostText(tr: Translator, lost: readonly Choice[]): string | unde
   const c = lost[0];
   if (!c) return undefined;
   return c.category === 'research' ? tr.t('ui.plan.lost.boost') : tr.t('ui.plan.lost', { name: c.title });
-}
-
-interface PopupProps {
-  model: DecisionModel;
-  open: boolean;
-  setOpen: (o: boolean) => void;
-  send: (c: Command) => void;
-}
-
-/**
- * 사건 · 남은 고기 처리 팝업 (S3-B-c-2부터 전략은 명령판에서 고른다 — screens/CommandPanel.tsx).
- * 고른 것은 팝업을 닫아도 남는다. 확정해야 다음으로 간다. e 단계에서 사건 화면으로 바뀐다.
- */
-export function DecisionPopup({ model, open, setOpen, send }: PopupProps) {
-  const tr = useT();
-  const [picked, setPicked] = useState<string[]>([]);
-  // 결정이 바뀌면(새 사건) 고른 것을 지운다
-  useEffect(() => setPicked([]), [model.key]);
-
-  const toggle = useCallback((ch: Choice) => setPicked((prev) => togglePick(model, prev, ch)), [model]);
-  const pickedChoice = picked.map((id) => model.choices.find((c) => c.id === id)).find((c): c is Choice => !!c && !c.disabled);
-  const confirm = useCallback(() => {
-    if (!pickedChoice) return;
-    send(model.command(pickedChoice.id));
-  }, [pickedChoice, model, send]);
-
-  // 키보드: 1~5 고르기, Enter 확정
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement) return;
-      if (/^[1-9]$/.test(e.key)) {
-        const ch = model.choices[Number(e.key) - 1];
-        if (ch && !ch.disabled) toggle(ch);
-      } else if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) {
-        e.preventDefault();
-        confirm();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, model, confirm, toggle]);
-
-  const startLabel = tr.t('ui.bar.confirm');
-  const summary = pickedChoice ? `${tr.t('ui.bar.pickedOption')}: ${pickedChoice.title}` : tr.t('ui.sheet.eventHint');
-  const costLine = pickedChoice?.cost ? tr.t('ui.sheet.optionCost', { cost: pickedChoice.cost }) : undefined;
-
-  return (
-    <DecisionSheet
-      open={open}
-      onClose={() => setOpen(false)}
-      kicker={model.kicker}
-      title={model.title}
-      chips={model.chips}
-      footer={
-        <>
-          <span className={c.footText}>
-            <span className={c.footMain}>{summary}</span>
-            {costLine && <span className={c.footSub}>{costLine}</span>}
-          </span>
-          {pickedChoice ? (
-            <button type="button" className={u.btnPrimary} onClick={confirm}>
-              {startLabel}
-            </button>
-          ) : (
-            <span className={u.btnDisabled} aria-disabled="true">
-              {startLabel}
-            </span>
-          )}
-        </>
-      }
-    >
-      <EventBody model={model} picked={picked} onPick={toggle} />
-    </DecisionSheet>
-  );
 }

@@ -30,6 +30,17 @@ describe('pickArches', () => {
     expect(a[0]!.backs?.id).toBe('a');
   });
 
+  it('"쪽에 선다"(backs)는 그 선택지를 실제로 미는 사람에게만 — 데이터에서 채운 사람은 미는 선택지가 있어도 대사 · 이름만 (e-2 결정)', () => {
+    // asha는 a를 밀지만 a는 rokan이 먼저 차지 → asha는 말하는 사람으로만 채워진다
+    const a = pickArches([person('asha'), person('kern')], [choice('a', ['rokan', 'asha']), choice('b')]);
+    expect(a.map((x) => [x.person.personId, x.backs?.id])).toEqual([
+      ['rokan', 'a'],
+      ['asha', undefined],
+    ]);
+    // 미는 사람은 늘 자기가 미는 선택지에 선다
+    for (const x of a) if (x.backs) expect(x.backs.backers?.some((b) => b.personId === x.person.personId)).toBe(true);
+  });
+
   it('아무도 없으면 빈 배열 (장면 그림)', () => {
     expect(pickArches([], [choice('a'), choice('b')])).toEqual([]);
   });

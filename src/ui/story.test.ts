@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { chapters, commonStrings } from '../data/registry';
 import { createTranslator } from '../i18n';
 import { ch1, newGame } from '../test/fixtures';
-import type { Line, PhaseReport } from '../engine';
-import { eventLead, firstSentence, foldRows, paragraphs, recapOf, seasonProgressLines, techSummary } from './story';
+import { availableOptions, reduce, type Line, type PhaseReport } from '../engine';
+import { chosenText, eventLead, firstSentence, foldRows, paragraphs, recapOf, seasonProgressLines, techSummary } from './story';
 import { lineText } from './format';
 
 const tr = createTranslator([commonStrings.ko, chapters['ch1']!.strings.ko], { tribe: '잿빛강 사람들' });
@@ -41,6 +41,61 @@ describe('글 만들기', () => {
     expect(ps).toHaveLength(3);
     expect(ps[1]).toMatchObject({ label: tr.t(`event.${ev}.title`), text: eventLead(tr, ev), lead: true });
     expect(ps[2]!.lead).toBeUndefined();
+  });
+
+  it('사건 직전 글과 고른 것은 사건 변수로 채운다 — 모든 사건, 고르기 전과 고른 뒤 (S3-B-e-2: 줄기 사건의 "{actor_hero:이}")', () => {
+    const base = newGame('story-lead');
+    const mourning = structuredClone(base);
+    const gone = Object.values(mourning.people).find((x) => x.alive && !x.advisor && !x.isChief)!;
+    gone.alive = false;
+    gone.diedMonth = mourning.month - 1;
+    const bad = /[{⟨]/;
+    for (const ev of ch1.content.events) {
+      const from = Object.values(ev.actors ?? {}).some((q) => q.alive === false) ? mourning : base;
+      const r = reduce(ch1, from, { type: 'debug', debug: { op: 'forceEvent', eventId: ev.id } });
+      expect(r.error, ev.id).toBeUndefined();
+      const s = r.state;
+      // 줄기 사건은 엔진이 주인공(hero = 줄기 자리에 앉은 사람)을 묶어 연다 — 강제로 열면 묶이지 않으므로 같은 규칙으로 묶는다
+      const arc = (ch1.arcs ?? []).find((a) => a.stages.some((st) => st.event === ev.id));
+      if (arc?.seat && s.work.decision?.kind === 'event' && !s.work.decision.actors['hero']) {
+        s.work.decision.actors['hero'] = Object.values(s.people).find((p) => p.alive && !p.departed && p.advisor?.seat === arc.seat)!.id;
+      }
+      const report = s.work.reports[s.work.reports.length - 1]!;
+      // 고르기 전: 결정이 열려 있어 엔진에서 변수를 얻는다 — 글이 비지 않고 깨지지 않는다
+      const lead = paragraphs(tr, ch1, s, report.lines).find((p) => p.lead);
+      expect(lead, ev.id).toBeDefined();
+      expect(lead!.text, ev.id).not.toBe('');
+      expect(lead!.text, ev.id).not.toMatch(bad);
+      // 고른 뒤: 같은 턴이면 기억한 변수로 (사건 직전 글 · 고른 것 · 회고)
+      // (계승 사건은 족장 자리가 비어야 선택지가 있다 — 고른 뒤는 렌더 시험의 계승 흐름에서 본다)
+      const opt = availableOptions(ch1, s, s.work.decision!)[0];
+      if (!opt) continue;
+      const s2r = reduce(ch1, s, { type: 'chooseOption', uid: s.work.decision!.uid, optionId: opt });
+      expect(s2r.error, ev.id).toBeUndefined();
+      const s2 = s2r.state;
+      const lines = s2.work.reports.flatMap((x) => x.lines).filter((l) => l.group === 'event');
+      for (const p of paragraphs(tr, ch1, s2, lines)) expect(p.text, `${ev.id} 고른 뒤`).not.toMatch(bad);
+      expect(lines.some((l) => l.key === 'line.chose'), ev.id).toBe(true);
+      const chose = paragraphs(tr, ch1, s2, lines).map((p) => p.text).join(' ');
+      expect(chose, ev.id).toContain(tr.t('line.chose', { option: '' }).trim());
+    }
+  }, 30_000);
+
+  it('변수를 모르면(턴 중간에 불러와 기억이 없음) 깨진 글 대신 빈 글 · 사건 제목', () => {
+    const s = newGame('story-lead-unknown');
+    const ev = 'rokan_demand';
+    expect(eventLead(tr, ev)).toBe('');
+    const r: PhaseReport = {
+      slot: 'mid',
+      scene: { bg: 'x' },
+      lines: [{ key: `event.${ev}.title`, group: 'event' }],
+      deltas: {},
+      rows: [],
+      alerts: [],
+      from: { food: 0, firewood: 0 },
+    };
+    expect(recapOf(tr, ch1, s, r)!.text).toBe(tr.t(`event.${ev}.title`));
+    expect(chosenText(tr, ch1, s, { key: 'event.chief_succession.opt.tir' })).toBe('');
   });
 
   it('한 줄 회고: 사건이 있으면 사건 직전 문장과 고른 것', () => {

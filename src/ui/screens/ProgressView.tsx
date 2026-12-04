@@ -73,7 +73,7 @@ export function ProgressView({ def, state, index, onNext, send, paused = false, 
       // 개발용 ?fill=N: 단계마다 N자 시험 글 한 문단 (측정용, 빌드에서는 늘 null)
       const fill = devFill();
       const paras = fill ? [{ text: fillText(fill) }] : paragraphs(tr, def, state, lines[i]!);
-      return { report: r, head: phaseHead(tr, def, state, r.slot, r.month), paras, recap: phaseRecap(tr, paras, r.lines) };
+      return { report: r, head: phaseHead(tr, def, state, r.slot, r.month), paras, recap: phaseRecap(tr, def, state, paras, r.lines) };
     });
   }, [reports, index, tr, def, state, seasonTurn]);
   const current = report && isPhase(report) ? phases[phases.length - 1] : undefined;
@@ -83,7 +83,7 @@ export function ProgressView({ def, state, index, onNext, send, paused = false, 
   const sched = typeSchedule(texts, { startAt: PROGRESS_TIMING.startAt * pm, perChar, gap: PROGRESS_TIMING.paraGap * pm });
   const end = sched.end;
 
-  // 결정 (중순 사건, 남은 고기): 이 단계의 글이 다 나온 뒤에 띠 → 팝업
+  // 결정 (중순 사건, 남은 고기): 이 단계의 글이 다 나온 뒤에 띠 → 사건 화면
   const model = isLast && state.step === 'decision' ? decisionModel(tr, def, state) : undefined;
 
   // 자동 진행: 서술이 보일 때 타이핑을 시작하고, 끝나면 잠시 쉰 뒤 다음 단계로

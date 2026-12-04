@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { calendarDate, researchClosed, type ChapterDefinition, type Command, type GameState } from '../../engine';
 import { lostText, reconcilePicked, togglePick, type Backer, type Choice, type DecisionModel, type PlanSection, type ResearchCard } from '../components/Decision';
-import { type Chip } from '../components/DecisionSheet';
+import { type Chip } from '../components/Decision';
 import { Portrait } from '../components/SceneView';
 import { BigButton, Diamond, HintText, Medal, Panel } from '../b/parts';
 import { FaceIcon } from '../b/icons';
@@ -448,6 +448,11 @@ function ResearchRows({ cards, closed, notice, status, onPick, treeLink }: { car
             {c.tag && <span className={cx(p.tag, c.now && p.tagNow)}>{c.tag}</span>}
           </span>
           {c.lines[0] && <span className={cx(p.rowLine, p.k3, c.lines[0].warn && p.warn)}>{c.lines[0].text}</span>}
+          {c.gift && (
+            <span className={cx(p.rowLine, p.k3, p.gift)} data-research-gift="">
+              {c.gift}
+            </span>
+          )}
           {c.selected &&
             c.lines.slice(1).map((l) => (
               <span key={l.text} className={cx(p.rowLine, p.detail, p.f2, l.warn && p.warn)}>

@@ -285,6 +285,13 @@
   min-width: 0;
 }
 
+/* 선택지가 세우는 사람 (계승 후보): 이름 줄 앞 메달, 줄 가운데에 맞춤 */
+.optWho {
+  flex: none;
+  align-self: center;
+  display: flex;
+}
+
 .optNum {
   flex: none;
   font-size: var(--fs-xs);
@@ -307,11 +314,17 @@
 }
 
 .optCost,
+.optGift,
 .optLock {
   font-size: var(--fs-sm);
   line-height: 1.5;
   color: var(--panel-muted);
   padding-left: calc(1ch + 10px);
+}
+
+/* 선물 출처 (첫 갈래): 줄이는 단계에서도 접지 않는다 */
+.optGift {
+  color: var(--growth-ink, var(--panel-muted));
 }
 
 .optLock {

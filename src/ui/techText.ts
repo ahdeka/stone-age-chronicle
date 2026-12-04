@@ -94,6 +94,31 @@ export function giftText(tr: Translator, s: GameState, v: CellView): string | un
   return name ? tr.t('ui.tree.gift.by', { name, pct }) : tr.t('ui.tree.gift', { pct });
 }
 
+/** 몫 글: 1/2 · 1/3 · 2/3 · 1/4 같은 작은 분수면 분수, 아니면 % ("갈돌 1/3") */
+export function shareText(x: number): string {
+  for (let d = 2; d <= 6; d++) {
+    const n = Math.round(x * d);
+    if (n > 0 && n < d && Math.abs(x * d - n) < 1e-6) return `${n}/${d}`;
+  }
+  return `${Math.round(x * 100)}%`;
+}
+
+/**
+ * 선물 출처 한 줄 (S3-B-e-2, 계획 §8.1 e): "아샤가 이미 알던 것 · 갈돌 1/3".
+ * 4월 첫 갈래 선택지 · 명령판 연구 칸이 같은 글을 쓴다 (첫 갈래의 33% 시작을 버그로 읽지 않게). 준 사람을 모르면 없음
+ */
+export function giftSourceText(tr: Translator, s: GameState, by: string | undefined, cell: string, share: number): string | undefined {
+  const name = personName(tr, s, by);
+  if (!name || share <= 1e-9) return undefined;
+  return tr.t('ui.gift.knew', { name, cell: tr.t(`tech.${cell}`), share: shareText(share) });
+}
+
+/** 칸에 들어 있는 선물의 출처 한 줄 (아직 켜지지 않은 칸만) */
+export function cellGiftSource(tr: Translator, s: GameState, v: CellView): string | undefined {
+  if (v.status === 'done' || v.gifted <= 1e-9) return undefined;
+  return giftSourceText(tr, s, v.giftBy, v.id, v.gifted / v.work);
+}
+
 /** 켜진 때: "2년차 봄" */
 export function doneAtText(tr: Translator, def: ChapterDefinition, s: GameState, month: number): string {
   const d = calendarDate(def, s, month);

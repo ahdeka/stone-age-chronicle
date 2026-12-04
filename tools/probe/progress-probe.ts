@@ -9,10 +9,12 @@
 //      그다음 Space(글 바로 보기)로 글을 다 내고 화면을 잰다(src/ui/dev/measure.ts: 페이지 스크롤 · 잘림 · 화면 밖 · 가장 작은 글자 ·
 //      한 줄 글자 수 · 계절 턴 서술 속 숫자 · 이야기 칸 넘침).
 //   3. 턴 내내: 지난 단계 글 노드가 지워지거나 글이 바뀐 횟수(MutationObserver), 띠 그림 겹 수의 가장 큰 값.
+// 사건 화면(S3-B-e-2): 열릴 때마다 한 번 재고(아치 · 줄임 · 본문 넘침 · 버튼 보임), 잠기지 않은 첫 선택지 번호 → Enter.
+//   --shots <폴더>: 사건 화면을 그 폴더에 e2-<경우>-<n>-<폭>.png로 찍는다 (애도처럼 주소 인자로 열 수 없는 사건의 캡처).
 // 그리고 300자 시험 글(?fill=300) × 초입 · 한가운데 · 끝자락을 움직임 줄이기로 세워 1366×650에서 지금 단계가 이야기 칸 안에 다 보이는지.
 
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'vite';
@@ -27,6 +29,7 @@ const sizes = flag('--sizes', '1366x650,1536x695,1920x950')
   .split(',')
   .map((s) => s.split('x').map(Number) as [number, number]);
 const only = flag('--only', '');
+const shots = flag('--shots', '');
 
 interface Case {
   name: string;
@@ -44,6 +47,10 @@ const CASES: Case[] = [
   ),
   { name: 'year1_feb', query: 'preset=year1_feb&seed=probe-a' },
   { name: 'year2_cave', query: 'preset=year2_cave&seed=probe-a' },
+  // 사건 화면 (S3-B-e-2): 계승(월초) · 4월 첫 갈래(월초, 봄 시작 1턴 뒤) · 대사냥 중순 사건과 남은 고기 처리(늦가을 시작)
+  { name: 'ev-chief', query: 'preset=chief_succession&seed=probe-a' },
+  { name: 'ev-branch', query: 'seed=probe-a&turns=1' },
+  { name: 'ev-hunt', query: 'preset=grey_river_autumn&seed=probe-a&pick=reindeer_big_hunt' },
 ];
 
 /** 300자 시험 글: 1366×650에서 단계마다 */
@@ -224,16 +231,32 @@ async function playCase(cdp: Cdp, port: number, c: Case, w: number, h: number): 
       if (s.screen && res.reached[res.reached.length - 1] !== (s.dialog ? `${s.screen}+결정` : s.screen)) res.reached.push(s.dialog ? `${s.screen}+결정` : s.screen);
       if (s.screen === 'result') break;
       if (s.dialog) {
-        // 고를 수 없는 선택지면 다음 번호로 (1 · 2 · 3 · 4 차례)
-        await key(String((dialogTries++ % 4) + 1));
+        // 사건 화면 (EventView, S3-B-e-2): 한 번 재고, 잠기지 않은 첫 선택지의 번호 → Enter (키보드만)
+        const ev = await cdp.eval<{ event: boolean; first: number; title: string }>(
+          `(() => { const v = document.querySelector('[data-screen=event]'); const opts = v ? [...v.querySelectorAll('[data-option]')] : []; return { event: !!v, first: opts.findIndex((o) => !o.hasAttribute('aria-disabled')), title: v?.querySelector('h1')?.textContent ?? '' }; })()`,
+        );
+        if (ev.event && res.reached[res.reached.length - 1] !== `사건 ${ev.title}`) {
+          res.reached.push(`사건 ${ev.title}`);
+          await sleep(400); // 줄임 단계 · 글꼴
+          res.measures.push({ at: `사건 ${ev.title}`, ...(await cdp.eval<Measure>('window.__measure()')) });
+          if (shots) {
+            mkdirSync(shots, { recursive: true });
+            const n = res.reached.filter((x) => x.startsWith('사건 ')).length;
+            const shot = await cdp.send<{ data: string }>('Page.captureScreenshot', { format: 'png' });
+            const file = join(shots, `e2-${c.name}-${n}-${w}.png`);
+            writeFileSync(file, Buffer.from(shot.data, 'base64'));
+            console.log('찍음', file);
+          }
+        }
+        await key(String(ev.first >= 0 ? ev.first + 1 : (dialogTries++ % 4) + 1));
         await key('Enter');
         await sleep(300);
         continue;
       }
       if (s.screen === 'command') {
-        if (s.btns.includes('결정하기')) {
+        if (s.btns.some((b) => b.startsWith('결정하기'))) {
           // 월초 사건: 키보드로 "결정하기"까지 옮겨 간다 (Tab)
-          if (s.focus === '결정하기') await key('Enter');
+          if (s.focus.startsWith('결정하기')) await key('Enter');
           else if (tabs++ < 60) await key('Tab');
           continue;
         }
@@ -285,7 +308,10 @@ async function fillCase(cdp: Cdp, port: number, c: Case): Promise<Measure> {
 function summary(m: Measure): string {
   const pr = m.progress ?? {};
   const lc = `한 줄 폭 ${pr.lineEm ?? '-'}em(${pr.lineW ?? ''})${pr.lineChars ? ` (실제 글자 띄어쓰기 포함 ${pr.lineChars.min}~${pr.lineChars.max} · 가운데 ${pr.lineChars.median}, ${pr.lineChars.lines}줄)` : ''}`;
-  return `${m.at ?? ''} 스크롤 ${m.scroll.x}×${m.scroll.y} · 잘림 ${m.clipped.length} · 밖 ${m.outside.length} · 글자 ${m.minFont}px · ${lc} · 숫자 ${pr.digits?.length ?? 0} · 띠 ${pr.strips} · 이야기 넘침 ${pr.storyOver}px`;
+  const base = `${m.at ?? ''} 스크롤 ${m.scroll.x}×${m.scroll.y} · 잘림 ${m.clipped.length} · 밖 ${m.outside.length} · 글자 ${m.minFont}px`;
+  // 사건 화면 (S3-B-e-2): 아치 · 줄임 · 본문 넘침 · 버튼 보임
+  if (m.event) return `${base} · 아치 ${m.event.cast} · 줄임 ${m.event.fit} · 본문 ${m.event.bodyH}px 넘침 ${m.event.bodyOver}px · 버튼 ${m.event.optionsShown}/${m.event.options} · 확정 ${m.event.confirmShown ? '보임' : '안 보임'} · 한 줄 ${m.event.lineEm ?? '-'}em`;
+  return `${base} · ${lc} · 숫자 ${pr.digits?.length ?? 0} · 띠 ${pr.strips} · 이야기 넘침 ${pr.storyOver}px`;
 }
 
 async function main() {
@@ -333,6 +359,7 @@ async function main() {
           if (m.minFont < 13) why.push(`${m.at} 글자 ${m.minFont}px`);
           if (m.progress?.digits?.length) why.push(`${m.at} 서술 속 숫자 ${m.progress.digits.join(' / ')}`);
           if (m.progress?.lineEm !== undefined && m.progress.lineEm < 32) why.push(`${m.at} 한 줄 폭 ${m.progress.lineEm}em`);
+          if (m.event && (m.event.optionsShown < m.event.options || !m.event.confirmShown)) why.push(`${m.at} 버튼 ${m.event.optionsShown}/${m.event.options} · 확정 ${m.event.confirmShown}`);
         }
         if (why.length) bad.push(`${r.name} ${r.size}: ${why.join(' · ')}`);
       }

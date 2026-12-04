@@ -148,7 +148,6 @@
 
 .btnPrimary,
 .btnGhost,
-.btnDisabled,
 .btnText {
   display: inline-flex;
   align-items: center;
@@ -184,70 +183,12 @@
   border-color: var(--border-hover);
 }
 
-.btnDisabled {
-  border: none;
-  background: var(--raised);
-  color: var(--text-disabled);
-  font-weight: 700;
-  cursor: not-allowed;
-}
-
 .btnText {
   min-height: var(--touch);
   border: none;
   background: transparent;
   color: var(--text-muted);
   font-size: var(--fs-md);
-}
-
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: 10px;
-  background: var(--inset);
-  border: 1px solid var(--border);
-  font-size: var(--fs-sm);
-  white-space: nowrap;
-}
-
-.chipWarn {
-  background: var(--warn-bg);
-  border-color: var(--warn-border);
-  color: var(--warn-soft);
-}
-
-.chipGood {
-  border-color: #3a5a42;
-}
-
-.risk {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 12px;
-  font-size: var(--fs-xs);
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.sure {
-  background: var(--risk-sure-bg);
-  color: var(--risk-sure);
-}
-.fair {
-  background: var(--risk-fair-bg);
-  color: var(--risk-fair);
-}
-.risky {
-  background: var(--risk-risky-bg);
-  color: var(--risk-risky);
-}
-.unknown {
-  background: var(--risk-unknown-bg);
-  color: var(--risk-unknown);
 }
 
 .icon {

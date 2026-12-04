@@ -1,4 +1,4 @@
-// 화면 스모크 테스트: 주요 화면(인트로, 상황 화면, 결정 팝업, 진행 단계, 정산, 결말)을 서버 렌더링으로 그려
+// 화면 스모크 테스트: 주요 화면(인트로, 상황 화면, 사건 화면, 진행 단계, 정산, 결말)을 서버 렌더링으로 그려
 // 렌더 오류와 누락 문자열(⟨키⟩)을 잡는다. 타이핑 전 상태라도 화면 읽기용 전체 글이 들어 있다.
 
 import { renderToString } from 'react-dom/server';
@@ -9,22 +9,22 @@ import { applyCommand, availableOptions, createGame, reduce, seasonsLeft, type G
 import { HOWTO_LINES, HowToPlayDialog } from './components/HowToPlay';
 import { createTranslator } from '../i18n';
 import { ch1, choose, finishMonth, keepAlive, newGame, pick, pickFood, run, springGame, toFirstSeason } from '../test/fixtures';
-import { decisionModel, DecisionPopup, lostText, reconcilePicked } from './components/Decision';
+import { decisionModel, lostText, reconcilePicked } from './components/Decision';
 import { ensureTech } from '../engine/tech/tech';
 import { generateCandidates } from '../engine/policy/candidates';
-import { orderChips } from './components/DecisionSheet';
 import { CommandPanel } from './screens/CommandPanel';
 import { TechTree } from './components/TechTree';
 import { TreeContext, type TreeApi } from './tree';
 import { I18nProvider } from './i18n';
 import { MotionProvider } from './motion';
 import { EndingScreen } from './screens/EndingScreen';
+import { EventView } from './screens/EventView';
 import { IntroScreen } from './screens/IntroScreen';
 import { ProgressView } from './screens/ProgressView';
 import { ResultScreen } from './screens/ResultScreen';
 import { SituationScreen } from './screens/SituationScreen';
 import { TitleScreen } from './screens/TitleScreen';
-import { eventLead, orderRows } from './story';
+import { eventLead, orderRows, paragraphs } from './story';
 
 const tables = [commonStrings.ko, chapters['ch1']!.strings.ko];
 const tr = createTranslator(tables, { tribe: '잿빛강 사람들' });
@@ -61,12 +61,12 @@ function step1(s: GameState): string {
   return panel(s, 'food', []);
 }
 
-/** 결정: 전략이면 명령판(처음 모습), 사건 · 남은 고기면 팝업 */
+/** 결정: 전략이면 명령판(처음 모습), 사건 · 계승 · 애도 · 남은 고기면 사건 화면 (S3-B-e) */
 function sheet(s: GameState): string {
   const model = decisionModel(tr, ch1, s);
   if (!model) throw new Error('no decision');
   if (model.plan) return panel(s);
-  return html(<DecisionPopup model={model} open setOpen={noop} send={noop} />);
+  return html(<EventView def={ch1} state={s} model={model} open setOpen={noop} send={noop} />);
 }
 
 /** 대사냥 한 달을 사건과 남은 고기를 처리하며 끝까지 진행하고, 지나간 상태들을 모은다 */
@@ -461,7 +461,7 @@ describe('화면', () => {
     expect(h).not.toContain('⟨');
   });
 
-  it('모든 사건을 팝업으로 띄워도 누락 문자열이 없다', () => {
+  it('모든 사건을 사건 화면으로 그려도 누락 문자열 · 채우지 못한 변수가 없고, 위험 단서는 전체 문장 · 대가 문구 · 잠긴 까닭 · 버튼 순서는 데이터 순서', () => {
     const base = newGame('ui');
     // 애도 사건은 지난달 죽은 사람이 있어야 묶인다
     const mourning = structuredClone(base);
@@ -472,7 +472,26 @@ describe('화면', () => {
       const from = Object.values(ev.actors ?? {}).some((q) => q.alive === false) ? mourning : base;
       const r = reduce(ch1, from, { type: 'debug', debug: { op: 'forceEvent', eventId: ev.id } });
       expect(r.error, ev.id).toBeUndefined();
-      expect(sheet(r.state), ev.id).not.toContain('⟨');
+      // 줄기 사건은 엔진이 주인공(hero = 줄기 자리에 앉은 사람)을 묶어 연다 — 강제로 열면 묶이지 않으므로 같은 규칙으로 묶는다
+      const arc = (ch1.arcs ?? []).find((a) => a.stages.some((st) => st.event === ev.id));
+      const d = r.state.work.decision;
+      if (arc?.seat && d?.kind === 'event' && !d.actors['hero']) d.actors['hero'] = Object.values(r.state.people).find((p) => p.alive && !p.departed && p.advisor?.seat === arc.seat)!.id;
+      const h = sheet(r.state);
+      expect(h, ev.id).not.toContain('⟨');
+      expect(h, ev.id).not.toMatch(/\{\w+(:[\w가-힣]+)?\}/);
+      const m = decisionModel(tr, ch1, r.state)!;
+      // 버튼 순서 = 데이터 순서 (보이는 선택지만), 같은 무게: 모든 버튼이 같은 class, 고른 것이 없으면 황토 없음
+      const shown = [...h.matchAll(/data-option="([^"]+)"/g)].map((x) => x[1]);
+      expect(shown, ev.id).toEqual(m.choices.map((c) => c.id));
+      // (계승 사건은 족장 자리가 비어야 후보 선택지가 있다 — 아래 "족장" 시험이 실제 계승 흐름으로 본다)
+      if (ev.id !== ch1.succession?.event) expect(shown.length, ev.id).toBeGreaterThan(0);
+      expect(ev.options.map((o) => o.id).filter((id) => shown.includes(id)), ev.id).toEqual(shown);
+      if (shown.length > 0) expect(new Set([...h.matchAll(/<button type="button" class="([^"]*)" aria-pressed="false"[^>]*data-option=/g)].map((x) => (x[1] ?? '').replace(/\S*optLocked\S*/, '').replace(/\s+/g, ' ').trim())).size, ev.id).toBe(1);
+      for (const c of m.choices) {
+        if (c.hint) expect(h, `${ev.id}.${c.id} 단서`).toContain(tr.t(`hint.${c.hint}`));
+        if (c.disabled) expect(h, `${ev.id}.${c.id} 잠김`).toContain(c.lockText!);
+        else if (c.cost) expect(h, `${ev.id}.${c.id} 대가`).toContain(c.cost.replace(/&/g, '&amp;'));
+      }
       expect(html(<SituationScreen def={ch1} state={r.state} send={noop} />), ev.id).not.toContain('⟨');
     }
   }, 30_000); // 전체를 함께 돌리면 5초를 넘김 (2026-12-03, 시험별 한도)
@@ -540,21 +559,12 @@ describe('화면', () => {
     expect(html(<ProgressView def={ch1} state={end} index={1} onNext={noop} send={noop} paused setPaused={noop} />)).toContain('다시 진행');
   });
 
-  it('팝업 머리 칩: 기본 칩(식량·장작·날씨) → 경고 칩 → 나머지, 묶음 안은 들어온 순서 (5차 피드백)', () => {
-    const chips = [
-      { text: '물고기 떼', tone: 'good' as const },
-      { text: '늑대', tone: 'warn' as const },
-      { text: '식량', tone: 'normal' as const, base: true },
-      { text: '순록', tone: 'normal' as const },
-      { text: '곰', tone: 'warn' as const },
-      { text: '장작', tone: 'normal' as const, base: true },
-    ];
-    expect(orderChips(chips).map((c) => c.text)).toEqual(['식량', '장작', '늑대', '곰', '물고기 떼', '순록']);
-    for (const s of huntMonth().filter((x) => x.step === 'decision' || x.step === 'policy')) {
+  it('사건 화면 머리 한 줄 요약 (팝업 칩 대신): 식량 며칠 · 장작 · 사람, 계절 턴 한가운데는 단계 시작 값', () => {
+    for (const s of huntMonth().filter((x) => x.step === 'decision')) {
       const m = decisionModel(tr, ch1, s)!;
-      const firstExtra = m.chips.findIndex((c) => !c.base);
-      expect(m.chips.slice(0, 3).every((c) => c.base)).toBe(true);
-      if (firstExtra >= 0) expect(m.chips.slice(firstExtra).some((c) => c.base)).toBe(false);
+      expect(m.summary?.map((x) => x.text)).toEqual([expect.stringMatching(/^식량 /), expect.stringMatching(/^장작 [\d,]+kg$/), expect.stringMatching(/^사람 \d+명$/)]);
+      const h = sheet(s);
+      for (const x of m.summary!) expect(h).toContain(x.text);
     }
   });
 
@@ -690,6 +700,43 @@ describe('화면', () => {
     expect(pop).toContain('로칸이 반김 · 아샤가 꺼림 · 사냥 자리를 이을 사람이 없어짐');
     expect(pop).not.toContain('{');
     expect(pop).not.toContain('⟨');
+    // 사건 화면 (S3-B-e-2): 후보 셋이 선택지, 선택지마다 그 후보의 초상 메달 (이름 없는 후보는 나이대 공통 실루엣)
+    const m = decisionModel(tr, ch1, next)!;
+    expect(m.choices.length).toBe(3);
+    for (const c of m.choices) {
+      expect(c.candidate, c.id).toBeDefined();
+      expect(pop).toContain(`data-opt-candidate="${c.candidate!.personId}"`);
+      expect(pop).toContain(`aria-label="${c.candidate!.title}"`);
+      const p = next.people[c.candidate!.personId]!;
+      if (p.named === undefined && !p.advisor) expect(c.candidate!.portrait, c.id).toMatch(/^portrait\.generic\./);
+    }
+    // 고른 뒤: 진행 · 결과 글의 "결정: ○○을 세운다"가 후보 이름으로 채워진다 (변수가 남지 않음)
+    const crowned = choose(ch1, next, m.choices[0]!.id);
+    const lines = crowned.work.reports.flatMap((r) => r.lines).filter((l) => l.group === 'event');
+    const text = paragraphs(tr, ch1, crowned, lines).map((x) => x.text).join(' ');
+    expect(text).toContain(`결정: ${m.choices[0]!.title}`);
+    expect(text).not.toMatch(/[{⟨]/);
+  });
+
+  it('첫 갈래 선물 출처 (S3-B-e-2, 계획 §8.1 e): 선택지마다 "누가 이미 알던 것 · 칸 1/3", 고른 뒤 명령판 연구 칸에도 같은 줄', () => {
+    // 시드 ui-branch-1: 3월에 죽음이 없어 4월 첫 달에 첫 갈래가 온다 (죽음이 있으면 애도가 먼저)
+    let s = springGame('ui-branch-1');
+    s = pickFood(ch1, s);
+    s = finishMonth(ch1, s);
+    s = run(ch1, s, { type: 'nextMonth' });
+    expect(s.work.decision?.kind === 'event' && s.work.decision.eventId).toBe('first_branch');
+    const h = sheet(s);
+    expect(h).toContain('아샤가 이미 알던 것 · 갈돌 1/3');
+    expect(h).toContain('케른이 이미 알던 것 · 천막 보수 1/3');
+    expect(h).toContain('로칸이 이미 알던 것 · 돌창 손질 1/3');
+    expect(h.match(/data-opt-gift=""/g)).toHaveLength(3);
+    // 고른 뒤: 명령판 연구 칸의 지금 목표에 시작 몫의 출처
+    const after = choose(ch1, s, 'seed');
+    expect(after.step).toBe('policy');
+    const p = panel(after, 'research');
+    expect(p).toMatch(/data-research-card="grinding_stone"[\s\S]*data-research-gift="">아샤가 이미 알던 것 · 갈돌 1\/3/);
+    // 다른 칸에는 없다
+    expect(p.match(/data-research-gift=""/g)).toHaveLength(1);
   });
 
   it('계절 턴 최소 표시 (R1-a): 소제목 "초입 · 3월", 한가운데 결정 팝업, 이 철의 결과', () => {

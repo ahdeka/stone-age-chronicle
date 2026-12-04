@@ -1,5 +1,5 @@
 // 사건 화면 (B안 「부족의 땅」, S3-B-e-1). docs/plan/s3-ui-b.md §2 EventView · §2.2 사건 · §7 사건 · §7.2.
-// 결정 팝업(DecisionPopup)을 대신한다. 땅 바탕(물러난 상태) 위 화면이고 상단 띠는 그대로 둔다 — 부르는 화면(진행 · 명령)의
+// 결정 팝업(DecisionPopup, S3-B-e-2에 지움)을 대신한다. 사건 · 계승(후보 메달) · 애도 · 남은 고기 처리 · 첫 갈래(선물 출처 줄)가 모두 이 화면이다. 땅 바탕(물러난 상태) 위 화면이고 상단 띠는 그대로 둔다 — 부르는 화면(진행 · 명령)의
 // 땅 그림과 상단 띠 위에 이 층이 덮이고, 부르는 화면의 패널은 숨긴다(지우지 않음: 앞 글을 다시 보러 닫으면 그대로).
 //   머리: "사건" · 사건 이름(제목 글꼴) · 날짜와 단계 · 한 줄 요약(식량 며칠 · 장작 · 사람, 그 단계 시작 값)
 //   본문: 이야기(17px · 줄 높이 1.7 · 36em) + 아치에 서지 않은 사람의 대사 — 넘치면 이 칸만 안쪽 스크롤
@@ -35,14 +35,14 @@ export const MAX_ARCHES = 2;
  * 아치에 설 사람 (순수 함수, 시험 eventView.test).
  * 1) 선택지를 데이터 순서로 보며, 그 선택지를 미는 조언자(optionBackers 좋아함, 자리 순서) 중 아직 서지 않은 첫 사람 — 선택지마다 한 사람.
  *    그래서 여기서 나온 둘은 늘 서로 다른 선택지를 민다.
- * 2) 둘이 안 되면 사건 데이터의 말하는 사람(데이터 순서) 중 아직 서지 않은 사람으로 채운다.
- * 대사는 데이터에 그 사람의 말이 있을 때만(지어내지 않는다). 아무도 없으면 빈 배열 → 장면 그림.
+ * 2) 둘이 안 되면 사건 데이터의 말하는 사람(데이터 순서) 중 아직 서지 않은 사람으로 채운다 — 이 사람에게는 backs가 없다.
+ * 대사는 데이터에 그 사람의 말이 있을 때만(지어내지 않는다). "○○ 쪽에 선다" 줄은 backs가 있을 때(1에서 선 사람)만.
+ * 아무도 없으면 빈 배열 → 장면 그림.
  */
 export function pickArches(people: readonly EventPerson[], choices: readonly Choice[]): Arch[] {
   const out: Arch[] = [];
   const taken = new Set<string>();
   const lineOf = (id: string) => people.find((p) => p.personId === id)?.line;
-  const backsOf = (id: string) => choices.find((c) => c.backers?.some((b) => b.personId === id));
   for (const c of choices) {
     if (out.length >= MAX_ARCHES) break;
     const b = c.backers?.find((x) => !taken.has(x.personId));
@@ -55,8 +55,8 @@ export function pickArches(people: readonly EventPerson[], choices: readonly Cho
     if (out.length >= MAX_ARCHES) break;
     if (taken.has(p.personId)) continue;
     taken.add(p.personId);
-    const backs = backsOf(p.personId);
-    out.push({ person: p, ...(backs ? { backs } : {}) });
+    // 데이터에서 채운 사람은 대사(있으면) · 이름 · 초상만: "쪽에 선다" 줄을 붙이지 않는다 (없는 의견 대립을 만들지 않음, e-2 결정)
+    out.push({ person: p });
   }
   return out;
 }
@@ -237,9 +237,22 @@ function OptionButton({ choice: c, num, selected, onPick }: { choice: Choice; nu
         <span className={e.optNum} aria-hidden="true">
           {num}
         </span>
+        {c.candidate && (
+          // 이 선택지가 세우는 사람 (계승 후보): 초상 메달 — 이름 없는 후보는 나이대 공통 실루엣
+          <span className={e.optWho} data-opt-candidate={c.candidate.personId}>
+            <Medal seat={c.candidate.rim} size={34} hurt={c.candidate.hurt} label={c.candidate.title}>
+              <PortraitFace id={c.candidate.portrait} medal />
+            </Medal>
+          </span>
+        )}
         <b className={e.optName}>{c.title}</b>
         {c.hint && <HintText hint={c.hint} className={e.optHint} />}
       </span>
+      {c.gift && (
+        <span className={e.optGift} data-opt-gift="">
+          {c.gift}
+        </span>
+      )}
       {c.disabled && c.lockText ? (
         <span className={e.optLock}>{c.lockText}</span>
       ) : (
