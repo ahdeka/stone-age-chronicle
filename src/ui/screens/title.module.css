@@ -1,81 +1,198 @@
+/* 시작 화면 (S3-B-g-2). 값은 docs/design/ui-b/html/0-title.html, 토큰은 theme/global.css.
+   화면 전체를 덮고 페이지 스크롤 없음. 낮은 화면(높이 760 아래)은 글자를 줄이지 않고 간격과 제목 줄 수를 줄인다 (계획 §7.2). */
+
 .page {
-  position: relative;
-  min-height: 100vh;
+  position: fixed;
+  inset: 0;
   overflow: hidden;
   background: var(--bg-deep);
+  color: var(--text);
 }
 
-.scene {
+/* 땅: 판 오른쪽 영역 */
+.land {
   position: absolute;
-  inset: 0;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  left: clamp(440px, 44vw, 640px);
 }
 
-.scene svg {
-  height: 100%;
-}
-
+/* 땅 위 옅은 어둠 (시안 #07090a99보다 옅게 — 판 밖에서는 그림이 주인공) */
 .shade {
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, rgba(8, 7, 6, 0.94) 0%, rgba(8, 7, 6, 0.75) 45%, rgba(8, 7, 6, 0.1) 80%);
+  background: radial-gradient(ellipse at 50% 45%, #07090a1a 30%, #07090ab3 100%);
+  pointer-events: none;
 }
 
-.box {
-  position: relative;
-  max-width: 640px;
-  padding: 18vh 48px 48px;
+/* 왼쪽 판: 거의 불투명 + 청동 오른쪽 선 */
+.side {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: clamp(440px, 44vw, 640px);
+  background: #0a0d0fe6;
+  border-right: 1px solid var(--bronze-line);
+  box-shadow: inset -1px 0 0 #000;
+}
+
+.settings {
+  position: absolute;
+  top: 16px;
+  right: 20px;
+  z-index: 3;
+}
+
+.col {
+  position: absolute;
+  z-index: 2;
+  left: clamp(32px, 6.6vw, 96px);
+  top: 0;
+  bottom: 0;
+  width: min(470px, calc(clamp(440px, 44vw, 640px) - clamp(32px, 6.6vw, 96px) - 40px));
   display: flex;
   flex-direction: column;
+  justify-content: center;
+  padding: 24px 0;
+}
+
+.crest {
+  display: flex;
+  align-items: center;
   gap: 16px;
 }
 
-@media (max-width: 720px) {
-  .box {
-    padding: 14vh 16px 32px;
-  }
+.chapter {
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.3em;
+  color: var(--bronze-ink);
 }
 
 .title {
-  margin: 0;
-  font-size: clamp(2.5rem, 7vw, 4rem);
+  margin: clamp(16px, 3.8vh, 34px) 0 0;
+  font-family: var(--font-title);
+  font-size: clamp(64px, 11vh, 96px);
   font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: 0.02em;
+}
+
+/* 넉넉한 화면: 낱말마다 한 줄 (시안 "돌의 / 연대기") */
+.titleWord {
+  display: block;
+}
+
+.subRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: clamp(12px, 2.4vh, 22px);
+}
+
+.subRule {
+  width: 44px;
+  height: 1px;
+  background: var(--bronze);
+}
+
+.subMark {
+  width: 7px;
+  height: 7px;
+  transform: rotate(45deg);
+  background: var(--bronze);
 }
 
 .subtitle {
-  margin: 0;
-  font-size: calc(1.25rem * var(--font-scale));
-  color: var(--icon);
+  font-family: var(--font-serif);
+  font-size: calc(1.125rem * var(--font-scale));
+  color: var(--quote);
 }
 
 .form {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  margin-top: 16px;
+  gap: clamp(16px, 3.8vh, 34px);
+  margin-top: clamp(24px, 6.2vh, 56px);
 }
 
 .buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.row {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
 }
 
+.row > button {
+  flex: 1;
+}
+
 .seed {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  max-width: 320px;
-  font-size: var(--fs-sm);
+  gap: 8px;
+  font-size: var(--fs-xs);
+  color: var(--panel-muted);
 }
 
 .seed input {
-  min-height: var(--touch);
-  padding: 0 12px;
-  border-radius: 10px;
-  border: 1px solid var(--border-strong);
-  background: var(--inset);
+  height: 42px;
+  padding: 0 14px;
+  background: var(--panel);
+  border: 1px solid var(--bronze-line);
+  border-radius: 3px;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--fs-md);
 }
 
-.error {
-  color: var(--warn-text);
+/* 오른쪽 아래 이야기 한 줄 */
+.story {
+  position: absolute;
+  z-index: 2;
+  right: 56px;
+  bottom: 48px;
+  max-width: min(520px, calc(100vw - clamp(440px, 44vw, 640px) - 96px));
+  margin: 0;
+  text-align: right;
+  font-family: var(--font-serif);
+  font-size: var(--fs-body);
+  line-height: 1.8;
+  color: var(--quote);
+  text-shadow: 0 1px 8px #000;
+}
+
+/* 낮은 화면: 제목을 한 줄로 */
+@media (max-height: 760px) {
+  .titleWord {
+    display: inline;
+  }
+  .titleWord + .titleWord::before {
+    content: ' ';
+  }
+}
+
+/* 모바일 세로: 판이 화면 전체 */
+@media (max-width: 720px) {
+  .land {
+    left: 0;
+  }
+  .side {
+    width: 100%;
+  }
+  .col {
+    left: 16px;
+    right: 16px;
+    width: auto;
+  }
+  .story {
+    display: none;
+  }
 }

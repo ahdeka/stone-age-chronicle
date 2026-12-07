@@ -11,6 +11,11 @@
 // - ?kill=<사람 id>[:<까닭 id>][,<사람 id>[:<까닭 id>]…] (S3-B-f, 여러 사람은 g-1): ?turns 뒤, 첫 턴의 명령 전에 그 사람을 죽인다(디버그 명령) — 족장 자리 빔 · 사람 칸 캡처용.
 //   까닭(`cause.<id>` 문자열이 있는 것: hunger · cold · hunt · bear …)을 주면 디버그 까닭을 그 까닭으로 바꿔 적는다(화면에 "디버그"가 보이지 않게, f-2).
 //   엔진은 그대로 — 개발용 상태 고치기다.
+// - ?year=1 (S3-B-g-2): ?stage=result로 1년차 2월 정산판에 세웠을 때 넘어가기 화면을 바로 연다.
+// - ?tab=people|record (S3-B-g-2): 상황 화면의 그 탭을 처음부터 (캡처용).
+// - ?intro=1 (S3-B-g-2): ?go=1 대신 서막부터 (새 판, ?preset · ?seed는 같음).
+// - ?title=1 (S3-B-g-2): ?save=와 함께 쓰면 그 세이브를 "이어 할 판"으로 두고 시작 화면을 연다.
+// - ?ending=<결말 id> (S3-B-g-2): 판을 그 결말로 끝난 상태로 바꿔 결말 화면을 바로 연다(?save=와 함께 쓰면 그 판의 연대기로). 개발용 상태 고치기.
 
 import { commonStrings, getChapter } from '../../data/registry';
 import { deserialize, reduce, type ChapterDefinition, type GameState } from '../../engine';
@@ -166,4 +171,47 @@ export function devResearch(def: ChapterDefinition, s: GameState): GameState {
   if (!id || s.step !== 'policy') return s;
   const r = reduce(def, s, { type: 'setResearch', target: id });
   return r.error ? s : r.state;
+}
+
+/** ?ending=<결말 id> (S3-B-g-2): 장에 있는 결말 id만 */
+function devEndingId(def: ChapterDefinition): string | null {
+  const id = param('ending');
+  return id && def.content.endings.some((e) => e.id === id) ? id : null;
+}
+
+/** 결말 화면을 처음부터 열까 (GameView) */
+export function devEndingOpen(): boolean {
+  return param('ending') !== null;
+}
+
+/** 판을 그 결말로 끝난 상태로 (개발용 상태 고치기, 결말 화면 캡처 · 측정용) */
+export function devEnding(def: ChapterDefinition, s0: GameState): GameState {
+  const id = devEndingId(def);
+  if (!id) return s0;
+  const s = structuredClone(s0);
+  const e = def.content.endings.find((x) => x.id === id)!;
+  s.step = 'ended';
+  s.ending = { id, kind: e.kind, month: s.month };
+  return s;
+}
+
+/** ?year=1 (S3-B-g-2): 넘어가기 화면을 바로 연다 (GameView가 1년차 2월 정산일 때만 쓴다) */
+export function devYearOpen(): boolean {
+  return param('year') === '1';
+}
+
+/** ?title=1 (S3-B-g-2): 시작 화면부터 (?save=의 판은 이어 할 판으로) */
+export function devTitle(): boolean {
+  return param('title') === '1';
+}
+
+/** ?intro=1 (S3-B-g-2): 서막부터 */
+export function devIntro(): boolean {
+  return param('intro') === '1';
+}
+
+/** ?tab=people|record (S3-B-g-2): 상황 화면 탭을 처음부터 */
+export function devSituationTab(): 'people' | 'record' | null {
+  const v = param('tab');
+  return v === 'people' || v === 'record' ? v : null;
 }

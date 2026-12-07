@@ -173,3 +173,6 @@ export function SeasonWheel({ season, size = 36 }: { season: string; size?: numb
     </svg>
   );
 }
+
+/** 보조 버튼: 청동 이중 테두리 (S3-B-g-2). 큰 버튼(황토) 다음 차례의 길 */
+export const subButtonClass = (strong = false) => cx(b.sub, strong && b.subStrong);

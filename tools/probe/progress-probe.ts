@@ -15,6 +15,9 @@
 //   --prefix <앞자리>: 캡처 이름 앞자리(기본 e2). --zoom: 선택지 부분을 3배로 한 장 더(<앞자리>-<경우>-<n>-zoom-<폭>.png).
 // --tree (S3-B-g-1): 발전 나무 탭만 본다 — 명령 화면에서 T로 열림 · 처음 초점 칸 · 방향키 · 열린 동안 아래 화면 키 막힘 · Esc / T로 닫힘,
 //   명령판 연구 칸 "발전 나무에서 보기"와 정산판 연구 줄이 그 칸으로 여는지, 열렸을 때 화면 측정(칸 12개 · 넘침 · 단추).
+// --tour (S3-B-g-2): 키보드만으로 한 바퀴 — ① 타이틀(Enter = 새로 시작) → 서막(재고, Enter = 건너뛰기, 재고, Enter = 첫 달) →
+//   1년차 3월 → 4월(첫 갈래 사건) → 5월 명령 화면, ② ?turns=10으로 1년차 1월 → 2월 → 2월 정산판 → 넘어가기 화면 → 2년차 봄 → 여름 명령 화면.
+//   화면마다(타이틀 · 서막 둘 · 명령 · 진행 단계 · 사건 · 정산판 · 넘어가기) 페이지 스크롤 · 잘림 · 화면 밖 · 가장 작은 글자를 잰다.
 // 그리고 300자 시험 글(?fill=300) × 초입 · 한가운데 · 끝자락을 움직임 줄이기로 세워 1366×650에서 지금 단계가 이야기 칸 안에 다 보이는지.
 
 import { spawn } from 'node:child_process';
@@ -40,6 +43,14 @@ const prefix = flag('--prefix', 'e2');
 const zoom = args.includes('--zoom');
 /** 발전 나무 탭만 본다 (S3-B-g-1) */
 const treeOnly = args.includes('--tree');
+/** 키보드만으로 한 바퀴 (S3-B-g-2) */
+const tour = args.includes('--tour');
+
+/** 한 바퀴 경우: raw = ?go=1 없이 타이틀부터, turns = 다음 턴 명령 화면에 몇 번 닿을 때까지 */
+const TOUR: (Case & { raw?: boolean; turns: number })[] = [
+  { name: 'tour-title-y1', query: 'seed=tour-a', raw: true, turns: 2 },
+  { name: 'tour-y1feb-y2', query: 'seed=tour-b&turns=10', turns: 3 },
+];
 
 interface Case {
   name: string;
@@ -208,15 +219,15 @@ interface RunResult {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Measure = any;
 
-const SETTINGS = { speed: 'normal', reduceMotion: false, autoOpenPlan: false, fontScale: 1, stepByStep: true, autoDelay: 'normal' };
+const SETTINGS = { speed: 'normal', reduceMotion: false, fontScale: 1, stepByStep: true, autoDelay: 'normal' };
 
-async function setup(cdp: Cdp, port: number, w: number, h: number, query: string, reduced: boolean) {
+async function setup(cdp: Cdp, port: number, w: number, h: number, query: string, reduced: boolean, raw = false) {
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
   await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: reduced ? 'reduce' : 'no-preference' }] });
   await cdp.send('Page.navigate', { url: `http://localhost:${port}/` });
   await sleep(400);
   await cdp.eval(`localStorage.clear(); localStorage.setItem('sac.settings', ${JSON.stringify(JSON.stringify(SETTINGS))}); true`);
-  await cdp.send('Page.navigate', { url: `http://localhost:${port}/?go=1&probe=1&${query}` });
+  await cdp.send('Page.navigate', { url: `http://localhost:${port}/?${raw ? '' : 'go=1&'}probe=1&${query}` });
   // 그림 · 글꼴이 들어올 때까지
   for (let i = 0; i < 100; i++) {
     await sleep(150);
@@ -226,9 +237,10 @@ async function setup(cdp: Cdp, port: number, w: number, h: number, query: string
   await sleep(300);
 }
 
-async function playCase(cdp: Cdp, port: number, c: Case, w: number, h: number): Promise<RunResult> {
+async function playCase(cdp: Cdp, port: number, c: Case, w: number, h: number, opts: { raw?: boolean; turns?: number } = {}): Promise<RunResult> {
   const res: RunResult = { name: c.name, size: `${w}x${h}`, reached: [], keys: 0, phases: [], removedPast: [], changedPast: 0, removedArticles: 0, maxStrips: 0, measures: [] };
-  await setup(cdp, port, w, h, c.query, false);
+  const turns = opts.turns ?? 1;
+  await setup(cdp, port, w, h, c.query, false, opts.raw);
   await cdp.eval(PAGE_PROBE);
   const key = async (k: string) => {
     res.keys++;
@@ -239,17 +251,59 @@ async function playCase(cdp: Cdp, port: number, c: Case, w: number, h: number): 
   let tabs = 0;
   let dialogTries = 0;
   let boardDone = false;
+  let turnsDone = 0;
+  let commandMeasured = false;
+  const seen = new Set<string>();
+  const once = async (at: string) => {
+    if (seen.has(at)) return;
+    seen.add(at);
+    await sleep(500); // 글꼴 · 움직임
+    res.measures.push({ at, ...(await cdp.eval<Measure>('window.__measure()')) });
+    if (shots) {
+      mkdirSync(shots, { recursive: true });
+      const shot = await cdp.send<{ data: string }>('Page.captureScreenshot', { format: 'png' });
+      const file = join(shots, `${prefix}-${c.name}-${at.replace(/\s+/g, '-')}-${w}.png`);
+      writeFileSync(file, Buffer.from(shot.data, 'base64'));
+      console.log('찍음', file);
+    }
+  };
   const started = Date.now();
   try {
-    while (Date.now() - started < 90_000) {
+    while (Date.now() - started < 60_000 + turns * 90_000) {
       const s = await cdp.eval<{ dialog: boolean; screen: string | null; open: string | null; btns: string[]; windowDone: boolean; focus: string }>(STATUS);
       if (s.screen && res.reached[res.reached.length - 1] !== (s.dialog ? `${s.screen}+결정` : s.screen)) res.reached.push(s.dialog ? `${s.screen}+결정` : s.screen);
+      // 한 바퀴 (S3-B-g-2): 타이틀 · 서막 · 넘어가기
+      if (s.screen === 'title') {
+        await once('타이틀');
+        await key('Enter');
+        await sleep(500);
+        continue;
+      }
+      if (s.screen === 'intro') {
+        if (!s.btns.includes('첫 달을 시작한다')) {
+          await sleep(1200);
+          await once('서막 글');
+          await key('Enter'); // 건너뛰기
+          await sleep(1500); // 부족 이름 · 버튼이 나타나는 움직임
+          continue;
+        }
+        await once('서막 끝');
+        await key('Enter'); // 첫 달을 시작한다 (처음 포커스)
+        await sleep(500);
+        continue;
+      }
+      if (s.screen === 'year') {
+        await once(`넘어가기 ${turnsDone + 1}`);
+        await key('Enter');
+        await sleep(500);
+        continue;
+      }
       if (s.screen === 'result') {
         // 정산판 (S3-B-f-2): 한 번 재고(줄임 단계 · 넘침 · 큰 버튼), 큰 버튼(처음 포커스)에 Enter
         if (!boardDone) {
           boardDone = true;
           await sleep(500); // 줄임 단계 · 글꼴
-          res.measures.push({ at: '정산판', ...(await cdp.eval<Measure>('window.__measure()')) });
+          res.measures.push({ at: turns > 1 ? `정산판 ${turnsDone + 1}` : '정산판', ...(await cdp.eval<Measure>('window.__measure()')) });
           if (shots) {
             mkdirSync(shots, { recursive: true });
             const shot = await cdp.send<{ data: string }>('Page.captureScreenshot', { format: 'png' });
@@ -264,7 +318,14 @@ async function playCase(cdp: Cdp, port: number, c: Case, w: number, h: number): 
       }
       if (boardDone && s.screen === 'command' && !s.dialog) {
         res.reached.push('다음 턴');
-        break;
+        turnsDone++;
+        if (turnsDone >= turns) {
+          await once(`명령 ${turnsDone + 1}`);
+          break;
+        }
+        boardDone = false;
+        commandMeasured = false;
+        continue;
       }
       if (s.dialog) {
         // 사건 화면 (EventView, S3-B-e-2): 한 번 재고, 잠기지 않은 첫 선택지의 번호 → Enter (키보드만)
@@ -301,6 +362,10 @@ async function playCase(cdp: Cdp, port: number, c: Case, w: number, h: number): 
         continue;
       }
       if (s.screen === 'command') {
+        if (!commandMeasured && opts.turns) {
+          commandMeasured = true;
+          await once(`명령 ${turnsDone + 1}`);
+        }
         if (s.btns.some((b) => b.startsWith('결정하기'))) {
           // 월초 사건: 키보드로 "결정하기"까지 옮겨 간다 (Tab)
           if (s.focus.startsWith('결정하기')) await key('Enter');
@@ -360,6 +425,8 @@ function summary(m: Measure): string {
   if (m.tree) return `${base} · 나무 줄임 ${m.tree.fit} · 칸 ${m.tree.cellsShown}/${m.tree.cells} · 자세히 넘침 ${m.tree.detailOver} · 판 넘침 ${m.tree.boardOver} · 단추 ${m.tree.setShown ? '보임' : '안 보임'}`;
   if (m.board) return `${base} · 줄임 ${m.board.fit} · 있었던 일 넘침 ${m.board.happenedOver} · 장부 넘침 ${m.board.ledgerOver} · 사람 넘침 ${m.board.peopleOver} · 펼침 ${m.board.open.join('/') || '-'} · 큰 버튼 ${m.board.nextShown ? '보임' : '안 보임'}`;
   if (m.event) return `${base} · 아치 ${m.event.cast} · 줄임 ${m.event.fit} · 본문 ${m.event.bodyH}px 넘침 ${m.event.bodyOver}px · 버튼 ${m.event.optionsShown}/${m.event.options} · 확정 ${m.event.confirmShown ? '보임' : '안 보임'} · 한 줄 ${m.event.lineEm ?? '-'}em`;
+  // 진행 화면이 아닌 곳 (타이틀 · 서막 · 명령 · 넘어가기, S3-B-g-2): 명령판 줄임 · 상황 글 줄 수만
+  if (!m.progress) return `${base}${m.fit !== undefined ? ` · 명령판 줄임 ${m.fit}` : ''}${m.briefLines !== undefined ? ` · 상황 글 ${m.briefLines}줄` : ''}`;
   return `${base} · ${lc} · 숫자 ${pr.digits?.length ?? 0} · 띠 ${pr.strips} · 이야기 넘침 ${pr.storyOver}px`;
 }
 
@@ -452,10 +519,35 @@ async function main() {
     await cdp.send('Page.enable');
     await cdp.send('Runtime.enable');
 
+    if (tour) {
+      for (const c of TOUR.filter((x) => !only || x.name.includes(only))) {
+        for (const [w, h] of sizes) {
+          const r = await playCase(cdp, port, c, w, h, { turns: c.turns, ...(c.raw ? { raw: true } : {}) });
+          console.log(`\n[${r.name} ${r.size}] 지나간 화면 ${r.reached.join(' > ')} · 키 ${r.keys}번${r.error ? ` · 오류 ${r.error}` : ''}`);
+          console.log(`  지난 단계 노드 지워짐 ${r.removedPast.length} · 글 바뀜 ${r.changedPast} · 덩이 지워짐 ${r.removedArticles} · 띠 그림 겹 최대 ${r.maxStrips}`);
+          for (const m of r.measures) console.log('  ', summary(m));
+          const why: string[] = [];
+          if (r.error) why.push(r.error);
+          if (r.reached.filter((x) => x === '다음 턴').length < c.turns) why.push(`다음 턴 ${r.reached.filter((x) => x === '다음 턴').length}/${c.turns}`);
+          if (c.raw && !(r.reached.includes('title') && r.reached.includes('intro'))) why.push('타이틀 · 서막을 지나지 않음');
+          if (!c.raw && !r.reached.includes('year')) why.push('넘어가기 화면을 지나지 않음');
+          if (r.removedPast.length || r.changedPast || r.removedArticles) why.push('지난 단계 노드 바뀜');
+          for (const m of r.measures) {
+            if (m.scroll.x || m.scroll.y) why.push(`${m.at} 페이지 스크롤`);
+            if (m.clipped.length) why.push(`${m.at} 잘림 ${m.clipped.join(' / ')}`);
+            if (m.outside.length) why.push(`${m.at} 화면 밖 ${m.outside.join(' / ')}`);
+            if (m.minFont < 13) why.push(`${m.at} 글자 ${m.minFont}px`);
+            if (m.board && (!m.board.nextShown || m.board.ledgerOver || m.board.peopleOver)) why.push(`${m.at} 정산판 ${JSON.stringify(m.board)}`);
+            if (m.event && (m.event.optionsShown < m.event.options || !m.event.confirmShown)) why.push(`${m.at} 사건 버튼`);
+          }
+          if (why.length) bad.push(`${r.name} ${r.size}: ${why.join(' · ')}`);
+        }
+      }
+    }
     if (treeOnly) {
       for (const [w, h] of sizes) bad.push(...(await treeCase(cdp, port, w, h)));
     }
-    for (const c of CASES.filter((x) => !treeOnly && (!only || x.name.includes(only)))) {
+    for (const c of CASES.filter((x) => !treeOnly && !tour && (!only || x.name.includes(only)))) {
       for (const [w, h] of sizes) {
         const r = await playCase(cdp, port, c, w, h);
         const ratios = r.phases.map((p) => `${p.slot} ${p.maxRatio.toFixed(2)}`).join(' · ');
@@ -486,7 +578,7 @@ async function main() {
         if (why.length) bad.push(`${r.name} ${r.size}: ${why.join(' · ')}`);
       }
     }
-    if (!treeOnly && (!only || only.startsWith('fill'))) {
+    if (!treeOnly && !tour && (!only || only.startsWith('fill'))) {
       console.log('\n[300자 시험 글 · 1366×650 · 움직임 줄이기]');
       for (const c of FILL_CASES.filter((x) => !only || x.name.includes(only))) {
         const m = await fillCase(cdp, port, c);

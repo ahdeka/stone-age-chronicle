@@ -1,19 +1,20 @@
-// 인트로 (화면 시안 Main): 풍경이 1.5초에 나타남 → 배경 설명 4줄 타이핑(48ms/글자, 줄 사이 700ms, timing.ts INTRO_TIMING)
+// 인트로 (화면 시안 Main, S3-B-g-2부터 땅 그림 바탕): 땅이 1.5초에 나타남 → 배경 설명 4줄 타이핑(48ms/글자, 줄 사이 700ms, timing.ts INTRO_TIMING)
 // → 지나간 줄은 흐리게 → 부족 이름과 "첫 달을 시작한다". 시작부터 버튼까지 약 10초 (2026-12-03 S2-c3, 예전 약 8초).
-// 건너뛰기, 남은 초, 진행 막대, 다시 보기.
+// 건너뛰기, 남은 초, 진행 막대, 다시 보기. 땅 그림은 그 판의 계절 · 야영지(글 없이 그림만), 버튼은 B안 부품(큰 버튼 · 보조 버튼).
 // 문장은 시작 프리셋의 브리핑 데이터에서 온다.
 
 import { useEffect } from 'react';
 import { countBand, foodDays, monthDef, population, type ChapterDefinition, type GameState } from '../../engine';
+import { BigButton, Diamond, subButtonClass } from '../b/parts';
+import { FaceIcon } from '../b/icons';
+import { LandMap } from '../b/LandMap';
 import { Caret } from '../components/bits';
-import { SceneView } from '../components/SceneView';
 import { dateText, tribeDisplayName } from '../format';
 import { typedLines, typeSchedule, useClock } from '../hooks/useClock';
 import { useT } from '../i18n';
 import { useMotion } from '../motion';
 import { INTRO_TIMING } from '../timing';
 import i from './intro.module.css';
-import u from '../ui.module.css';
 
 interface Props {
   def: ChapterDefinition;
@@ -63,18 +64,23 @@ export function IntroScreen({ def, state, onStart }: Props) {
   }, [clock, onStart]);
 
   return (
-    <div className={i.page}>
+    <div className={i.page} data-screen="intro">
       <div className={i.scene}>
-        <SceneView scene={def.scenes.intro} align="xMaxYMax" />
+        <LandMap state={state} season={m.season} quiet bare />
       </div>
       <div className={i.shade} aria-hidden="true" />
 
       <div className={i.top}>
-        <p className={i.chapter}>{tr.t(pres.chapterLabel)}</p>
+        <p className={i.chapter}>
+          <Diamond state="target" size={30}>
+            <FaceIcon name="flame" size={14} />
+          </Diamond>
+          {tr.t(pres.chapterLabel)}
+        </p>
         {!showTitle && (
           <div className={i.topRight}>
-            <span className={u.muted}>{tr.t('ui.intro.seconds', { n: Math.max(0, Math.ceil((end - clock.elapsed) / 1000)) })}</span>
-            <button type="button" className={`${u.btnGhost} ${i.skip}`} onClick={clock.skip}>
+            <span className={i.seconds}>{tr.t('ui.intro.seconds', { n: Math.max(0, Math.ceil((end - clock.elapsed) / 1000)) })}</span>
+            <button type="button" className={subButtonClass()} onClick={clock.skip}>
               {tr.t('ui.intro.skip')}
             </button>
           </div>
@@ -84,7 +90,7 @@ export function IntroScreen({ def, state, onStart }: Props) {
       {!showTitle ? (
         <div className={i.lines} aria-live="polite">
           {typed.map((l, n) => (
-            <p key={n} className={`${i.line} ${u.serif} ${n === current ? i.now : i.past}`}>
+            <p key={n} className={`${i.line} ${n === current ? i.now : i.past}`}>
               {l.text}
               {l.typing && <Caret />}
             </p>
@@ -94,13 +100,13 @@ export function IntroScreen({ def, state, onStart }: Props) {
       ) : (
         <div className={i.titleWrap}>
           <p className={`${i.meta} ${i.later}`}>{tr.t(pres.meta, params)}</p>
-          <h1 className={`${i.title} ${u.serif}`}>{tribeDisplayName(tr, def, state)}</h1>
-          <p className={`${i.tagline} ${u.serif} ${i.later}`}>{tr.t(pres.tagline)}</p>
+          <h1 className={i.title}>{tribeDisplayName(tr, def, state)}</h1>
+          <p className={`${i.tagline} ${i.later}`}>{tr.t(pres.tagline)}</p>
           <div className={`${i.buttons} ${i.later2}`}>
-            <button type="button" className={u.btnPrimary} onClick={onStart} autoFocus>
-              {tr.t('ui.intro.start')}
-            </button>
-            <button type="button" className={u.btnGhost} onClick={clock.replay}>
+            <div className={i.go}>
+              <BigButton title={tr.t('ui.intro.start')} onClick={onStart} autoFocus />
+            </div>
+            <button type="button" className={subButtonClass()} onClick={clock.replay}>
               {tr.t('ui.intro.replay')}
             </button>
           </div>

@@ -253,10 +253,6 @@
   margin-left: 0;
 }
 
-.sep {
-  color: var(--text-faint);
-}
-
 .key {
   color: var(--prose);
 }

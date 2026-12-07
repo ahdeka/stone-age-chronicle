@@ -15,7 +15,7 @@ export function dateText(tr: Translator, def: ChapterDefinition, state: GameStat
   return tr.t('ui.date', { year: d.year, season: tr.t(`season.${d.season}`), num: d.number });
 }
 
-/** 진행 단계 이름: 1년차는 상순·중순·하순, 계절 턴은 초입·한가운데·끝자락 (StepTrail, 이달의 결과의 회고) */
+/** 진행 단계 이름: 1년차는 상순·중순·하순, 계절 턴은 초입·한가운데·끝자락 (진행 화면 StageTrail, 정산판 회고) */
 export function stepLabel(tr: Translator, state: GameState, step: string): string {
   return tr.t(state.work.turn.kind === 'season' ? `ui.stage.${step}` : `ui.step.${step}`);
 }

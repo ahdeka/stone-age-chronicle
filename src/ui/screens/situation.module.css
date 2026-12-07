@@ -1,101 +1,5 @@
-/* 월초 상황 화면 (화면 시안 Situation, 2026-11-24 3차 피드백) */
-
-.page {
-  min-height: 100vh;
-  background: var(--bg);
-  padding-bottom: 130px;
-}
-
-.layout {
-  max-width: 1440px;
-  margin: 0 auto;
-  padding: 24px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 24px;
-  align-items: flex-start;
-}
-
-@media (max-width: 640px) {
-  .layout {
-    padding: 16px;
-    gap: 16px;
-  }
-}
-
-.main {
-  flex: 999 1 640px;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.side {
-  flex: 1 1 320px;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-/* 그림(높이 240) → 그림 아래 소식. 글을 그림 위에 겹치지 않는다 */
-.hero {
-  border-radius: 18px;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  background: var(--surface);
-}
-
-.heroScene {
-  position: relative;
-  height: 240px;
-  background: var(--bg-deep);
-}
-
-.heroScene svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-.heroText {
-  padding: 22px 28px 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-@media (max-width: 640px) {
-  .heroScene {
-    height: 180px;
-  }
-  .heroText {
-    padding: 18px 20px;
-  }
-}
-
-.headline {
-  margin: 0;
-  font-size: calc(1.875rem * var(--font-scale));
-  font-weight: 700;
-  line-height: 1.3;
-}
-
-.news {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: calc(1.125rem * var(--font-scale));
-  line-height: 1.75;
-  color: var(--prose);
-  min-height: 5em;
-}
-
-.news p {
-  margin: 0;
-}
+/* 상황 화면의 사람들 · 기록 탭 몸 (S3-B-c-1부터 탭 판 안). 예전 긴 페이지 규칙은 S3-B-g-2에서 지웠다.
+   상자 대신 청동 가는 선으로 나눈다 (계획 §11: 상자는 화면당 몇 개, 알약 없음) */
 
 .cardHead {
   display: flex;
@@ -128,10 +32,8 @@
   display: flex;
   gap: 12px;
   align-items: flex-start;
-  padding: 14px;
-  border-radius: 12px;
-  background: var(--inset);
-  border: 1px solid #2a241d;
+  padding: 12px 4px;
+  border-top: 1px solid var(--bronze-faint);
   min-width: 0;
 }
 
@@ -142,11 +44,6 @@
   min-width: 0;
 }
 
-.personName {
-  font-size: var(--fs-body);
-}
-
-.personRole,
 .personState {
   font-size: var(--fs-xs);
   color: var(--text-muted);
@@ -208,11 +105,6 @@
   color: var(--warn-text);
 }
 
-/* 맨 아래 땅 (전체 폭) */
-.land {
-  flex: 1 1 100%;
-}
-
 .landIntro {
   margin: 0;
   font-size: var(--fs-body);
@@ -242,20 +134,17 @@
   display: flex;
   gap: 12px;
   align-items: flex-start;
-  padding: 14px;
-  border-radius: 12px;
-  background: var(--inset);
-  border: 1px solid #2a241d;
+  padding: 12px 4px;
+  border-top: 1px solid var(--bronze-faint);
 }
 
 .factIcon {
   flex: none;
-  color: var(--accent);
+  color: var(--bronze-ink);
 }
 
 .factWarn {
-  background: var(--warn-bg);
-  border-color: var(--warn-border);
+  border-top-color: var(--warn-border);
 }
 
 .factWarn .factIcon,
@@ -280,92 +169,6 @@
   line-height: 1.55;
 }
 
-/* 옆줄 */
-.goal {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.goalHead {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
-  font-size: var(--fs-md);
-}
-
-/* 남은 기한 한 줄 (S2-c3): 마지막 계절이면 경고색 */
-.deadline {
-  margin: 0 0 2px;
-  font-size: var(--fs-xs);
-  line-height: 1.5;
-  color: var(--text-muted);
-}
-
-.deadlineLast {
-  color: var(--warn-text);
-  font-weight: 700;
-}
-
-/* 과제의 점 셋 (§C5.1, S2-c3): 점마다 짧은 이름. 켜진 점은 채운 원, 다음 점은 강조, 나머지는 흐리게 */
-.goalPoints {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--fs-xs);
-  line-height: 1.5;
-  color: var(--text-muted);
-}
-
-.point,
-.pointOn,
-.pointNext {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  white-space: nowrap;
-}
-
-.pointOn {
-  color: var(--text);
-}
-
-.pointNext {
-  color: var(--accent);
-  font-weight: 700;
-}
-
-.pointNext .dot {
-  border-color: var(--accent);
-}
-
-.dot,
-.dotOn {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  border: 1.5px solid var(--text-muted);
-  box-sizing: border-box;
-  flex: none;
-}
-
-.dotOn {
-  background: var(--accent);
-  border-color: var(--accent);
-}
-
-/* 맡은 일 (이름 아래 작게, 2026-12-02) */
-.personWho {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
 .memory {
   margin: 0;
   padding-left: 18px;
@@ -388,13 +191,6 @@
 }
 
 .chronMonth {
-  color: var(--accent);
+  color: var(--bronze-ink);
 }
 
-/* 소식 아래 알림 칩 (S1-d: 겨울 준비, 굶은 날) */
-.notes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 10px;
-}

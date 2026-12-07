@@ -1,0 +1,46 @@
+/* 세 과제 줄 (S3-B-g-2) */
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.goal {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas: 'name dots' 'task dots';
+  column-gap: 16px;
+  align-items: center;
+}
+
+.goal > :last-child {
+  grid-area: dots;
+}
+
+.name {
+  grid-area: name;
+  font-family: var(--font-serif);
+  font-size: var(--fs-body);
+  line-height: 1.35;
+  color: var(--text);
+}
+
+.task {
+  grid-area: task;
+  font-size: var(--fs-xs);
+  color: var(--panel-muted);
+}
+
+/* 가로 한 줄: 과제마다 이름 · 과제와 켜진 수 · 점 (넘어가기 화면 아래 띠) */
+.row {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+}
+
+.row .goal {
+  column-gap: 12px;
+}

@@ -9,7 +9,7 @@ import { applyCommand, availableOptions, createGame, reduce, seasonsLeft, type G
 import { ledgerRows } from './ledger';
 import { HOWTO_LINES, HowToPlayDialog } from './components/HowToPlay';
 import { createTranslator } from '../i18n';
-import { ch1, choose, finishMonth, keepAlive, newGame, pick, pickFood, run, springGame, toFirstSeason } from '../test/fixtures';
+import { ch1, choose, finishMonth, keepAlive, newGame, passBriefing, pick, pickFood, run, springGame, toFirstSeason } from '../test/fixtures';
 import { decisionModel, lostText, reconcilePicked } from './components/Decision';
 import { ensureTech } from '../engine/tech/tech';
 import { generateCandidates } from '../engine/policy/candidates';
@@ -26,6 +26,7 @@ import { ProgressView } from './screens/ProgressView';
 import { SettlementBoard } from './screens/SettlementBoard';
 import { SituationScreen } from './screens/SituationScreen';
 import { TitleScreen } from './screens/TitleScreen';
+import { isYearTurn, YearTurnScreen } from './screens/YearTurnScreen';
 import { eventLead, orderRows, paragraphs } from './story';
 
 const tables = [commonStrings.ko, chapters['ch1']!.strings.ko];
@@ -95,8 +96,17 @@ describe('화면', () => {
 
   it('시작 화면과 인트로', () => {
     const s = newGame('ui');
-    const t = html(<TitleScreen scene={ch1.scenes.intro} canContinue onContinue={noop} onStart={noop} onLoad={noop} />);
-    expect(t).not.toContain('⟨');
+    const t = html(<TitleScreen def={ch1} preview={s} saved={s} onContinue={noop} onStart={noop} onLoad={noop} />);
+    expect(t).not.toMatch(/[{⟨]/);
+    // S3-B-g-2: 왼쪽 판 + 땅 그림, 이어 하기는 큰 버튼(날짜 · 사람 수), 새로 시작 · 불러오기 · 플레이 방법 · 세계 번호 · 설정
+    expect(t).toContain('data-screen="title"');
+    expect(t).toContain('이어 하기');
+    expect(t).toContain('1년차 · 가을 · 11월 · 34명');
+    for (const w of ['새로 시작', '저장 파일 불러오기', '플레이 방법', '세계 번호', 'aria-label="설정"']) expect(t).toContain(w);
+    expect(t).toContain('data-season=');
+    const fresh = html(<TitleScreen def={ch1} preview={s} saved={null} onContinue={noop} onStart={noop} onLoad={noop} />);
+    expect(fresh).not.toContain('이어 하기');
+    expect(fresh).toContain('새로 시작');
     // 부족 이름 입력은 보류했다 (기본 이름으로 시작)
     expect(t).not.toContain('부족 이름');
     expect(s.tribeName).toBe('');
@@ -463,7 +473,7 @@ describe('화면', () => {
   });
 
   it('플레이 방법: 시작 화면 단추와 6줄 팝업 (S2-c3)', () => {
-    const title = html(<TitleScreen scene={ch1.scenes.intro} canContinue={false} onContinue={noop} onStart={noop} onLoad={noop} />);
+    const title = html(<TitleScreen def={ch1} preview={newGame('ui')} saved={null} onContinue={noop} onStart={noop} onLoad={noop} />);
     expect(title).toContain('플레이 방법');
     const dlg = html(<HowToPlayDialog onClose={noop} />);
     expect((dlg.match(/<li>/g) ?? []).length).toBe(HOWTO_LINES);
@@ -879,6 +889,43 @@ describe('화면', () => {
     const h = html(<EndingScreen def={ch1} state={s} onQuit={noop} />);
     expect(h).toContain('흩어진 사람들');
     expect(h).not.toContain('⟨');
+  });
+
+  it('결말 다섯: 이름 · 문장 · 세 과제 · 부족의 기록 · 처음으로 (S3-B-g-2)', () => {
+    const base = newGame('ui-end5');
+    const ids = ch1.content.endings.map((e) => e.id);
+    expect(ids.sort()).toEqual(['neolithic', 'ruin_extinct', 'ruin_leaderless', 'ruin_split', 'wanderers']);
+    for (const e of ch1.content.endings) {
+      const s = structuredClone(base);
+      s.step = 'ended';
+      s.ending = { id: e.id, kind: e.kind, month: s.month };
+      const h = html(<EndingScreen def={ch1} state={s} onQuit={noop} />);
+      expect(h).toContain(`data-ending="${e.id}"`);
+      expect(h).toContain(tr.t(`ending.${e.id}.title`));
+      expect(h).toContain(tr.t(`ending.${e.id}.chron`));
+      for (const w of ['이야기의 끝', '세 과제', '굶지 않는 땅', '부족의 기록', '처음으로', '저장 파일 내보내기']) expect(h).toContain(w);
+      expect(h).not.toMatch(/[{⟨]/);
+    }
+  });
+
+  it('넘어가기 화면: 1년차 2월 정산 뒤 한 번 (S3-B-g-2)', () => {
+    let s = createGame(ch1, { seed: 'ui-year', presetId: 'year1_feb' });
+    s = run(ch1, s, { type: 'debug', debug: { op: 'kill', personId: 'tir' } });
+    s = finishMonth(ch1, pickFood(ch1, passBriefing(ch1, s)));
+    expect(s.step).toBe('settlement');
+    expect(isYearTurn(ch1, s)).toBe(true);
+    const h = html(withTree(<YearTurnScreen def={ch1} state={s} onNext={noop} />));
+    for (const w of ['첫해의 끝', '이제부터 한 계절씩', '2년차부터는 명령 한 번에 한 계절(3달)이 지나간다.', '첫해의 기록', '첫해 정리', '잃은 사람', '티르', '켜진 칸', '남은 식량', '세 과제', '2년차 봄을 맞는다'])
+      expect(h).toContain(w);
+    expect(h).not.toMatch(/[{⟨]/);
+    // 정산판의 큰 버튼도 같은 이름 (넘어가기 자리)
+    expect(board(s)).toContain('2년차 봄을 맞는다');
+    // 1년차 다른 달 · 계절 턴의 정산에는 넘어가기가 없다
+    const march = finishMonth(ch1, pickFood(ch1, springGame('ui-year-3')));
+    expect(march.step).toBe('settlement');
+    expect(isYearTurn(ch1, march)).toBe(false);
+    const season = finishMonth(ch1, pickFood(ch1, toFirstSeason()));
+    expect(isYearTurn(ch1, season)).toBe(false);
   });
 
   it('렌더 중 누락 키 경고가 없다', () => {

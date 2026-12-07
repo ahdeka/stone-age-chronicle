@@ -1,4 +1,4 @@
-// 움직임과 화면 설정: 속도(느림/보통/빠르게), 움직임 줄이기, 결정 팝업 자동 열기, 글자 크기.
+// 움직임과 화면 설정: 속도(느림/보통/빠르게), 움직임 줄이기, 글자 크기, 한 순씩 넘기기.
 // 설정은 이 기기에만 남는 편의 기능이라 localStorage에 둔다 (막혀 있어도 기본값으로 동작한다).
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
@@ -10,9 +10,6 @@ export interface Settings {
   speed: Speed;
   /** 게임 설정에서 켠 움직임 줄이기 (운영체제 설정과 별개) */
   reduceMotion: boolean;
-  /** 월초 상황 화면에서 소식이 끝나면 결정 팝업(전략·월초 사건)을 연다. 기본 끔 (2026-11-25 4차 피드백).
-   *  진행 화면의 결정(중순 사건, 남은 고기)은 이 설정과 상관없이 늘 자동으로 연다. */
-  autoOpenPlan: boolean;
   fontScale: 1 | 2 | 3;
   /** 한 순씩 "이어서 보기"를 눌러 넘긴다. 끄면 서술이 끝나고 잠시 쉰 뒤 저절로 다음 순으로 간다 (하순 끝은 늘 "결과 보기") */
   stepByStep: boolean;
@@ -23,7 +20,6 @@ export interface Settings {
 const DEFAULTS: Settings = {
   speed: 'normal',
   reduceMotion: false,
-  autoOpenPlan: false,
   fontScale: 1,
   stepByStep: false,
   autoDelay: 'normal',
@@ -36,8 +32,8 @@ function load(): Settings {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return DEFAULTS;
-    // 없어진 설정(평온한 달 요약 quietSummary, 예전 자동 열기 autoOpen)은 버린다 — 새 기본값(끔)으로 시작하게
-    const { quietSummary: _gone, autoOpen: _old, ...saved } = JSON.parse(raw) as Partial<Settings> & { quietSummary?: unknown; autoOpen?: unknown };
+    // 없어진 설정(평온한 달 요약 quietSummary, 예전 자동 열기 autoOpen, 전략 팝업 자동 열기 autoOpenPlan — S3-B-g-2 팝업이 없어짐)은 버린다
+    const { quietSummary: _gone, autoOpen: _old, autoOpenPlan: _plan, ...saved } = JSON.parse(raw) as Partial<Settings> & { quietSummary?: unknown; autoOpen?: unknown; autoOpenPlan?: unknown };
     return { ...DEFAULTS, ...saved };
   } catch {
     return DEFAULTS;

@@ -1,4 +1,4 @@
-// 설정: 속도, 움직임 줄이기, 결정 팝업 자동 열기, 글자 크기, 플레이 방법(S2-c3), 저장 파일 내보내기(S1-e: 언제든)
+// 설정: 속도, 글자 크기, 움직임 줄이기, 한 순씩 넘기기, 플레이 방법(S2-c3), 저장 파일 내보내기(S1-e: 언제든)
 
 import { useEffect, useRef, useState } from 'react';
 import type { GameState } from '../../engine';
@@ -61,10 +61,6 @@ export function SettingsMenu({ state }: { state?: GameState } = {}) {
           <label className={c.check}>
             <input type="checkbox" checked={settings.reduceMotion} onChange={(e) => set({ reduceMotion: e.target.checked })} />
             {tr.t('ui.settings.reduceMotion')}
-          </label>
-          <label className={c.check}>
-            <input type="checkbox" checked={settings.autoOpenPlan} onChange={(e) => set({ autoOpenPlan: e.target.checked })} />
-            {tr.t('ui.settings.autoOpen')}
           </label>
           <label className={c.check}>
             <input type="checkbox" checked={settings.stepByStep} onChange={(e) => set({ stepByStep: e.target.checked })} />
