@@ -32,6 +32,8 @@ export interface Measure {
   event?: { cast: string; fit: string; bodyH: number; bodyOver: number; options: number; optionsShown: number; confirmShown: boolean; lineEm?: number };
   tree?: { fit: string; cells: number; cellsShown: number; detailOver: number; boardOver: number; setShown: boolean; researchShown: boolean };
   board?: { fit: string; ledgerFit: number; wide: boolean; happenedOver: number; ledgerOver: number; peopleOver: number; open: string[]; nextShown: boolean };
+  /** 사람들 탭 조언자 말 칸 (S3-B-g-2 뒤): 칸마다 폭(em = 한 줄에 들어가는 한글 수) · 꽉 찬 줄의 실제 글자 수 */
+  quotes?: { em: number[]; lineChars?: { max: number; min: number; median: number; lines: number } };
   progress?: { lineEm?: number; lineW?: string; lineChars?: { max: number; min: number; median: number; lines: number }; digits: string[]; strips: number; storyOver: number; storyParts?: string[] };
 }
 
@@ -119,6 +121,11 @@ export function measure(): Measure {
       const pad = parseFloat(getComputedStyle(brief).paddingBottom);
       out.briefLines = Math.floor((box.bottom - pad - news.getBoundingClientRect().top + 1) / lh);
     }
+  }
+  const qs = [...document.querySelectorAll<HTMLElement>('[data-quote]')].filter((q) => q.offsetParent !== null);
+  if (qs.length) {
+    const lc = lineChars(qs);
+    out.quotes = { em: qs.map((q) => Math.round((q.clientWidth / parseFloat(getComputedStyle(q).fontSize)) * 10) / 10), ...(lc ? { lineChars: lc } : {}) };
   }
   const pv = document.querySelector<HTMLElement>('[data-screen=progress]');
   if (pv) {

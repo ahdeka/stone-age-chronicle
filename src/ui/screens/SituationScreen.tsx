@@ -302,7 +302,7 @@ function LandCard({ def, state }: { def: ChapterDefinition; state: GameState }) 
   return (
     <section className={c.sheetSection}>
       <div className={v.cardHead}>
-        <h2 className={u.h2}>{tr.t(land.title)}</h2>
+        <h2 className={v.sheetTitle}>{tr.t(land.title)}</h2>
         <span className={`${u.muted} ${u.small}`}>{tr.t(land.subtitle)}</span>
       </div>
       <p className={`${v.landIntro} ${u.serif}`}>{tr.t(land.intro)}</p>
@@ -346,7 +346,7 @@ function PeopleCard({ def, state }: { def: ChapterDefinition; state: GameState }
   return (
     <section className={c.sheetSection}>
       <div className={v.cardHead}>
-        <h2 className={u.h2}>{tr.t('ui.people.title')}</h2>
+        <h2 className={v.sheetTitle}>{tr.t('ui.people.title')}</h2>
         <span className={`${u.muted} ${u.small}`}>
           {tr.t('ui.people.line', {
             workers: start.workers,
@@ -390,7 +390,7 @@ function PeopleCard({ def, state }: { def: ChapterDefinition; state: GameState }
                   {personText(tr, state, p, def)} · {elder ? `${tr.t('ui.state.elder')} · ` : ''}
                   {health}
                 </span>
-                {line && <span className={`${v.personLine} ${u.serif}`}>“{line}”</span>}
+                {line && <span className={`${v.personLine} ${u.serif}`} data-quote>“{line}”</span>}
               </div>
             </div>
           );
@@ -421,7 +421,7 @@ function MemoryCard({ def, state }: { def: ChapterDefinition; state: GameState }
   const items = memoryItems(tr, def, state);
   return (
     <section className={c.sheetSection}>
-      <h2 className={u.h2accent}>{tr.t('ui.memory')}</h2>
+      <h2 className={v.sheetTitle}>{tr.t('ui.memory')}</h2>
       {items.length === 0 ? (
         <p className={`${v.memoryEmpty} ${u.muted}`}>{tr.t('ui.memory.empty')}</p>
       ) : (
@@ -440,7 +440,7 @@ function ChronicleCard({ def, state }: { def: ChapterDefinition; state: GameStat
   const entries = state.chronicle.slice(-4).reverse();
   return (
     <section className={c.sheetSection}>
-      <h2 className={u.h2accent}>{tr.t('ui.chronicle')}</h2>
+      <h2 className={v.sheetTitle}>{tr.t('ui.chronicle')}</h2>
       {entries.map((x, i) => (
         <p key={i} className={`${v.chron} ${u.serif}`}>
           <span className={v.chronMonth}>{tr.t('ui.chronicle.month', { date: shortDateText(tr, def, state, x.month) })}</span> {lineText(tr, x)}

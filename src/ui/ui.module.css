@@ -25,19 +25,6 @@
   font-family: var(--font-serif);
 }
 
-.h2 {
-  margin: 0;
-  font-size: var(--fs-lg);
-  font-weight: 700;
-}
-
-.h2accent {
-  margin: 0;
-  font-size: calc(1.125rem * var(--font-scale));
-  font-weight: 700;
-  color: var(--accent);
-}
-
 .muted {
   color: var(--text-muted);
 }
