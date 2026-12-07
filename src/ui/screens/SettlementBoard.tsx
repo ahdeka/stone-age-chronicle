@@ -106,6 +106,8 @@ export function SettlementBoard({ def, state, onNext }: Props) {
   const rows = ledgerRows(tr, def, state);
   const people = groupAlerts(tr, state, peopleChanges(reports), def);
   const landSeason = monthDef(def, state).season;
+  // 경고 줄이 둘 이상인 턴(겨울의 식량 · 장작): 장부 칸을 넓혀 줄을 두 줄기로 놓고, 사람 칸은 있었던 일 아래로 (f-2 결정: 1536 · 1920은 줄임 2단계까지)
+  const wide = rows.filter((r) => r.warn).length >= 2;
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
 
   // 장부 줄 펼침: 경고 줄은 처음부터. 경고 아닌 줄은 한 번에 하나(마지막으로 연 것)
@@ -185,9 +187,9 @@ export function SettlementBoard({ def, state, onNext }: Props) {
   return (
     <div className={s.screen} data-screen="result">
       <LandMap state={state} season={landSeason} quiet dim />
-      <TopBand def={def} state={state} mode="result" />
+      <TopBand def={def} state={state} mode="end" />
 
-      <div ref={boardRef} className={s.boardWrap} data-ledger-fit="0" data-people-fit="0" data-board="">
+      <div ref={boardRef} className={s.boardWrap} data-ledger-fit="0" data-people-fit="0" data-board="" {...(wide ? { 'data-wide': '' } : {})}>
         <Panel className={s.board} label={boardTitle(tr, def, state)}>
           <header className={s.head}>
             <span className={s.rule} aria-hidden="true" />
@@ -209,7 +211,7 @@ export function SettlementBoard({ def, state, onNext }: Props) {
 
           <div className={s.cols}>
             {/* 있었던 일: 안쪽 스크롤이 생길 수 있는 곳 (계획 §7) */}
-            <section className={s.col} aria-label={tr.t(season ? 'ui.board.happened.season' : 'ui.board.happened.month')}>
+            <section className={`${s.col} ${s.colHappened}`} aria-label={tr.t(season ? 'ui.board.happened.season' : 'ui.board.happened.month')}>
               <Kicker>{tr.t(season ? 'ui.board.happened.season' : 'ui.board.happened.month')}</Kicker>
               <ol className={s.happened} data-happened="" tabIndex={0}>
                 {openings.map((x, i) => (
@@ -239,7 +241,7 @@ export function SettlementBoard({ def, state, onNext }: Props) {
               </ol>
             </section>
 
-            <section className={s.col} aria-label={tr.t(season ? 'ui.board.ledger.season' : 'ui.board.ledger.month')} data-board-fit="ledger">
+            <section className={`${s.col} ${s.colLedger}`} aria-label={tr.t(season ? 'ui.board.ledger.season' : 'ui.board.ledger.month')} data-board-fit="ledger">
               <Kicker>{tr.t(season ? 'ui.board.ledger.season' : 'ui.board.ledger.month')}</Kicker>
               <ul className={s.ledger} data-ledger="">
                 {rows.map((r) => (
@@ -248,7 +250,7 @@ export function SettlementBoard({ def, state, onNext }: Props) {
               </ul>
             </section>
 
-            <section className={s.col} aria-label={tr.t('ui.board.people')} data-board-fit="people">
+            <section className={`${s.col} ${s.colPeople}`} aria-label={tr.t('ui.board.people')} data-board-fit="people">
               <Kicker>{tr.t('ui.board.people')}</Kicker>
               <ul className={s.people} data-people="">
                 {people.length === 0 && split.seats.length === 0 && <li className={s.empty}>{tr.t('ui.result.people.none')}</li>}
@@ -300,9 +302,12 @@ function LedgerRowView({ row: r, open, keep, onToggle }: { row: LedgerRow; open:
   const tr = useT();
   const id = `ledger-${r.id}`;
   const tone = (d: number) => (Math.round(d) > 0 ? s.up : Math.round(d) < 0 ? s.down : s.zero);
+  // 펼침 표시: 마름모 + 진행 화면 접힌 줄과 같은 글자 ("펼치기" · "접기"). 화면 읽기에는 줄 이름 · 남은 값 · 펼치기
+  const act = tr.t(open ? 'ui.progress.fold.close' : 'ui.progress.fold.open');
+  const value = r.parts ? r.parts.map((p) => `${p.name} ${p.deltaText}`).join(' · ') : [r.value, r.small, r.deltaText].filter(Boolean).join(' ');
   return (
     <li className={`${s.row} ${r.warn ? s.rowWarn : ''} ${open ? s.rowOpen : ''}`} data-row={r.id} data-open={open ? '1' : '0'} {...(keep ? { 'data-keep': '' } : {})} {...(r.warn ? { 'data-warn': '' } : {})}>
-      <button type="button" className={s.rowHead} aria-expanded={open} aria-controls={id} onClick={onToggle}>
+      <button type="button" className={s.rowHead} aria-expanded={open} aria-controls={id} aria-label={tr.t('ui.board.row.aria', { name: r.name, value, act })} onClick={onToggle}>
         <FaceIcon name={r.icon} size={18} className={s.rowIcon} />
         <span className={s.rowName}>{r.name}</span>
         {r.parts ? (
@@ -325,7 +330,10 @@ function LedgerRowView({ row: r, open, keep, onToggle }: { row: LedgerRow; open:
             </span>
           </>
         )}
-        <span className={s.mark} aria-hidden="true" />
+        <span className={s.fold} aria-hidden="true">
+          <span className={s.mark} />
+          <span className={s.foldText}>{act}</span>
+        </span>
       </button>
       {open && (
         <div id={id} className={s.detail} data-detail="">

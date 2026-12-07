@@ -3,7 +3,8 @@
 // Chrome DevTools Protocol(WebSocket, Node 내장)로 실제 시간 · 실제 키 입력(Input.dispatchKeyEvent)으로 돈다.
 //
 // 경우마다(프리셋 · 시드 · 먼저 보낸 턴 · 고를 전략) 한 크기에서:
-//   1. 명령 화면에서 키보드만으로 명령을 보내고(숫자 · Enter) 진행 → (사건이면 숫자 · Enter) → 결과 화면까지 간다.
+//   1. 명령 화면에서 키보드만으로 명령을 보내고(숫자 · Enter) 진행 → (사건이면 숫자 · Enter) → 정산판 → (Enter) 다음 턴까지 간다
+//      (S3-B-f-2: 정산판에서 한 번 재고 큰 버튼에 Enter. 다음 턴 첫 사건이 있으면 사건 화면을 지나 명령 화면에 닿으면 끝).
 //      설정: 속도 보통 · "한 순씩 넘기기"(글이 다 나오면 Space로 다음 단계 — 자동으로 넘어가기를 기다리지 않으려고).
 //   2. 단계마다: 새 단계가 시작된 뒤 300ms 동안 지금 단계 글이 통째로 보인 적이 있는가(보인 글 / 전문의 가장 큰 비율),
 //      그다음 Space(글 바로 보기)로 글을 다 내고 화면을 잰다(src/ui/dev/measure.ts: 페이지 스크롤 · 잘림 · 화면 밖 · 가장 작은 글자 ·
@@ -229,12 +230,34 @@ async function playCase(cdp: Cdp, port: number, c: Case, w: number, h: number): 
   let lastPhaseMeasured = -1;
   let tabs = 0;
   let dialogTries = 0;
+  let boardDone = false;
   const started = Date.now();
   try {
     while (Date.now() - started < 90_000) {
       const s = await cdp.eval<{ dialog: boolean; screen: string | null; open: string | null; btns: string[]; windowDone: boolean; focus: string }>(STATUS);
       if (s.screen && res.reached[res.reached.length - 1] !== (s.dialog ? `${s.screen}+결정` : s.screen)) res.reached.push(s.dialog ? `${s.screen}+결정` : s.screen);
-      if (s.screen === 'result') break;
+      if (s.screen === 'result') {
+        // 정산판 (S3-B-f-2): 한 번 재고(줄임 단계 · 넘침 · 큰 버튼), 큰 버튼(처음 포커스)에 Enter
+        if (!boardDone) {
+          boardDone = true;
+          await sleep(500); // 줄임 단계 · 글꼴
+          res.measures.push({ at: '정산판', ...(await cdp.eval<Measure>('window.__measure()')) });
+          if (shots) {
+            mkdirSync(shots, { recursive: true });
+            const shot = await cdp.send<{ data: string }>('Page.captureScreenshot', { format: 'png' });
+            const file = join(shots, `${prefix}-${c.name}-board-${w}.png`);
+            writeFileSync(file, Buffer.from(shot.data, 'base64'));
+            console.log('찍음', file);
+          }
+        }
+        await key('Enter');
+        await sleep(300);
+        continue;
+      }
+      if (boardDone && s.screen === 'command' && !s.dialog) {
+        res.reached.push('다음 턴');
+        break;
+      }
       if (s.dialog) {
         // 사건 화면 (EventView, S3-B-e-2): 한 번 재고, 잠기지 않은 첫 선택지의 번호 → Enter (키보드만)
         const ev = await cdp.eval<{ event: boolean; first: number; title: string }>(
@@ -326,6 +349,7 @@ function summary(m: Measure): string {
   const lc = `한 줄 폭 ${pr.lineEm ?? '-'}em(${pr.lineW ?? ''})${pr.lineChars ? ` (실제 글자 띄어쓰기 포함 ${pr.lineChars.min}~${pr.lineChars.max} · 가운데 ${pr.lineChars.median}, ${pr.lineChars.lines}줄)` : ''}`;
   const base = `${m.at ?? ''} 스크롤 ${m.scroll.x}×${m.scroll.y} · 잘림 ${m.clipped.length} · 밖 ${m.outside.length} · 글자 ${m.minFont}px`;
   // 사건 화면 (S3-B-e-2): 아치 · 줄임 · 본문 넘침 · 버튼 보임
+  if (m.board) return `${base} · 줄임 ${m.board.fit} · 있었던 일 넘침 ${m.board.happenedOver} · 장부 넘침 ${m.board.ledgerOver} · 사람 넘침 ${m.board.peopleOver} · 펼침 ${m.board.open.join('/') || '-'} · 큰 버튼 ${m.board.nextShown ? '보임' : '안 보임'}`;
   if (m.event) return `${base} · 아치 ${m.event.cast} · 줄임 ${m.event.fit} · 본문 ${m.event.bodyH}px 넘침 ${m.event.bodyOver}px · 버튼 ${m.event.optionsShown}/${m.event.options} · 확정 ${m.event.confirmShown ? '보임' : '안 보임'} · 한 줄 ${m.event.lineEm ?? '-'}em`;
   return `${base} · ${lc} · 숫자 ${pr.digits?.length ?? 0} · 띠 ${pr.strips} · 이야기 넘침 ${pr.storyOver}px`;
 }
@@ -364,7 +388,8 @@ async function main() {
         for (const m of r.measures) console.log('  ', summary(m));
         // 판정
         const why: string[] = [];
-        if (r.reached[r.reached.length - 1] !== 'result') why.push('결과까지 못 감');
+        if (!r.reached.includes('result')) why.push('정산판까지 못 감');
+        else if (r.reached[r.reached.length - 1] !== '다음 턴') why.push('정산판에서 다음 턴으로 못 감');
         if (r.phases.some((p) => p.maxRatio >= 0.999)) why.push('300ms 안에 글이 통째로 보임');
         if (r.removedPast.length || r.changedPast || r.removedArticles) why.push('지난 단계 노드 바뀜');
         if (r.maxStrips > 2) why.push('띠 그림 3장 이상');
@@ -376,6 +401,11 @@ async function main() {
           if (m.progress?.digits?.length) why.push(`${m.at} 서술 속 숫자 ${m.progress.digits.join(' / ')}`);
           if (m.progress?.lineEm !== undefined && m.progress.lineEm < 32) why.push(`${m.at} 한 줄 폭 ${m.progress.lineEm}em`);
           if (m.event && (m.event.optionsShown < m.event.options || !m.event.confirmShown)) why.push(`${m.at} 버튼 ${m.event.optionsShown}/${m.event.options} · 확정 ${m.event.confirmShown}`);
+          if (m.board) {
+            if (!m.board.nextShown) why.push('정산판 큰 버튼 안 보임');
+            if (m.board.ledgerOver || m.board.peopleOver) why.push(`정산판 넘침 장부 ${m.board.ledgerOver} · 사람 ${m.board.peopleOver}`);
+            if (w >= 1536 && m.board.ledgerFit > 2) why.push(`정산판 장부 줄임 ${m.board.ledgerFit} (1536 · 1920은 2까지)`);
+          }
         }
         if (why.length) bad.push(`${r.name} ${r.size}: ${why.join(' · ')}`);
       }

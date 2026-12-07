@@ -95,7 +95,7 @@ export function GameView({ def, state, onChange, onQuit }: Props) {
 
   let body;
   let key: string;
-  // 판 위 지표 바의 기준: 아래 화면과 같게 (월초 상황 = 지금 값, 진행 중 = 월초 기준, 결과 = 증감)
+  // 판 위 지표 바의 기준: 아래 화면과 같게 (월초 상황 = 지금 값, 진행 중 = 턴 초 기준, 정산판 = 턴 끝 값)
   let barMode: BandMode = 'live';
   if (showEnding && state.step === 'ended') {
     key = screenKey('ending', state.turn);
@@ -119,7 +119,7 @@ export function GameView({ def, state, onChange, onQuit }: Props) {
     const result = state.work.reports[index]?.slot === 'settlement';
     // 진행 화면은 한 턴 동안 한 화면이다 (세 순 또는 세 단계가 서술 칸에 쌓인다, 4차 피드백)
     key = result ? screenKey('result', state.turn) : screenKey('progress', state.turn);
-    barMode = result ? 'result' : 'start';
+    barMode = result ? 'end' : 'start';
     body = result ? (
       <SettlementBoard def={def} state={state} onNext={finish} />
     ) : (

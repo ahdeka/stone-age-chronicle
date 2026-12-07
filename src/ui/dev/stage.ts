@@ -5,7 +5,9 @@
 // - ?fill=N (S3-B-d-2): 진행 화면의 단계마다 서술을 N자 시험 글 한 문단으로 바꾼다(1366×650에서 지금 단계가 다 보이는지 잴 때).
 // - ?event=1 (S3-B-e): 기다리는 결정(중순 사건 · 월초 사건 · 남은 고기)이 있으면 사건 화면을 바로 연다(?stage=로 세워 둔 때도).
 // - ?stage=result (S3-B-f): 첫 턴을 정산까지 돌려 정산판에 세운다(결정은 첫 선택지).
-// - ?kill=<사람 id> (S3-B-f): ?turns 뒤, 첫 턴의 명령 전에 그 사람을 죽인다(디버그 명령) — 족장 자리 빔 · 사람 칸 캡처용.
+// - ?kill=<사람 id>[:<까닭 id>] (S3-B-f): ?turns 뒤, 첫 턴의 명령 전에 그 사람을 죽인다(디버그 명령) — 족장 자리 빔 · 사람 칸 캡처용.
+//   까닭(`cause.<id>` 문자열이 있는 것: hunger · cold · hunt · bear …)을 주면 디버그 까닭을 그 까닭으로 바꿔 적는다(화면에 "디버그"가 보이지 않게, f-2).
+//   엔진은 그대로 — 개발용 상태 고치기다.
 
 import { commonStrings, getChapter } from '../../data/registry';
 import { reduce, type ChapterDefinition, type GameState } from '../../engine';
@@ -79,13 +81,41 @@ export function devPlayTo(def: ChapterDefinition, s0: GameState, stage: Stage | 
     else if (s.step === 'decision') decideFirst();
     else if (s.step === 'settlement') step({ type: 'nextMonth' });
   }
-  const kill = param('kill');
-  if (kill && s.people[kill]) step({ type: 'debug', debug: { op: 'kill', personId: kill } });
+  const [kill, cause] = (param('kill') ?? '').split(':');
+  if (kill && s.people[kill]) {
+    step({ type: 'debug', debug: { op: 'kill', personId: kill } });
+    if (cause && tr.has(`cause.${cause}`)) s = retagDeath(s, kill, cause);
+  }
   if (!stage) return s;
   for (let guard = 0; guard < 20; guard++) {
     if (s.step === 'policy') sendPlan(true);
     else if (s.step === 'decision' && stageIndex(s, stage) < 0) decideFirst();
     else break;
+  }
+  return s;
+}
+
+/** 디버그로 죽인 사람의 까닭을 바꿔 적는다 (개발용): 사람의 cause, 죽음 알림의 what, 줄 · 연대기의 'cause.debug', 결속 출처 'death.debug' */
+export function retagDeath(s0: GameState, personId: string, cause: string): GameState {
+  const s = structuredClone(s0);
+  const walk = (x: unknown): unknown => {
+    if (x === 'cause.debug') return `cause.${cause}`;
+    if (Array.isArray(x)) return x.map(walk);
+    if (x && typeof x === 'object') {
+      const o = x as Record<string, unknown>;
+      for (const k of Object.keys(o)) o[k] = walk(o[k]);
+      if (o['kind'] === 'death' && o['personId'] === personId && o['what'] === 'debug') o['what'] = cause;
+    }
+    return x;
+  };
+  walk(s.work);
+  walk(s.chronicle);
+  const p = s.people[personId];
+  if (p?.cause === 'debug') p.cause = cause;
+  const by = s.work.cohesionBy;
+  if (by && by['death.debug'] !== undefined) {
+    by[`death.${cause}`] = (by[`death.${cause}`] ?? 0) + by['death.debug']!;
+    delete by['death.debug'];
   }
   return s;
 }

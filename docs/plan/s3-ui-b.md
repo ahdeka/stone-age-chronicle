@@ -374,6 +374,25 @@ TitleScreen(왼쪽 판 + 오른쪽 땅 그림) → IntroScreen(서막 10초, 땅
   - 1920에서 판 아래가 비는 것(사건 화면과 같음)은 지금 그대로 둔다 — **g 뒤 화면 점검 목록**에 적는다.
   - 계승 후보 공통 실루엣이 서로 비슷한 것은 그대로 둔다(구별되는 초상은 S4b).
   - 그다음 원래 지시의 f-2 6~9번(`settle.*` 화살표 · `SYMBOL_LEVEL` 오류 · 시험 옮김 · 지움 · progress-probe 정산판 · 다음 턴까지 · 측정 · sweep).
+- **f-2 진행 기록 (2026-12-07)** — 정산판 마무리:
+  - **장부 줄임**: 경고 줄이 둘 이상인 턴(겨울의 식량 · 장작)은 **넓은 장부**(`data-wide`) — 세 칸 대신 두 기둥(있었던 일 위 · 사람 아래 | 장부), 장부 줄은 두 줄기(식량 | 장작 · 물자 | 사람). 사람 칸은 높이의 42%까지(`fit-content`), 넘치면 "외 n명". 결과: 경고 둘인 겨울(`year2_spring&turns=3`, 기본 시드)이 1366 · 1536 · 1920 모두 **줄임 0**(f-1은 1366 · 1536에서 3). 경고 하나 · 없는 턴은 예전 세 칸 그대로.
+  - **펼침 글자**: 마름모 옆에 "펼치기" / "접기"(진행 화면 접힌 줄과 같은 키 `ui.progress.fold.*`), 화면 읽기 `ui.board.row.aria` "식량 · 0일치 0kg −793kg · 접기".
+  - **`?kill=<사람 id>:<까닭 id>`**: 디버그 명령으로 죽인 뒤 개발용 상태 고치기(`retagDeath`, `src/ui/dev/stage.ts`)로 까닭을 바꿔 적음 — 사람 · 죽음 알림 · 줄 · 연대기 · 결속 출처. 엔진은 그대로. `cause.<id>` 문자열이 있는 까닭만.
+  - **화살표**: `settle.food` "식량 처음 {from}kg · 남음 {to}kg ({days:days})" · `settle.firewood` · `settle.population`("인구 처음 n명 · 지금 n명"). 기호 경고 0, **`SYMBOL_LEVEL = 'error'`**. `symbols.test` 예외는 TechTree(g) 하나.
+  - **상단 띠**: 증감 모드 `result` 지움(`ResValue`의 `delta`, topband `.up` · `.down`). 처음에는 정산판도 `start`(턴 초 기준)로 했으나, **승인 때 고침(2026-12-07 사용자)**: 정산판 띠는 새 모드 `end` — 지금 값(턴 끝 값)을 증감 없이, 기준 문구 · 식량 · 장작 펼침 없음, 가죽 보임(`BandMode` = live · start · end). "계절 초 기준" · "월초 기준"은 진행 화면에만. 시험: 정산판 띠의 식량 며칠 = 장부의 남은 며칠, 계절 턴 정산판에 "계절 초 기준" 없음. 캡처 `f2-*`는 고친 뒤 다시 찍음(24번, 측정 같음).
+  - **시험 옮김**: `src/ui/ledger.test.ts`(새, 7개 — 부호 · 0, 장부 순서, 얻음 · 씀 넷/둘, 물자 한 줄 · 묶음 · 0이면 없음, 사람 줄은 바뀐 턴만, 경고 잣대, 덕분에 줄), `render.test`의 ResultScreen 기대 9곳을 `SettlementBoard`로(제목 · 장부 줄 · 상단 띠 기준 값 · 버튼), 더한 것: 1년차 3월 · 2월 · 계절 턴 제목과 버튼, 경고 줄 처음부터 펼침 · 넓은 장부 · 펼침 글자, 첫 갈래 달 초 사건 · 선물 출처 줄, 계승 턴의 계절 초 사건, 족장 자리 빔, 모든 정산판에 "{" "⟨" 없음.
+  - **지운 것**: `ResultScreen.tsx` · `result.module.css`, 키 28개 — `ui.result.title` · `.title.season` · `.monthEnd` · `.monthEnd.season` · `.tree` · `.tree.open` · `.thanks` · `.thanks.none` · `.people` · `.people.more` · `.bonus` · `.foodLedger` · `.woodLedger` · `.wood` · `.woodIn` · `.woodOut` · `.population`, `ui.ledger.*` 9개(res · source · delta · food · start · gain · spend · final · firewood), `ui.next.month` · `ui.next.season`. **남긴 것**(정산판 · 장부가 씀): `ui.result.chose` · `.note` · `.note.season` · `.people.none` · `.person.*` · `.saving.*` · `.rest` · `.goods` · `.amount` · `.tree.done` · `.doneFrom` · `.work` · `.workPct` · `.drift` · `.tree.next.*`, `ui.next.ending`.
+  - **측정 도구**: `progress-probe.ts`가 정산판에서 한 번 재고(줄임 · 넘침 · 큰 버튼) Enter로 다음 턴 명령 화면까지(다음 턴 첫 사건이 있으면 지나서). 판정 더함: 정산판에서 다음 턴으로 못 감 · 큰 버튼 안 보임 · 장부 · 사람 넘침 · 1536 · 1920에서 장부 줄임 3. `--shots`면 정산판도 `<앞자리>-<경우>-board-<폭>.png`. `measure.ts` board에 `ledgerFit` · `wide`.
+  - **측정**: `capture.ts --cdp --measure` 정산판 여덟 장면(봄 · 겨울(경고 둘, 기본 시드) · 겨울 b(시드 probe-a, 경고 하나) · 사람(`mora_turned` 1턴 + `kill=bar:hunt`) · 족장(`kill=naru:cold`) · 1년차 4월 · 1년차 2월 · 계승) × 1366 · 1536 · 1920 = 24번: 페이지 스크롤 0 · 잘림 0 · 화면 밖 0 · 가장 작은 글자 13.8px · 큰 버튼 보임 · 장부 줄임 모두 0(1366도). `progress-probe.ts`(키보드만, 명령판 · 진행 · 사건 · 정산판 · 다음 턴) 11경우 × 3크기 = 33번 + 300자 글 6번 모두 통과(516초) — 정산판 33번 중 장부 줄임 0, 사람 줄임 1이 2번(year2_cave 1366 · 1536, "외 n명"), 넓은 장부 3번(ev-hunt 늦가을 세 크기). sweep 58초(같은 기계 i5-1334U, 1년차 12달 × 시드 3 + 계절 턴 1턴, 시험 2개 — 비교: d-2 130초 · c-2 33초).
+  - 캡처 `docs/design/ui-b/review/f2-*`(spring · winter · winter-b · people · chief · april · feb · succession × 세 크기).
+  - 승인 · 커밋 (2026-12-07, 띠 고침과 같은 커밋).
+- **g 시작 전 결정 (2026-12-07 사용자)**:
+  - **g-1 첫 작업(작게)**: `?kill`이 여러 사람을 받게 한다(예: `?kill=bar:hunt,tir:hunger`, 개발 모드에서만). 넓은 장부 겨울에서 사람 칸 "외 n명"이 넘치지 않는지 세 크기로 확인한다.
+  - 글꼴 서브셋은 하지 않는다(§0 결정 5 그대로, CLAUDE.md "나중에 할 일").
+  - **S3-B 끝(g-2)**: 화면 중심 짧은 플레이 안내를 `docs/playtest/README.md`에 더한다 — 1년차부터 2년차 여름까지, 1536×695 · 브라우저 100%, 볼 것 넷(글이 잘 읽히는지 · 땅 그림과 표식이 뜻을 전하는지 · 조언자 말이 선택지와 함께 읽히는지 · 명령 · 진행 · 사건 · 정산 흐름이 끊기지 않는지), 세이브를 `docs/playtest/`에 남기는 방법.
+- **g 뒤 화면 점검 목록** (g가 끝난 뒤 한꺼번에 본다, 지금은 그대로):
+  - 1920×950에서 사건 화면 · 정산판 아래가 빔 (f-2 시작 전 결정).
+  - 넓은 장부(경고 줄 둘 이상인 턴)에서 "있었던 일" 칸 아래 빈자리 (f-2).
 - **나중에 할 일 (2026-12-04 사용자)**:
   - EVENT_PLACES(UI 쪽 사건 장소 표)는 S4a에서 사건 데이터의 장소 칸으로 옮기거나, 표에 없는 장소 사건을 검증기 경고로 잡는다.
 

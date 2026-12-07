@@ -28,7 +28,7 @@ export interface Measure {
   minFont: number;
   small: string[];
   event?: { cast: string; fit: string; bodyH: number; bodyOver: number; options: number; optionsShown: number; confirmShown: boolean; lineEm?: number };
-  board?: { fit: string; happenedOver: number; ledgerOver: number; peopleOver: number; open: string[]; nextShown: boolean };
+  board?: { fit: string; ledgerFit: number; wide: boolean; happenedOver: number; ledgerOver: number; peopleOver: number; open: string[]; nextShown: boolean };
   progress?: { lineEm?: number; lineW?: string; lineChars?: { max: number; min: number; median: number; lines: number }; digits: string[]; strips: number; storyOver: number; storyParts?: string[] };
 }
 
@@ -170,7 +170,9 @@ export function measure(): Measure {
     const next = board.querySelector('[data-board-next] button');
     const r = next?.getBoundingClientRect();
     out.board = {
-      fit: `장부 ${board.dataset.ledgerFit ?? '-'} · 사람 ${board.dataset.peopleFit ?? '-'}`,
+      fit: `장부 ${board.dataset.ledgerFit ?? '-'} · 사람 ${board.dataset.peopleFit ?? '-'}${board.hasAttribute('data-wide') ? ' · 넓은 장부' : ''}`,
+      ledgerFit: Number(board.dataset.ledgerFit ?? 0),
+      wide: board.hasAttribute('data-wide'),
       happenedOver: over(board.querySelector('[data-happened]')),
       ledgerOver: over(board.querySelector('[data-board-fit=ledger]')),
       peopleOver: over(board.querySelector('[data-board-fit=people]')),

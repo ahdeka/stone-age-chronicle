@@ -141,7 +141,7 @@ export function Ring({ pct, size = 64, children, label }: { pct: number; size?: 
 }
 
 /** 자원 값: 아이콘 + 라벨(작게) + 큰 값 + 작은 값. 알약 없음 */
-export function ResValue({ icon, label, value, small, warn = false, delta, title }: { icon: string; label: string; value: ReactNode; small?: ReactNode; warn?: boolean; delta?: ReactNode; title?: string }) {
+export function ResValue({ icon, label, value, small, warn = false, title }: { icon: string; label: string; value: ReactNode; small?: ReactNode; warn?: boolean; title?: string }) {
   return (
     <div className={cx(b.res, warn && b.resWarn)} {...(title ? { title } : {})}>
       <FaceIcon name={icon} size={18} className={b.resIcon} />
@@ -150,7 +150,6 @@ export function ResValue({ icon, label, value, small, warn = false, delta, title
         <span className={b.resValue}>
           {value}
           {small !== undefined && small !== '' && <span className={b.resSmall}>{small}</span>}
-          {delta}
         </span>
       </div>
     </div>

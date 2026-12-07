@@ -3,7 +3,7 @@
 // | 탭(상황 · 사람들 · 기록 · 발전 나무 — 사람들 · 기록은 상황 화면이 tab으로 넘길 때만, S3-B-c-1) | 오른쪽: 날짜 + 날씨 · 남은 계절 · 계절 바퀴 · 설정.
 // - live: 지금 값 (상황 화면)
 // - start: 턴 초 기준으로 고정 (진행 화면, 순마다 갱신하지 않는다). 가죽은 턴 초 값이 없어 보이지 않는다
-// - result: 결과 화면. 새 값 옆에 턴 초 대비 증감
+// - end: 정산판. 지금 값(턴 끝 값)을 증감 없이, 기준 문구 · 펼침 없음 (이 턴의 변화는 정산판 장부가 보인다 — 증감 모드 result는 S3-B-f-2에서 지움)
 // 식량 · 장작 칸은 지금 값을 보는 화면(live)에서 누르면 이번 턴 쓰는 양 · 지금 저장분이 펼쳐진다 (S3-B-c-2).
 // 관계 수치 · 단계 이름은 쓰지 않는다. 결속은 정수 대신 말(단단함 · 보통 · 흔들림 · 무너짐).
 
@@ -18,13 +18,13 @@ import { Diamond, ResValue, SeasonWheel, Tabs } from './parts';
 import { FaceIcon } from './icons';
 import t from './topband.module.css';
 
-export type BandMode = 'live' | 'start' | 'result';
+export type BandMode = 'live' | 'start' | 'end';
 
 interface Props {
   def: ChapterDefinition;
   state: GameState;
   mode: BandMode;
-  /** 탭 자리에 대신 넣을 것 (결과 화면의 단계 표시, f 단계까지) */
+  /** 탭 자리에 대신 넣을 것 */
   children?: ReactNode;
   /** 발전 나무 판이 열려 있다 (탭 "발전 나무"가 고른 것) */
   treeOn?: boolean;
@@ -33,17 +33,6 @@ interface Props {
 }
 
 const num = (n: number) => Math.round(n).toLocaleString('ko-KR');
-
-function Delta({ d }: { d: number }) {
-  const r = Math.round(d);
-  if (r === 0) return null;
-  return (
-    <span className={r > 0 ? t.up : t.down}>
-      {r > 0 ? '+' : '−'}
-      {num(Math.abs(r))}
-    </span>
-  );
-}
 
 /** 한겨울 하루에 태우는 양으로 센 장작 며칠치 (계절과 상관없이 같은 잣대, 계획 §2 · 원칙 6) */
 export function firewoodWinterDays(def: ChapterDefinition, state: GameState, kg: number): number | undefined {
@@ -58,7 +47,6 @@ export function TopBand({ def, state, mode, children, treeOn = false, tab }: Pro
   const start = state.work.start;
   const v: MonthStart = mode === 'start' ? start : now;
   const ui = def.balance.ui;
-  const delta = mode === 'result';
   const season = monthDef(def, state).season;
   const foodWarn = v.foodDays < ui.foodWarnDays;
   const woodDays = firewoodWinterDays(def, state, v.firewood);
@@ -97,7 +85,6 @@ export function TopBand({ def, state, mode, children, treeOn = false, tab }: Pro
           label={tr.t('ui.band.people')}
           value={tr.t('ui.top.people', { n: v.population })}
           small={ailing > 0 ? tr.t('ui.band.workersAiling', { n: v.workers, sick: ailing }) : tr.t('ui.band.workers', { n: v.workers })}
-          delta={delta ? <Delta d={now.population - start.population} /> : undefined}
         />
         <Pop lines={useLines} id="food">
           <ResValue
@@ -106,7 +93,6 @@ export function TopBand({ def, state, mode, children, treeOn = false, tab }: Pro
             value={tr.t('ui.top.foodDays', { days: v.foodDays })}
             small={tr.t('ui.band.kg', { kg: num(v.food) })}
             warn={foodWarn}
-            delta={delta ? <Delta d={now.food - start.food} /> : undefined}
           />
         </Pop>
         <Pop lines={useLines && [...useLines, tr.t('ui.band.firewood.rule')]} id="firewood">
@@ -117,7 +103,6 @@ export function TopBand({ def, state, mode, children, treeOn = false, tab }: Pro
             small={woodDays !== undefined ? tr.t('ui.band.kg', { kg: num(v.firewood) }) : undefined}
             warn={woodWarn}
             title={tr.t('ui.band.firewood.rule')}
-            delta={delta ? <Delta d={now.firewood - start.firewood} /> : undefined}
           />
         </Pop>
         {mode !== 'start' && <ResValue icon="hide" label={tr.t('ui.band.hides')} value={tr.t('ui.band.hideN', { n: state.stores.goods['hide'] ?? 0 })} />}

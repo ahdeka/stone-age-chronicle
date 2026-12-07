@@ -1037,8 +1037,8 @@ const SEASON_WORD = /(?<![가-힣])철(?:에는|마다|부터|까지|에|을|이
 
 /** 화살표 · 기호 문자 (2026-12-03 사용자 결정: 화면 문자열에 화살표 · 원 숫자를 쓰지 않는다).
  *  방향 · 변화 · 순서는 말, 숫자 부호(+3 / −2), 색, 배치, 표의 열 제목으로. ko 문자열 전체(화면 키 · 콘텐츠 · 이야기 문장)를 본다.
- *  S3-B-f(정산판) 전까지는 남은 오른쪽 화살표 19곳 때문에 경고, f에서 SYMBOL_LEVEL을 'error'로 올린다 (docs/plan/s3-ui-b.md f 단계) */
-export const SYMBOL_LEVEL: Issue['level'] = 'warn';
+ *  S3-B-f 전까지는 남은 오른쪽 화살표 때문에 경고였고, S3-B-f-2(2026-12-07)에서 ko 문자열의 금지 문자가 0이 되어 오류로 올렸다 */
+export const SYMBOL_LEVEL: Issue['level'] = 'error';
 /** 화살표(U+2190~21FF · 27A1 · 2794~27BF · 2B05~2B07 · 2B60~2B95) · 원 숫자(U+2460~24FF · 2776~2793) */
 const SYMBOL_CHARS = /[←-⇿➡➔-➿⬅-⬇⭠-⮕①-⓿❶-➓]/gu;
 export function symbolIssues(key: string, text: string, level: Issue['level'] = SYMBOL_LEVEL): Issue[] {

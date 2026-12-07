@@ -107,7 +107,37 @@
   margin-top: 16px;
   display: grid;
   grid-template-columns: 1.25fr 1fr 1fr;
+  grid-template-areas: 'happened ledger people';
   gap: 32px;
+}
+
+.colHappened {
+  grid-area: happened;
+}
+
+.colLedger {
+  grid-area: ledger;
+}
+
+.colPeople {
+  grid-area: people;
+}
+
+/* 경고 줄이 둘 이상인 턴: 장부 칸을 넓혀 줄을 두 줄기로(식량 | 장작), 사람 칸은 있었던 일 아래 (f-2 결정) */
+.boardWrap[data-wide] .cols {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr);
+  grid-template-rows: minmax(0, 1fr) fit-content(42%);
+  grid-template-areas:
+    'happened ledger'
+    'people ledger';
+  row-gap: 14px;
+}
+
+.boardWrap[data-wide] .ledger {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 24px;
+  align-items: start;
 }
 
 .col {
@@ -179,7 +209,7 @@
 .rowHead {
   width: 100%;
   display: grid;
-  grid-template-columns: 20px 44px minmax(0, 1fr) auto 10px;
+  grid-template-columns: 20px 44px minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 10px;
   padding: 9px 4px;
@@ -260,11 +290,29 @@
   font-weight: 400;
 }
 
-/* 펼침 표시: 마름모 (빈 = 접힘, 찬 = 펼침) */
+/* 펼침 표시: 마름모(빈 = 접힘, 찬 = 펼침) + 글자 "펼치기" · "접기" (진행 화면 접힌 줄과 같은 말) */
+.fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.foldText {
+  font-size: var(--fs-xs);
+  line-height: 1;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.rowHead:hover .foldText,
+.rowHead:focus-visible .foldText {
+  color: var(--accent);
+}
+
 .mark {
   width: 7px;
   height: 7px;
-  justify-self: center;
+  flex: none;
   transform: rotate(45deg);
   border: 1px solid var(--bronze-line);
 }
@@ -603,9 +651,16 @@
     overflow-y: auto;
   }
 
-  .cols {
+  .cols,
+  .boardWrap[data-wide] .cols {
     grid-template-columns: 1fr;
+    grid-template-rows: none;
+    grid-template-areas: 'happened' 'ledger' 'people';
     flex: none;
+  }
+
+  .boardWrap[data-wide] .ledger {
+    grid-template-columns: 1fr;
   }
 
   .foot {

@@ -162,8 +162,8 @@ describe('계절 턴 진행 글 (R2-c-1, §B2.3: 진행 서술에는 수치가 �
   });
 
   it('변형이 없는 줄과 화면 정보 키는 그대로다', () => {
-    const out = seasonProgressLines(tr, [[{ key: 'line.chose', params: { option: 'x' }, group: 'event' }, { key: 'ui.result.title', group: 'info' }]]);
-    expect(out[0]!.map((l) => l.key)).toEqual(['line.chose', 'ui.result.title']);
+    const out = seasonProgressLines(tr, [[{ key: 'line.chose', params: { option: 'x' }, group: 'event' }, { key: 'settle.food', group: 'info' }]]);
+    expect(out[0]!.map((l) => l.key)).toEqual(['line.chose', 'settle.food']);
   });
 });
 

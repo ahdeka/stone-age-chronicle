@@ -103,18 +103,6 @@
   color: var(--warn-text);
 }
 
-.up {
-  margin-left: 6px;
-  font-size: var(--fs-xs);
-  color: var(--up);
-}
-
-.down {
-  margin-left: 6px;
-  font-size: var(--fs-xs);
-  color: var(--down);
-}
-
 /* 좁은 화면: 띠가 두 줄 (모바일 세로, 계획 §7) */
 @media (max-width: 1100px) {
   .band {
