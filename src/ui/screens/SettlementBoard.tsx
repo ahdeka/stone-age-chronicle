@@ -5,7 +5,7 @@
 // 아래 띠 — 연구 링 + 나무 한 줄(+ 이 턴 받은 선물의 출처), 세 길 점과 새로 켜진 점, 관계 판정 한 줄, 큰 버튼("여름을 맞는다").
 // 넘치면 글자를 줄이지 않고 정보를 줄인다(계획 §7.2): 있었던 일 칸은 안쪽 스크롤. 장부 · 사람 칸은 넘치는 칸만 따로 줄인다 —
 //   장부(data-ledger-fit) 1 = 경고 아닌 펼친 줄 중 마지막으로 연 것 말고는 접음, 2 = 펼친 줄의 얻음 · 씀을 줄여 보임,
-//   3 = 펼친 줄은 처음 · 얻음 · 씀 · 남음 열만 (그래도 넘치면 장부 칸 안쪽 스크롤) / 사람(data-people-fit) 1 = "외 n명".
+//   3 = 펼친 줄은 처음 · 얻음 · 씀 · 남음 열만 (그래도 넘치면 장부 칸 안쪽 스크롤) / 사람(data-people-fit) 1 = 셋 + "외 n명", 2 = 둘, 3 = 하나 (g-1).
 // 수치는 이 화면에서만 보인다. 화살표 · 기호 없음 (변화는 부호와 색, 순서는 열 제목).
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
@@ -33,10 +33,12 @@ interface Props {
 
 /** 머리 등급: 이 턴의 일을 가장 잘 말해 주는 것 하나 (큰 실패와 대가 있는 성공이 먼저) */
 const TIER_ORDER: Tier[] = ['disaster', 'costly', 'failure', 'triumph', 'success'];
-/** 사람 칸에서 줄일 때 보일 사람 수 (사람 줄임 1) */
+/** 사람 칸에서 줄일 때 보일 사람 수 (사람 줄임 1 = 셋, 2 = 둘, 3 = 하나 + "외 n명", g-1) */
 const PEOPLE_FIT = 3;
+/** 사람 칸 i번째 줄이 숨는 줄임 단계들 (공백으로 나눔): 셋째 뒤는 1부터, 셋째는 2부터, 둘째는 3에서 */
+const hideLevels = (i: number) => [1, 2, 3].filter((level) => i >= PEOPLE_FIT + 1 - level).join(' ');
 /** 줄임 단계의 끝: 장부 · 사람 */
-const FIT_MAX = { ledger: 3, people: 1 } as const;
+const FIT_MAX = { ledger: 3, people: PEOPLE_FIT } as const;
 
 /** 큰 버튼 글: 다음 턴의 이름 — 계절 턴 "여름을 맞는다", 1년차 "4월을 맞는다", 1년차 2월 "2년차 봄을 맞는다" */
 export function nextTurnText(tr: ReturnType<typeof useT>, def: ChapterDefinition, state: GameState): string {
@@ -261,7 +263,7 @@ export function SettlementBoard({ def, state, onNext }: Props) {
                   const effect = hurt && tr.has(`ailment.${a.what}.effect`) ? tr.t(`ailment.${a.what}.effect`) : '';
                   const bad = a.kind !== 'healed' && a.kind !== 'returned';
                   return (
-                    <li key={`${a.personId}-${i}`} className={`${s.person} ${a.kind === 'death' ? s.dead : ''}`} data-person-kind={a.kind} {...(i >= PEOPLE_FIT ? { 'data-extra': '' } : {})}>
+                    <li key={`${a.personId}-${i}`} className={`${s.person} ${a.kind === 'death' ? s.dead : ''}`} data-person-kind={a.kind} {...(i >= 1 ? { 'data-hide': hideLevels(i) } : {})}>
                       {pic && (
                         <Medal seat={pic.rim} size={30} hurt={hurt} label={name}>
                           <svg viewBox={PORTRAIT_MEDAL_VIEWBOX} preserveAspectRatio="xMidYMin slice" aria-hidden="true" focusable="false">
@@ -276,10 +278,13 @@ export function SettlementBoard({ def, state, onNext }: Props) {
                     </li>
                   );
                 })}
-                {people.length > PEOPLE_FIT && (
-                  <li className={s.more} data-more="">
-                    {tr.t('ui.board.more', { n: people.length - PEOPLE_FIT })}
-                  </li>
+                {[1, 2, 3].map(
+                  (level) =>
+                    people.length > PEOPLE_FIT + 1 - level && (
+                      <li key={`more-${level}`} className={s.more} data-more={level}>
+                        {tr.t('ui.board.more', { n: people.length - (PEOPLE_FIT + 1 - level) })}
+                      </li>
+                    ),
                 )}
                 {split.seats.map((l, i) => (
                   <li key={`s-${i}`} className={s.seatLine}>

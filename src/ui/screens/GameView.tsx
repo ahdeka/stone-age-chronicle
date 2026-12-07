@@ -5,14 +5,14 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'reac
 import { reduce, type ChapterDefinition, type Command, type GameState } from '../../engine';
 import { DebugPanel } from '../components/DebugPanel';
 import type { BandMode } from '../b/TopBand';
-import { TechTree } from '../components/TechTree';
+import { TechBoard } from './TechBoard';
 import { TreeContext, type TreeApi } from '../tree';
 import { screenKey } from '../flow';
-import { devStageView } from '../dev/stage';
+import { devStageView, devTreeFocus } from '../dev/stage';
 import { EndingScreen } from './EndingScreen';
 import { ProgressView } from './ProgressView';
 import { SettlementBoard } from './SettlementBoard';
-import { SituationScreen } from './SituationScreen';
+import { SituationScreen, type SituationTab } from './SituationScreen';
 
 interface Props {
   def: ChapterDefinition;
@@ -36,11 +36,16 @@ export function GameView({ def, state, onChange, onQuit }: Props) {
   const [pausedTurn, setPausedTurn] = useState<number | null>(null);
   const paused = pausedTurn === state.turn;
   const setPaused = useCallback((p: boolean) => setPausedTurn(p ? state.turn : null), [state.turn]);
-  // 발전 나무 판 (R2-b-2): 지금 화면 위에 겹쳐 뜬다. 닫아도 아래 화면(전략 팝업에서 고른 것)은 그대로다
-  const [tree, setTree] = useState<{ focus?: string; fromPlan: boolean } | null>(null);
+  // 상황 화면의 탭 (상황 · 사람들 · 기록). 발전 나무 탭의 띠에서도 고르므로 여기서 정한다. 새 턴에는 상황으로
+  const [sitTab, setSitTab] = useState<{ turn: number; tab: SituationTab }>({ turn: state.turn, tab: 'situation' });
+  const situationTab = sitTab.turn === state.turn ? sitTab.tab : 'situation';
+  const pickSituationTab = useCallback((tab: SituationTab) => setSitTab({ turn: state.turn, tab }), [state.turn]);
+  // 발전 나무 탭 (S3-B-g-1): 화면 전체를 덮는 탭. 닫아도 아래 화면(명령판에서 고른 것 · 진행 위치)은 그대로다
+  // (개발용 ?tree=<칸 id>|1: 처음부터 열림)
+  const [tree, setTree] = useState<{ focus?: string } | null>(devTreeFocus);
   const treeApi = useMemo<TreeApi>(
     () => ({
-      open: (focus, fromPlan = false) => setTree({ ...(focus ? { focus } : {}), fromPlan }),
+      open: (focus) => setTree(focus ? { focus } : {}),
       close: () => setTree(null),
       isOpen: tree !== null,
     }),
@@ -54,12 +59,12 @@ export function GameView({ def, state, onChange, onQuit }: Props) {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
       if (e.key === 't' || e.key === 'T' || e.key === 'ㅅ') {
         e.preventDefault();
-        setTree({ fromPlan: state.step === 'policy' });
+        setTree({});
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [tree, state.step]);
+  }, [tree]);
 
   // 디버그 패널 (개발 모드): 기본은 숨김, ?debug=1 또는 ` 키(Backquote)로 켜고 끈다 (2026-12-04 사용자)
   const [debug, setDebug] = useState(devDebugDefault);
@@ -102,7 +107,7 @@ export function GameView({ def, state, onChange, onQuit }: Props) {
     body = <EndingScreen def={def} state={state} onQuit={onQuit} />;
   } else if (situationTime(state)) {
     key = screenKey('situation', state.turn);
-    body = <SituationScreen def={def} state={state} send={send} />;
+    body = <SituationScreen def={def} state={state} send={send} tab={situationTab} onTab={pickSituationTab} />;
   }
   else {
     const last = state.work.reports.length - 1;
@@ -130,8 +135,22 @@ export function GameView({ def, state, onChange, onQuit }: Props) {
   return (
     <TreeContext.Provider value={treeApi}>
       <ScrollTop screen={key} />
-      {body}
-      {tree && <TechTree key={`${state.turn}-${tree.focus ?? ''}`} def={def} state={state} focus={tree.focus} fromPlan={tree.fromPlan} barMode={barMode} onClose={treeApi.close} send={state.step === 'ended' ? undefined : send} />}
+      {/* 나무 탭이 열린 동안 아래 화면은 고를 수 없게(화면 읽기 · 탭 키도) */}
+      <div inert={tree !== null} style={{ display: 'contents' }}>
+        {body}
+      </div>
+      {tree && (
+        <TechBoard
+          key={`${state.turn}-${tree.focus ?? ''}`}
+          def={def}
+          state={state}
+          {...(tree.focus ? { focus: tree.focus } : {})}
+          barMode={barMode}
+          {...(situationTime(state) ? { tab: { active: situationTab, onPick: (id: string) => pickSituationTab(id as SituationTab) } } : {})}
+          onClose={treeApi.close}
+          {...(state.step === 'ended' ? {} : { send })}
+        />
+      )}
       {import.meta.env.DEV && debug && <DebugPanel def={def} state={state} onChange={onChange} />}
     </TreeContext.Provider>
   );

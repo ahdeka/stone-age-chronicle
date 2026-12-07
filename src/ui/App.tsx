@@ -13,7 +13,7 @@ import { IntroScreen } from './screens/IntroScreen';
 import { TitleScreen } from './screens/TitleScreen';
 import { LandGallery, PortraitGallery } from './dev/LandGallery';
 import { measure, measureLater } from './dev/measure';
-import { devPlayTo, devStage, devTurns } from './dev/stage';
+import { devPlayTo, devResearch, devSaveState, devStage, devTurns } from './dev/stage';
 import { autosave, clearAutosave, loadAutosave } from './storage';
 import { applyTheme } from './theme/applyTheme';
 
@@ -23,6 +23,9 @@ type Screen = 'title' | 'intro' | 'game';
 function devQuickStart(): GameState | null {
   if (!import.meta.env.DEV) return null;
   const q = new URLSearchParams(window.location.search);
+  // ?save=<docs/playtest 파일 이름>: 그 세이브로 바로 게임 (S3-B-g-1, 나무 캡처)
+  const loaded = devSaveState();
+  if (loaded) return loaded;
   if (q.get('go') !== '1') return null;
   const def = getChapter(DEFAULT_CHAPTER)!.definition;
   const preset = def.presets.find((p) => p.id === q.get('preset')) ?? def.presets.find((p) => !p.hidden) ?? def.presets[0]!;
@@ -31,7 +34,8 @@ function devQuickStart(): GameState | null {
   // ?turns=N: 그 전에 N턴을 끝까지 보낸다 (S3-B-d-2, 여름 · 가을 캡처)
   const stage = devStage();
   const turns = devTurns();
-  return stage || turns ? devPlayTo(def, s, stage, turns) : s;
+  const r = devResearch(def, s);
+  return stage || turns ? devPlayTo(def, r, stage, turns) : r;
 }
 
 export function App() {

@@ -13,6 +13,8 @@
 //   계절 턴 서술 문단 속 숫자(있으면 그 문단 앞부분), 띠 그림 겹 수, 이야기 칸 넘침(px, 0이면 안쪽 스크롤 없이 다 보임)
 // - event (S3-B-e, 사건 화면이 열렸을 때): 아치 수(two · one · none), 줄임 단계, 본문 칸 높이 · 넘침(안쪽 스크롤 px),
 //   선택지 버튼 수와 화면 안에 다 보이는 수, 확정 버튼이 보이는가, 본문 한 줄 폭(em)
+// - tree (S3-B-g-1, 발전 나무 탭): 줄임 단계(판 · 칸 자세히), 칸 수와 화면 · 판 안에 다 보이는 칸 수, 칸 자세히 넘침(px),
+//   연구 목표로 단추 · 연구 목표 칸이 보이는가
 // - board (S3-B-f, 정산판): 줄임 단계, 있었던 일 · 장부 · 사람 칸 넘침(px, 안쪽 스크롤), 펼친 장부 줄, 큰 버튼이 화면 안에 보이는가
 
 export interface Measure {
@@ -28,6 +30,7 @@ export interface Measure {
   minFont: number;
   small: string[];
   event?: { cast: string; fit: string; bodyH: number; bodyOver: number; options: number; optionsShown: number; confirmShown: boolean; lineEm?: number };
+  tree?: { fit: string; cells: number; cellsShown: number; detailOver: number; boardOver: number; setShown: boolean; researchShown: boolean };
   board?: { fit: string; ledgerFit: number; wide: boolean; happenedOver: number; ledgerOver: number; peopleOver: number; open: string[]; nextShown: boolean };
   progress?: { lineEm?: number; lineW?: string; lineChars?: { max: number; min: number; median: number; lines: number }; digits: string[]; strips: number; storyOver: number; storyParts?: string[] };
 }
@@ -179,6 +182,28 @@ export function measure(): Measure {
       open: [...board.querySelectorAll<HTMLElement>('[data-row][data-open="1"]')].map((x) => x.dataset.row ?? ''),
       nextShown: !!r && r.top >= 0 && r.bottom <= h + 1 && r.left >= 0 && r.right <= w + 1,
     };
+  }
+  const tree = document.querySelector<HTMLElement>('[data-screen=tree]');
+  if (tree) {
+    const over = (el: Element | null) => (el ? Math.max(0, el.scrollHeight - el.clientHeight) : 0);
+    const boardEl = tree.querySelector('[data-tree-part=tree]');
+    const box = boardEl?.getBoundingClientRect();
+    const shown = (el: Element | null, within?: DOMRect) => {
+      if (!el) return false;
+      const r = el.getBoundingClientRect();
+      return r.top >= -1 && r.bottom <= h + 1 && r.left >= -1 && r.right <= w + 1 && (!within || (r.top >= within.top - 1 && r.bottom <= within.bottom + 1));
+    };
+    const cells = [...tree.querySelectorAll('[data-cell]')];
+    out.tree = {
+      fit: `판 ${tree.dataset.treeFit ?? '-'} · 자세히 ${tree.dataset.detailFit ?? '-'}`,
+      cells: cells.length,
+      cellsShown: cells.filter((c) => shown(c, box)).length,
+      detailOver: over(tree.querySelector('[data-tree-part=detail]')),
+      boardOver: over(boardEl ?? null),
+      setShown: !tree.querySelector('[data-set-target]:not([data-set-target=rest])') || shown(tree.querySelector('[data-set-target]:not([data-set-target=rest])')),
+      researchShown: shown(tree.querySelector('[data-tree-research]')),
+    };
+    return out;
   }
   const fit = document.querySelector<HTMLElement>('[data-cmd-fit]');
   if (fit) out.fit = fit.dataset.fit;

@@ -486,11 +486,15 @@
 }
 
 /* 사람 1: "외 n명" */
-.boardWrap[data-people-fit='1'] .person[data-extra] {
+.boardWrap[data-people-fit='1'] .person[data-hide~='1'],
+.boardWrap[data-people-fit='2'] .person[data-hide~='2'],
+.boardWrap[data-people-fit='3'] .person[data-hide~='3'] {
   display: none;
 }
 
-.boardWrap[data-people-fit='1'] .more {
+.boardWrap[data-people-fit='1'] .more[data-more='1'],
+.boardWrap[data-people-fit='2'] .more[data-more='2'],
+.boardWrap[data-people-fit='3'] .more[data-more='3'] {
   display: block;
 }
 

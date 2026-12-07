@@ -4,13 +4,16 @@
 // - ?turns=N (S3-B-d-2): 그 전에 N턴을 끝까지 보낸다(명령은 첫 식량 전략, 결정은 첫 선택지). year2_spring에서 여름 · 가을을 볼 때.
 // - ?fill=N (S3-B-d-2): 진행 화면의 단계마다 서술을 N자 시험 글 한 문단으로 바꾼다(1366×650에서 지금 단계가 다 보이는지 잴 때).
 // - ?event=1 (S3-B-e): 기다리는 결정(중순 사건 · 월초 사건 · 남은 고기)이 있으면 사건 화면을 바로 연다(?stage=로 세워 둔 때도).
+// - ?tree=<칸 id>|1 (S3-B-g-1): 발전 나무 탭을 처음부터 연다.
+// - ?save=<파일 이름> (S3-B-g-1): docs/playtest/의 세이브를 열어 바로 게임.
+// - ?research=<칸 id> (S3-B-g-1): 연구 목표를 그 칸으로.
 // - ?stage=result (S3-B-f): 첫 턴을 정산까지 돌려 정산판에 세운다(결정은 첫 선택지).
-// - ?kill=<사람 id>[:<까닭 id>] (S3-B-f): ?turns 뒤, 첫 턴의 명령 전에 그 사람을 죽인다(디버그 명령) — 족장 자리 빔 · 사람 칸 캡처용.
+// - ?kill=<사람 id>[:<까닭 id>][,<사람 id>[:<까닭 id>]…] (S3-B-f, 여러 사람은 g-1): ?turns 뒤, 첫 턴의 명령 전에 그 사람을 죽인다(디버그 명령) — 족장 자리 빔 · 사람 칸 캡처용.
 //   까닭(`cause.<id>` 문자열이 있는 것: hunger · cold · hunt · bear …)을 주면 디버그 까닭을 그 까닭으로 바꿔 적는다(화면에 "디버그"가 보이지 않게, f-2).
 //   엔진은 그대로 — 개발용 상태 고치기다.
 
 import { commonStrings, getChapter } from '../../data/registry';
-import { reduce, type ChapterDefinition, type GameState } from '../../engine';
+import { deserialize, reduce, type ChapterDefinition, type GameState } from '../../engine';
 import { createTranslator } from '../../i18n';
 import { decisionModel } from '../components/Decision';
 
@@ -81,8 +84,10 @@ export function devPlayTo(def: ChapterDefinition, s0: GameState, stage: Stage | 
     else if (s.step === 'decision') decideFirst();
     else if (s.step === 'settlement') step({ type: 'nextMonth' });
   }
-  const [kill, cause] = (param('kill') ?? '').split(':');
-  if (kill && s.people[kill]) {
+  // 여러 사람: ?kill=bar:hunt,tir:hunger (g-1). 한 사람씩 죽이고 바로 까닭을 바꿔 적는다
+  for (const one of (param('kill') ?? '').split(',')) {
+    const [kill, cause] = one.trim().split(':');
+    if (!kill || !s.people[kill] || !s.people[kill]!.alive) continue;
     step({ type: 'debug', debug: { op: 'kill', personId: kill } });
     if (cause && tr.has(`cause.${cause}`)) s = retagDeath(s, kill, cause);
   }
@@ -127,4 +132,38 @@ export function devStageView(s: GameState): { turn: number; index: number } | nu
   if (!stage || stage === 'result') return null;
   const i = stageIndex(s, stage);
   return i >= 0 ? { turn: s.turn, index: i } : null;
+}
+
+/** ?tree=<칸 id> 또는 ?tree=1 (S3-B-g-1): 발전 나무 탭을 처음부터 연다 (칸 id면 그 칸을 본다) */
+export function devTreeFocus(): { focus?: string } | null {
+  const v = param('tree');
+  if (!v) return null;
+  return v === '1' ? {} : { focus: v };
+}
+
+/**
+ * ?save=<파일 이름> (S3-B-g-1): docs/playtest/의 세이브를 열어 바로 게임 (마이그레이션은 엔진 deserialize 그대로).
+ * 개발 서버가 저장소 파일을 그대로 내주므로 같은 주소에서 동기로 읽는다. 파일 이름만 받는다(폴더 밖은 읽지 않음)
+ */
+export function devSaveState(): GameState | null {
+  const name = param('save');
+  if (!name || !/^[\w.-]+\.json$/.test(name)) return null;
+  try {
+    const x = new XMLHttpRequest();
+    x.open('GET', `/docs/playtest/${name}`, false);
+    x.send();
+    if (x.status !== 200) return null;
+    const r = deserialize(x.responseText, (id) => getChapter(id)?.definition);
+    return r.ok ? r.state : null;
+  } catch {
+    return null;
+  }
+}
+
+/** ?research=<칸 id> (S3-B-g-1): 연구 목표를 그 칸으로 (setResearch 명령, 명령 단계에서만) — 길이 긴 목표 캡처용 */
+export function devResearch(def: ChapterDefinition, s: GameState): GameState {
+  const id = param('research');
+  if (!id || s.step !== 'policy') return s;
+  const r = reduce(def, s, { type: 'setResearch', target: id });
+  return r.error ? s : r.state;
 }

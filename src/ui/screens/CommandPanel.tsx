@@ -251,7 +251,7 @@ export function CommandPanel({ def, state, model, send, active = true, initialOp
                 </button>
                 {isOpen &&
                   (sec.kind === 'research' ? (
-                    <ResearchRows cards={plan.research.cards} closed={plan.research.closed} notice={plan.research.notice} status={research} onPick={pickResearch} treeLink={tree ? () => tree.open(undefined, true) : undefined} />
+                    <ResearchRows cards={plan.research.cards} closed={plan.research.closed} notice={plan.research.notice} status={research} onPick={pickResearch} treeLink={tree ? () => tree.open(researchFocus(plan.research.cards)) : undefined} />
                   ) : (
                     <div className={p.rows} role="group" aria-label={label}>
                       {sec.id === 'food' && plan.foodNotes.map((n) => <Note key={n.text} note={n} />)}
@@ -421,6 +421,12 @@ function ChoiceRow({ c, num, selected, info, boost, backers, onPick }: RowProps)
       )}
     </button>
   );
+}
+
+/** "발전 나무에서 보기"로 열 칸: 고른 연구 카드의 칸 (쉰다면 없음 — 나무가 목표 칸을 고른다) */
+export function researchFocus(cards: readonly ResearchCard[]): string | undefined {
+  const c = cards.find((x) => x.selected);
+  return c && c.id !== 'rest' ? c.id : undefined;
 }
 
 /** 연구 칸 줄: 지금 목표 + 갈래마다 다음 칸 + 쉰다. 고르면 바로 목표가 바뀐다. 첫 달은 안내만 */

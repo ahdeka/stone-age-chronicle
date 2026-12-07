@@ -14,7 +14,8 @@ import { decisionModel, lostText, reconcilePicked } from './components/Decision'
 import { ensureTech } from '../engine/tech/tech';
 import { generateCandidates } from '../engine/policy/candidates';
 import { CommandPanel } from './screens/CommandPanel';
-import { TechTree } from './components/TechTree';
+import { TechBoard } from './screens/TechBoard';
+import { researchFocus } from './screens/CommandPanel';
 import { TreeContext, type TreeApi } from './tree';
 import { I18nProvider } from './i18n';
 import { MotionProvider } from './motion';
@@ -204,44 +205,74 @@ describe('화면', () => {
     expect(h).not.toContain('⟨');
   });
 
-  it('발전 나무: 1년차는 12칸 전체, 달 눈금, 잠긴 갈래 끝의 갈래 이름, 준비 중 칸, 연구 목표 칸 (신석기 n/2 없음)', () => {
+  it('발전 나무 탭 (S3-B-g-1): 1년차는 12칸 전체 · 마름모 · 달 눈금 · 갈래 끝 · 준비 중 · 잠김 까닭 · 연구 목표 칸, 겹쳐 뜨는 판 아님', () => {
     const s = springGame('ui-tree1');
-    const h = html(withTree(<TechTree def={ch1} state={s} fromPlan={false} barMode="live" onClose={noop} />));
+    const h = html(withTree(<TechBoard def={ch1} state={s} focus="sled" barMode="live" onClose={noop} />));
     expect((h.match(/data-cell="/g) ?? []).length).toBe(12);
-    expect(h).toContain('발전 나무');
-    expect(h).toContain('0/12');
+    expect(h).toContain('data-screen="tree"');
+    expect(h).toContain('role="tabpanel"');
+    expect(h).not.toContain('aria-modal');
+    expect(h).toContain('켜진 칸 0 / 12');
     expect(h).toContain('눈금 한 칸 = 한 달');
+    // 잠김 까닭 (보는 칸 자세히)
     expect(h).toContain('사냥·물가 칸 하나가 켜져야 함');
     expect(h).toContain('준비 중');
     expect(h).toContain('갈래 끝');
+    // 상태 넷의 말
+    expect(h).toContain('잠김');
+    expect(h).toContain('열림');
     expect(h).not.toContain('신석기');
-    expect(h).not.toContain('0 / 2');
-    expect(h).toContain('data-fit="research"');
+    expect(h).toContain('data-tree-research=""');
     expect(h).toContain('첫 달은 살아남기');
-    expect(h).toContain('상황으로');
-    expect(h).not.toContain('⟨');
+    // 띠의 탭 "발전 나무"가 고른 것
+    expect(h).toMatch(/aria-selected="true"[^>]*data-tab="tree"/);
+    // 예전 판의 돌아가기 단추는 없다 (탭 "상황" · Esc · T가 대신)
+    expect(h).not.toContain('상황으로');
+    expect(h).not.toMatch(/[{⟨]/);
   });
 
-  it('발전 나무: 계절 턴은 철 눈금, 전략 팝업에서 오면 "상황으로"와 보는 칸', () => {
+  it('발전 나무 탭: 계절 턴은 계절 눈금, 보는 칸 (focus) · 칸 자세히', () => {
     const s = toFirstSeason();
-    const h = html(withTree(<TechTree def={ch1} state={s} focus="grinding_stone" fromPlan barMode="live" onClose={noop} />));
+    const h = html(withTree(<TechBoard def={ch1} state={s} focus="grinding_stone" barMode="live" onClose={noop} />));
     expect(h).toContain('눈금 한 칸 = 한 계절');
-    expect(h).toContain('상황으로');
-    expect(h).toContain('보는 칸');
+    expect(h).toMatch(/aria-pressed="true"[^>]*data-cell="grinding_stone"/);
+    expect(h).toContain('data-detail="grinding_stone"');
     expect(h).toContain('칸 자세히 · 씨앗 1번째 칸');
     expect(h).not.toContain('⟨');
   });
 
-  it('발전 나무: 연구 목표와 길 (잠긴 끌개를 목표로 하면 돌창 손질이 길에 든다)', () => {
+  it('발전 나무 탭: 연구 목표와 길을 말로 (화살표 없음 — 잠긴 끌개를 목표로 하면 돌창 손질이 길에 든다)', () => {
     const s = toFirstSeason();
     s.tech = {};
     s.research = { carry: 0 };
     ensureTech(ch1, s);
     s.research.target = 'sled';
-    const h = html(withTree(<TechTree def={ch1} state={s} fromPlan={false} barMode="live" onClose={noop} />));
+    const h = html(withTree(<TechBoard def={ch1} state={s} barMode="live" onClose={noop} />));
     expect(h).toContain('연구 목표');
     expect(h).toContain('목표로 가는 길');
+    expect(h).toContain('길: 돌창 손질, 끌개 순서로');
+    expect(h).not.toMatch(/[→←]/);
     expect(h).not.toContain('⟨');
+  });
+
+  it('발전 나무 탭: 첫 갈래 선물의 출처 한 줄 · 부족 몫과 선물 막대 (S3-B-g-1)', () => {
+    let s = springGame('ui-branch-1');
+    s = pickFood(ch1, s);
+    s = finishMonth(ch1, s);
+    s = run(ch1, s, { type: 'nextMonth' });
+    s = choose(ch1, s, 'seed');
+    const h = html(withTree(<TechBoard def={ch1} state={s} barMode="live" onClose={noop} send={noop} />));
+    expect(h).toContain('data-detail="grinding_stone"');
+    expect(h).toMatch(/data-tree-gift="">아샤가 이미 알던 것 · 갈돌 1\/3</);
+    expect(h).toContain('사람·이웃이 준 몫');
+    expect(h).not.toMatch(/[{⟨]/);
+  });
+
+  it('"발전 나무에서 보기"는 고른 연구 카드의 칸으로 연다 (쉰다면 목표 칸을 나무가 고른다)', () => {
+    const card = (id: string, selected: boolean) => ({ id, title: id, tag: '', now: false, lines: [], selected });
+    expect(researchFocus([card('grinding_stone', false), card('tent_repair', true)])).toBe('tent_repair');
+    expect(researchFocus([card('rest', true)])).toBeUndefined();
+    expect(researchFocus([])).toBeUndefined();
   });
 
   it('전략 팝업 ②단계 계절 턴: 마을 일 카드 (장작 쌓기 · 아무것도 하지 않음), 연구 한 줄, 나무에서 보기', () => {
@@ -263,7 +294,7 @@ describe('화면', () => {
     expect(h).toContain('한 계절을 보낸다');
     expect(h).toContain('봄 3월부터 5월까지 · 명령 셋 확정');
     expect(h).toMatch(/계절 끝 예상 · 식량 약 \d+일치/);
-    expect(panel(s, 'research')).toContain('나무에서 고르기');
+    expect(panel(s, 'research')).toContain('발전 나무에서 보기');
     expect(h).not.toContain('⟨');
   });
 
@@ -389,31 +420,33 @@ describe('화면', () => {
     }
   });
 
-  it('발전 나무 "연구 목표로" 단추와 연구 목표 칸 (S1-c)', () => {
+  it('발전 나무 탭 "연구 목표로" 단추와 연구 목표 칸 (S1-c)', () => {
     const s = toFirstSeason();
     s.tech = {};
     s.research = { carry: 0, target: 'sled' };
     ensureTech(ch1, s);
-    const h = html(withTree(<TechTree def={ch1} state={s} focus="sled" fromPlan={false} barMode="live" onClose={noop} send={noop} />));
+    const h = html(withTree(<TechBoard def={ch1} state={s} focus="sled" barMode="live" onClose={noop} send={noop} />));
     expect(h).toContain('연구 목표');
-    expect(h).toContain('길: 돌창 손질 → 끌개');
+    expect(h).toContain('길: 돌창 손질, 끌개 순서로');
     expect(h).toMatch(/연구 무리 3명으로 약 \d+계절/);
     // 소수 철 · 내부 단위 "일"을 쓰지 않는다 (칸 기록은 진척 %)
     expect(h).not.toMatch(/\d\.\d계절|일 \d|남은 일/);
     expect(h).toContain('data-set-target="rest"');
-    const g = html(withTree(<TechTree def={ch1} state={s} focus="grinding_stone" fromPlan={false} barMode="live" onClose={noop} send={noop} />));
+    const g = html(withTree(<TechBoard def={ch1} state={s} focus="grinding_stone" barMode="live" onClose={noop} send={noop} />));
     expect(g).toContain('data-set-target="grinding_stone"');
     expect(g).toContain('연구 목표로');
     // 목표가 아닌 잠긴 칸: 고르기 전에 길을 한 줄로
     const free = structuredClone(s);
     delete free.research.target;
-    const l = html(withTree(<TechTree def={ch1} state={free} focus="sled" fromPlan={false} barMode="live" onClose={noop} send={noop} />));
+    const l = html(withTree(<TechBoard def={ch1} state={free} focus="sled" barMode="live" onClose={noop} send={noop} />));
     expect(l).toContain('잠긴 칸이라 돌창 손질부터 채운다');
     expect(l).toContain('data-set-target="sled"');
     // 첫 달은 단추가 잠긴다
     const y1 = springGame('ui-tree-closed');
-    const c = html(withTree(<TechTree def={ch1} state={y1} focus="grinding_stone" fromPlan={false} barMode="live" onClose={noop} send={noop} />));
+    const c = html(withTree(<TechBoard def={ch1} state={y1} focus="grinding_stone" barMode="live" onClose={noop} send={noop} />));
     expect(c).toContain('첫 달은 연구 목표를 정하지 않는다');
+    // 보기만 하면 (결말 뒤) 단추가 없다
+    expect(html(withTree(<TechBoard def={ch1} state={s} focus="grinding_stone" barMode="end" onClose={noop} />))).not.toContain('data-set-target');
   });
 
   it('시대 목표 위 남은 기한: 봄 시작은 5년차 겨울까지 20계절, 마지막 계절은 경고 (S2-c3)', () => {

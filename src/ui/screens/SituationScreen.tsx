@@ -56,11 +56,14 @@ interface Props {
   def: ChapterDefinition;
   state: GameState;
   send: (c: Command) => void;
+  /** 탭 (사람들 · 기록). 주면 바깥(GameView)이 정한다 — 발전 나무 탭의 띠에서도 고를 수 있게 (S3-B-g-1) */
+  tab?: SituationTab;
+  onTab?: (t: SituationTab) => void;
 }
 
 export type SituationTab = 'situation' | 'people' | 'record';
 
-export function SituationScreen({ def, state, send }: Props) {
+export function SituationScreen({ def, state, send, tab: tabProp, onTab }: Props) {
   const tr = useT();
   const { mul } = useMotion();
   const brief = state.work.brief;
@@ -72,7 +75,9 @@ export function SituationScreen({ def, state, send }: Props) {
   const newsSeen = useInView(newsRef, state.turn);
   const clock = useClock(sched.end, `brief-${state.turn}`, { hold: !newsSeen });
   const typed = typedLines(news, sched, clock.elapsed, 32 * mul);
-  const [tab, setTab] = useState<SituationTab>('situation');
+  const [tabOwn, setTabOwn] = useState<SituationTab>('situation');
+  const tab = tabProp ?? tabOwn;
+  const setTab = onTab ?? setTabOwn;
 
   const model = decisionModel(tr, def, state);
   // 월초 사건 팝업 (전략은 팝업 없이 명령판에서)

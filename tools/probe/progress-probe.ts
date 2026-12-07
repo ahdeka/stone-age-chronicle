@@ -13,6 +13,8 @@
 // 사건 화면(S3-B-e-2): 열릴 때마다 한 번 재고(아치 · 줄임 · 본문 넘침 · 버튼 보임), 잠기지 않은 첫 선택지 번호 → Enter.
 //   --shots <폴더>: 사건 화면을 그 폴더에 e2-<경우>-<n>-<폭>.png로 찍는다 (애도처럼 주소 인자로 열 수 없는 사건의 캡처).
 //   --prefix <앞자리>: 캡처 이름 앞자리(기본 e2). --zoom: 선택지 부분을 3배로 한 장 더(<앞자리>-<경우>-<n>-zoom-<폭>.png).
+// --tree (S3-B-g-1): 발전 나무 탭만 본다 — 명령 화면에서 T로 열림 · 처음 초점 칸 · 방향키 · 열린 동안 아래 화면 키 막힘 · Esc / T로 닫힘,
+//   명령판 연구 칸 "발전 나무에서 보기"와 정산판 연구 줄이 그 칸으로 여는지, 열렸을 때 화면 측정(칸 12개 · 넘침 · 단추).
 // 그리고 300자 시험 글(?fill=300) × 초입 · 한가운데 · 끝자락을 움직임 줄이기로 세워 1366×650에서 지금 단계가 이야기 칸 안에 다 보이는지.
 
 import { spawn } from 'node:child_process';
@@ -36,6 +38,8 @@ const shots = flag('--shots', '');
 const prefix = flag('--prefix', 'e2');
 /** 사건 화면 선택지 부분을 3배로 확대해 한 장 더 찍는다 (작은 메달 확인용, S3-B-f) */
 const zoom = args.includes('--zoom');
+/** 발전 나무 탭만 본다 (S3-B-g-1) */
+const treeOnly = args.includes('--tree');
 
 interface Case {
   name: string;
@@ -112,6 +116,10 @@ const KEYS: Record<string, { key: string; code: string; keyCode: number; text?: 
   ' ': { key: ' ', code: 'Space', keyCode: 32, text: ' ' },
   Enter: { key: 'Enter', code: 'Enter', keyCode: 13, text: '\r' },
   Tab: { key: 'Tab', code: 'Tab', keyCode: 9 },
+  t: { key: 't', code: 'KeyT', keyCode: 84, text: 't' },
+  Escape: { key: 'Escape', code: 'Escape', keyCode: 27 },
+  ArrowRight: { key: 'ArrowRight', code: 'ArrowRight', keyCode: 39 },
+  ArrowDown: { key: 'ArrowDown', code: 'ArrowDown', keyCode: 40 },
   ...Object.fromEntries([1, 2, 3, 4].map((n) => [String(n), { key: String(n), code: `Digit${n}`, keyCode: 48 + n, text: String(n) }])),
 };
 
@@ -349,9 +357,74 @@ function summary(m: Measure): string {
   const lc = `한 줄 폭 ${pr.lineEm ?? '-'}em(${pr.lineW ?? ''})${pr.lineChars ? ` (실제 글자 띄어쓰기 포함 ${pr.lineChars.min}~${pr.lineChars.max} · 가운데 ${pr.lineChars.median}, ${pr.lineChars.lines}줄)` : ''}`;
   const base = `${m.at ?? ''} 스크롤 ${m.scroll.x}×${m.scroll.y} · 잘림 ${m.clipped.length} · 밖 ${m.outside.length} · 글자 ${m.minFont}px`;
   // 사건 화면 (S3-B-e-2): 아치 · 줄임 · 본문 넘침 · 버튼 보임
+  if (m.tree) return `${base} · 나무 줄임 ${m.tree.fit} · 칸 ${m.tree.cellsShown}/${m.tree.cells} · 자세히 넘침 ${m.tree.detailOver} · 판 넘침 ${m.tree.boardOver} · 단추 ${m.tree.setShown ? '보임' : '안 보임'}`;
   if (m.board) return `${base} · 줄임 ${m.board.fit} · 있었던 일 넘침 ${m.board.happenedOver} · 장부 넘침 ${m.board.ledgerOver} · 사람 넘침 ${m.board.peopleOver} · 펼침 ${m.board.open.join('/') || '-'} · 큰 버튼 ${m.board.nextShown ? '보임' : '안 보임'}`;
   if (m.event) return `${base} · 아치 ${m.event.cast} · 줄임 ${m.event.fit} · 본문 ${m.event.bodyH}px 넘침 ${m.event.bodyOver}px · 버튼 ${m.event.optionsShown}/${m.event.options} · 확정 ${m.event.confirmShown ? '보임' : '안 보임'} · 한 줄 ${m.event.lineEm ?? '-'}em`;
   return `${base} · ${lc} · 숫자 ${pr.digits?.length ?? 0} · 띠 ${pr.strips} · 이야기 넘침 ${pr.storyOver}px`;
+}
+
+/** 발전 나무 탭 (S3-B-g-1): 키보드 · 링크 · 측정. 문제 글 목록을 돌려준다 */
+async function treeCase(cdp: Cdp, port: number, w: number, h: number): Promise<string[]> {
+  const bad: string[] = [];
+  const at = `${w}x${h}`;
+  const TREE = String.raw`(() => {
+    const tr = document.querySelector('[data-screen=tree]');
+    if (!tr) return null;
+    const on = tr.querySelector('[data-cell][aria-pressed=true]');
+    return { sel: on ? on.dataset.cell : null, focus: document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.cell || null : null, lane: on ? [...on.parentElement.children].indexOf(on) : -1 };
+  })()`;
+  const OPEN = `document.querySelector('section[data-section] > button[aria-expanded=true]')?.parentElement?.dataset.section ?? null`;
+  const key = async (k: string) => {
+    await press(cdp, k);
+    await sleep(200);
+  };
+  // 연구 목표가 있는 봄 (명령판 연구 카드 · 정산판 연구 줄이 칸을 가리키게)
+  await setup(cdp, port, w, h, 'preset=year2_spring&seed=probe-a&research=grain_meadow', true);
+  const before = await cdp.eval<string | null>(OPEN);
+  await key('t');
+  const t0 = await cdp.eval<{ sel: string | null; focus: string | null; lane: number } | null>(TREE);
+  if (!t0) return [`${at}: T로 나무가 열리지 않음`];
+  if (!t0.sel || t0.focus !== t0.sel) bad.push(`${at}: 처음 초점 ${t0.focus} · 고른 칸 ${t0.sel}`);
+  const m: Measure = await cdp.eval('window.__measure()');
+  console.log(`  [나무 ${at}] 처음 칸 ${t0.sel} · ${summary({ ...m, at: '나무' })}`);
+  if (!m.tree || m.tree.cellsShown < m.tree.cells || m.tree.detailOver || m.tree.boardOver || !m.tree.setShown || !m.tree.researchShown) bad.push(`${at}: 나무 측정 ${JSON.stringify(m.tree)}`);
+  if (m.scroll.x || m.scroll.y || m.clipped.length || m.outside.length || m.minFont < 13) bad.push(`${at}: 스크롤 · 잘림 · 화면 밖 · 글자`);
+  await key('ArrowRight');
+  const t1 = await cdp.eval<{ sel: string | null; lane: number } | null>(TREE);
+  if (!t1 || (t0.lane < 3 && t1.lane !== t0.lane + 1)) bad.push(`${at}: 오른쪽 방향키 ${t0.lane} 다음 ${t1?.lane}`);
+  await key('ArrowDown');
+  const t2 = await cdp.eval<{ sel: string | null } | null>(TREE);
+  if (!t2 || t2.sel === t1?.sel) bad.push(`${at}: 아래 방향키로 칸이 안 바뀜`);
+  // 열린 동안 아래 화면(명령판)의 숫자 키 · Enter가 먹지 않아야 한다
+  await key('2');
+  await key('Escape');
+  if (await cdp.eval(TREE)) bad.push(`${at}: Esc로 안 닫힘`);
+  const after = await cdp.eval<string | null>(OPEN);
+  if (after !== before) bad.push(`${at}: 나무가 열린 동안 아래 명령판이 바뀜 (${before} 다음 ${after})`);
+  // 명령판 연구 칸 "발전 나무에서 보기": 고른 연구 카드의 칸으로
+  await cdp.eval(`document.querySelector('section[data-section=research] > button')?.click(); true`);
+  await sleep(250);
+  const want = await cdp.eval<string | null>(`document.querySelector('[data-research-card][aria-pressed=true]')?.dataset.researchCard ?? null`);
+  const clicked = await cdp.eval<boolean>(`(() => { const b = [...document.querySelectorAll('button')].find((x) => (x.textContent || '').trim() === '발전 나무에서 보기'); if (!b) return false; b.click(); return true; })()`);
+  await sleep(250);
+  const t3 = await cdp.eval<{ sel: string | null } | null>(TREE);
+  if (!clicked) bad.push(`${at}: 명령판에 "발전 나무에서 보기"가 없음`);
+  else if (!t3 || (want && want !== 'rest' && t3.sel !== want)) bad.push(`${at}: 명령판 링크 ${want} 대신 ${t3?.sel}`);
+  if (t3) {
+    await key('t');
+    if (await cdp.eval(TREE)) bad.push(`${at}: T로 안 닫힘`);
+  }
+  // 정산판 연구 줄
+  await setup(cdp, port, w, h, 'preset=year2_spring&seed=probe-a&research=grain_meadow&stage=result', true);
+  const line = await cdp.eval<string>(`document.querySelector('[data-board-research]')?.textContent ?? ''`);
+  await cdp.eval(`document.querySelector('[data-board-research]')?.click(); true`);
+  await sleep(250);
+  const t4 = await cdp.eval<{ sel: string | null } | null>(TREE);
+  const name = t4?.sel ? await cdp.eval<string>(`document.querySelector('[data-cell=${t4.sel}] span[class*=cellName]')?.textContent ?? ''`) : '';
+  if (!t4) bad.push(`${at}: 정산판 연구 줄로 나무가 안 열림`);
+  else if (!name || !line.includes(name)) bad.push(`${at}: 정산판 연구 줄 "${line}"과 고른 칸 ${name} 다름`);
+  console.log(`  [나무 ${at}] 방향키 ${t0.sel} 다음 ${t1?.sel} 다음 ${t2?.sel} · 명령판 링크 ${want} 열림 ${t3?.sel} · 정산판 "${line.slice(0, 30)}" 열림 ${t4?.sel}`);
+  return bad;
 }
 
 async function main() {
@@ -379,7 +452,10 @@ async function main() {
     await cdp.send('Page.enable');
     await cdp.send('Runtime.enable');
 
-    for (const c of CASES.filter((x) => !only || x.name.includes(only))) {
+    if (treeOnly) {
+      for (const [w, h] of sizes) bad.push(...(await treeCase(cdp, port, w, h)));
+    }
+    for (const c of CASES.filter((x) => !treeOnly && (!only || x.name.includes(only)))) {
       for (const [w, h] of sizes) {
         const r = await playCase(cdp, port, c, w, h);
         const ratios = r.phases.map((p) => `${p.slot} ${p.maxRatio.toFixed(2)}`).join(' · ');
@@ -410,7 +486,7 @@ async function main() {
         if (why.length) bad.push(`${r.name} ${r.size}: ${why.join(' · ')}`);
       }
     }
-    if (!only || only.startsWith('fill')) {
+    if (!treeOnly && (!only || only.startsWith('fill'))) {
       console.log('\n[300자 시험 글 · 1366×650 · 움직임 줄이기]');
       for (const c of FILL_CASES.filter((x) => !only || x.name.includes(only))) {
         const m = await fillCase(cdp, port, c);

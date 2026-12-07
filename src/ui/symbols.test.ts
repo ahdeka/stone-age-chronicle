@@ -13,11 +13,9 @@ const SYMBOL = /[←-⇿➡➔-➿⬅-⬇⭠-⮕①-⓿❶-➓]/u;
 
 /**
  * 아직 남은 곳 — 그 화면을 다시 짜는 단계에서 고치고 여기서 뺀다 (docs/plan/s3-ui-b.md §8.2).
- * 고쳤는데 남아 있으면 아래 "예외가 아직 있다" 시험이 실패한다.
+ * S3-B-g-1에서 마지막 예외(예전 나무 판의 연구 길)를 없앴다: 이제 비어 있어야 한다.
  */
-const PENDING: readonly { file: string; snippet: string; stage: string }[] = [
-  { file: 'components/TechTree.tsx', snippet: "join(' → ')", stage: 'g' },
-];
+const PENDING: readonly { file: string; snippet: string; stage: string }[] = [];
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -57,6 +55,10 @@ describe('화면 코드의 화살표 · 기호 문자', () => {
   it('src/ui의 문자열에 금지 문자가 없다 (예외 목록 밖)', () => {
     const bad = offenders().filter((o) => !PENDING.some((p) => p.file === o.file && o.text.includes(p.snippet)));
     expect(bad).toEqual([]);
+  });
+
+  it('예외 목록이 비어 있다 (S3-B-g-1)', () => {
+    expect(PENDING).toEqual([]);
   });
 
   it('예외가 아직 있다 (고쳤으면 PENDING에서 뺀다)', () => {

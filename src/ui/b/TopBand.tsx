@@ -26,7 +26,7 @@ interface Props {
   mode: BandMode;
   /** 탭 자리에 대신 넣을 것 */
   children?: ReactNode;
-  /** 발전 나무 판이 열려 있다 (탭 "발전 나무"가 고른 것) */
+  /** 발전 나무 탭이 열려 있다 (탭 "발전 나무"가 고른 것) */
   treeOn?: boolean;
   /** 상황 화면의 탭 (사람들 · 기록). 주면 탭 둘이 더 생긴다 */
   tab?: { active: string; onPick: (id: string) => void };
@@ -118,7 +118,7 @@ export function TopBand({ def, state, mode, children, treeOn = false, tab }: Pro
               active={treeOn ? 'tree' : (tab?.active ?? 'situation')}
               onPick={(id) => {
                 if (id === 'tree') {
-                  if (!treeOn) tree.open(undefined, state.step === 'policy');
+                  if (!treeOn) tree.open();
                   return;
                 }
                 tree.close();
