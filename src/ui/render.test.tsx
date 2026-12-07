@@ -373,7 +373,7 @@ describe('화면', () => {
     s = finishMonth(ch1, pickFood(ch1, s));
     expect(s.tech['stone_spear']!.status).toBe('done');
     const q = html(withTree(<ResultScreen def={ch1} state={s} onNext={noop} />));
-    expect(q).toMatch(/돌창 손질 \d+% → 100% · 켜짐/);
+    expect(q).toMatch(/돌창 손질 켜짐 · \+\d+/);
     expect(q).toContain('다음 연구 목표는 다음 계절 전략에서 정한다');
     s = run(ch1, s, { type: 'nextMonth' });
     if (s.step === 'policy') {

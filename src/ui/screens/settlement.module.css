@@ -1,0 +1,614 @@
+/* 정산판 (S3-B-f). 땅 바탕(물러남) 위 판 하나: 머리 · 세 칸(있었던 일 | 장부 | 사람) · 아래 띠.
+   페이지 스크롤 없음: 화면 전체를 덮고, 안쪽 스크롤은 있었던 일 칸에만(장부 · 사람 칸은 줄임 단계 data-fit으로 맞춘다).
+   값은 docs/design/ui-b/html/4-result.html, 토큰은 theme/global.css. 화살표 · 기호 없음 (변화는 부호와 색). */
+
+.screen {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--bg-deep);
+  --panel-glass: #0f1619f7;
+}
+
+.boardWrap {
+  position: absolute;
+  z-index: 2;
+  top: calc(54px + 16px);
+  bottom: 16px;
+  left: clamp(16px, 4.2vw, 80px);
+  right: clamp(16px, 4.2vw, 80px);
+  display: flex;
+  min-height: 0;
+}
+
+.board {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 22px 32px 18px;
+}
+
+/* ── 머리 ── */
+.head {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 20px;
+}
+
+.rule {
+  height: 1px;
+  background: linear-gradient(to right, transparent, var(--bronze));
+}
+
+.rule:last-child {
+  background: linear-gradient(to left, transparent, var(--bronze));
+}
+
+.headText {
+  min-width: 0;
+  max-width: min(46em, 64vw);
+  text-align: center;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-title);
+  font-weight: 700;
+  font-size: 30px;
+  line-height: 1.25;
+  color: var(--text);
+}
+
+.summary {
+  margin: 6px 0 0;
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+}
+
+.summaryText {
+  min-width: 0;
+  font-family: var(--font-serif);
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  color: var(--prose);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tier {
+  flex: none;
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--bronze-ink);
+}
+
+.tier_costly,
+.tier_failure,
+.tier_disaster {
+  color: var(--warn-text);
+}
+
+.tier_triumph {
+  color: var(--up);
+}
+
+/* ── 세 칸 ── */
+.cols {
+  flex: 1;
+  min-height: 0;
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 1fr;
+  gap: 32px;
+}
+
+.col {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+}
+
+.happened,
+.ledger,
+.people {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+
+/* 있었던 일: 안쪽 스크롤 (계획 §7) */
+.happened {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--bronze-soft) transparent;
+}
+
+.happened:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.recap {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--bronze-faint);
+}
+
+.recapLabel {
+  font-family: var(--font-title);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  line-height: 1.7;
+  color: var(--accent);
+}
+
+.recapText {
+  margin: 0;
+  word-break: keep-all;
+  font-family: var(--font-serif);
+  font-size: var(--fs-body);
+  line-height: 1.65;
+  color: var(--prose);
+}
+
+.chose {
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  color: var(--bronze-ink);
+}
+
+/* ── 장부 ── */
+.row {
+  border-top: 1px solid var(--bronze-faint);
+}
+
+.rowHead {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 20px 44px minmax(0, 1fr) auto 10px;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 4px;
+  background: none;
+  border: 0;
+  border-radius: 3px;
+  color: inherit;
+  font-family: var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+
+.rowHead:hover {
+  background: #ffffff08;
+}
+
+.rowHead:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.rowIcon {
+  color: var(--icon);
+}
+
+.rowName {
+  font-size: var(--fs-sm);
+  color: var(--panel-muted);
+  white-space: nowrap;
+}
+
+.rowValue {
+  min-width: 0;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.rowSmall {
+  margin-left: 8px;
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.rowParts {
+  grid-column: span 2;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.rowDelta {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.rowWarn .rowValue,
+.rowWarn .rowName {
+  color: var(--warn-text);
+}
+
+.up {
+  color: var(--up);
+}
+
+.down {
+  color: var(--warn-text);
+}
+
+.zero {
+  color: var(--text-faint);
+  font-weight: 400;
+}
+
+/* 펼침 표시: 마름모 (빈 = 접힘, 찬 = 펼침) */
+.mark {
+  width: 7px;
+  height: 7px;
+  justify-self: center;
+  transform: rotate(45deg);
+  border: 1px solid var(--bronze-line);
+}
+
+.rowOpen .mark {
+  background: var(--bronze);
+  border-color: var(--bronze);
+}
+
+.detail {
+  padding: 0 4px 10px 34px;
+}
+
+.totals {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.totals th {
+  padding: 2px 6px 1px;
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  color: var(--text-muted);
+  text-align: right;
+}
+
+.totals td {
+  padding: 1px 6px 3px;
+  text-align: right;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.items tbody th {
+  text-align: left;
+  font-size: var(--fs-sm);
+  color: var(--text);
+}
+
+.endCell {
+  font-weight: 600;
+}
+
+.group {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.groupTitle {
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+.lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.lines li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+
+.lines li > span:last-child {
+  white-space: nowrap;
+}
+
+.lineLabel {
+  min-width: 0;
+  color: var(--prose);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.compact {
+  display: none;
+}
+
+.note {
+  margin: 6px 0 0;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--growth-ink);
+}
+
+/* ── 사람 ── */
+.person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-top: 1px solid var(--bronze-faint);
+}
+
+.dead > span:first-child {
+  filter: grayscale(1);
+  opacity: 0.65;
+}
+
+.personText {
+  min-width: 0;
+  word-break: keep-all;
+  font-size: var(--fs-md);
+  line-height: 1.45;
+  color: var(--text);
+}
+
+.personBad {
+  color: var(--warn-soft);
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.more {
+  display: none;
+  padding: 6px 0;
+  border-top: 1px solid var(--bronze-faint);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.seatLine {
+  word-break: keep-all;
+  padding: 8px 0;
+  border-top: 1px solid var(--bronze-faint);
+  font-family: var(--font-serif);
+  font-size: var(--fs-body);
+  line-height: 1.6;
+  color: var(--prose);
+}
+
+.empty {
+  padding: 8px 0;
+  border-top: 1px solid var(--bronze-faint);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+/* ── 줄임 단계 (계획 §7.2: 글자는 그대로, 정보를 줄인다 — 넘치는 칸만) ── */
+/* 장부 1: 경고 아닌 펼친 줄 중 마지막으로 연 것 말고는 접음 */
+.boardWrap:not([data-ledger-fit='0']) .row[data-open='1']:not([data-keep]) .detail {
+  display: none;
+}
+
+/* 장부 2: 펼친 줄의 얻음 · 씀을 줄여 보임 */
+.boardWrap[data-ledger-fit='2'] .full {
+  display: none;
+}
+
+.boardWrap[data-ledger-fit='2'] .compact {
+  display: block;
+}
+
+/* 장부 3: 펼친 줄은 처음 · 얻음 · 씀 · 남음 열만 */
+.boardWrap[data-ledger-fit='3'] .group,
+.boardWrap[data-ledger-fit='3'] .note {
+  display: none;
+}
+
+/* 사람 1: "외 n명" */
+.boardWrap[data-people-fit='1'] .person[data-extra] {
+  display: none;
+}
+
+.boardWrap[data-people-fit='1'] .more {
+  display: block;
+}
+
+/* ── 아래 띠 ── */
+.foot {
+  margin-top: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--bronze-line);
+  display: grid;
+  grid-template-columns: minmax(200px, 1.1fr) auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 28px;
+}
+
+.research {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 2px 4px;
+  background: none;
+  border: 0;
+  border-radius: 3px;
+  color: inherit;
+  font-family: var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+
+.research:hover {
+  background: #ffffff08;
+}
+
+.research:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.researchText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.footKicker {
+  font-size: var(--fs-xs);
+  letter-spacing: 0.12em;
+  line-height: 1.4;
+  color: var(--growth-ink);
+}
+
+.researchLine {
+  font-size: var(--fs-md);
+  line-height: 1.4;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.footSub {
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.goals {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.goal {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+  white-space: nowrap;
+}
+
+.goalName {
+  color: var(--prose);
+}
+
+.goalNew {
+  font-size: var(--fs-xs);
+  color: var(--up);
+}
+
+.bond {
+  margin: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.bondText {
+  word-break: keep-all;
+  font-family: var(--font-serif);
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  color: var(--prose);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.go {
+  justify-self: end;
+}
+
+/* 낮은 화면 (높이 760 아래): 글자는 그대로, 여백만 */
+@media (max-height: 760px) {
+  .boardWrap {
+    top: calc(54px + 10px);
+    bottom: 10px;
+  }
+
+  .board {
+    padding: 14px 24px 12px;
+  }
+
+  .title {
+    font-size: 26px;
+  }
+
+  .summary {
+    margin-top: 2px;
+  }
+
+  .cols {
+    margin-top: 10px;
+  }
+
+  .recap {
+    padding: 6px 0;
+  }
+
+  .rowHead {
+    padding: 6px 4px;
+  }
+
+  .foot {
+    margin-top: 8px;
+    padding-top: 10px;
+  }
+}
+
+/* 모바일 세로: 세 칸을 아래로 쌓고 판 안쪽 스크롤 (이번 단계 측정 범위 밖 — 깨지지 않음만) */
+@media (max-width: 900px) {
+  .board {
+    overflow-y: auto;
+  }
+
+  .cols {
+    grid-template-columns: 1fr;
+    flex: none;
+  }
+
+  .foot {
+    grid-template-columns: 1fr;
+  }
+}

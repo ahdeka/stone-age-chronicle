@@ -4,19 +4,21 @@
 // - ?turns=N (S3-B-d-2): 그 전에 N턴을 끝까지 보낸다(명령은 첫 식량 전략, 결정은 첫 선택지). year2_spring에서 여름 · 가을을 볼 때.
 // - ?fill=N (S3-B-d-2): 진행 화면의 단계마다 서술을 N자 시험 글 한 문단으로 바꾼다(1366×650에서 지금 단계가 다 보이는지 잴 때).
 // - ?event=1 (S3-B-e): 기다리는 결정(중순 사건 · 월초 사건 · 남은 고기)이 있으면 사건 화면을 바로 연다(?stage=로 세워 둔 때도).
+// - ?stage=result (S3-B-f): 첫 턴을 정산까지 돌려 정산판에 세운다(결정은 첫 선택지).
+// - ?kill=<사람 id> (S3-B-f): ?turns 뒤, 첫 턴의 명령 전에 그 사람을 죽인다(디버그 명령) — 족장 자리 빔 · 사람 칸 캡처용.
 
 import { commonStrings, getChapter } from '../../data/registry';
 import { reduce, type ChapterDefinition, type GameState } from '../../engine';
 import { createTranslator } from '../../i18n';
 import { decisionModel } from '../components/Decision';
 
-type Stage = 'early' | 'mid' | 'late';
+type Stage = 'early' | 'mid' | 'late' | 'result';
 
 const param = (k: string): string | null => (import.meta.env.DEV && typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get(k) : null);
 
 export function devStage(): Stage | null {
   const v = param('stage');
-  return v === 'early' || v === 'mid' || v === 'late' ? v : null;
+  return v === 'early' || v === 'mid' || v === 'late' || v === 'result' ? v : null;
 }
 
 /** ?event=1: 사건 화면을 바로 연다 */
@@ -45,7 +47,7 @@ export function fillText(n: number): string {
   return s.slice(0, n).trimEnd();
 }
 
-const stageIndex = (s: GameState, stage: Stage) => s.work.reports.findIndex((r) => r.slot === stage);
+const stageIndex = (s: GameState, stage: Stage) => s.work.reports.findIndex((r) => r.slot === (stage === 'result' ? 'settlement' : stage));
 
 /** 첫 턴을 그 단계까지 돌린다 (명령 · 결정은 화면 모델과 같은 길로). stage가 없으면 다음 명령 앞에서 멈춘다 */
 export function devPlayTo(def: ChapterDefinition, s0: GameState, stage: Stage | null, turns = 0): GameState {
@@ -77,6 +79,8 @@ export function devPlayTo(def: ChapterDefinition, s0: GameState, stage: Stage | 
     else if (s.step === 'decision') decideFirst();
     else if (s.step === 'settlement') step({ type: 'nextMonth' });
   }
+  const kill = param('kill');
+  if (kill && s.people[kill]) step({ type: 'debug', debug: { op: 'kill', personId: kill } });
   if (!stage) return s;
   for (let guard = 0; guard < 20; guard++) {
     if (s.step === 'policy') sendPlan(true);
@@ -89,7 +93,8 @@ export function devPlayTo(def: ChapterDefinition, s0: GameState, stage: Stage | 
 /** 진행 화면이 처음 보일 보고 번호 */
 export function devStageView(s: GameState): { turn: number; index: number } | null {
   const stage = devStage();
-  if (!stage) return null;
+  // 정산판은 GameView가 마지막 보고로 고른다
+  if (!stage || stage === 'result') return null;
   const i = stageIndex(s, stage);
   return i >= 0 ? { turn: s.turn, index: i } : null;
 }

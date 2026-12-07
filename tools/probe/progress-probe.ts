@@ -11,6 +11,7 @@
 //   3. 턴 내내: 지난 단계 글 노드가 지워지거나 글이 바뀐 횟수(MutationObserver), 띠 그림 겹 수의 가장 큰 값.
 // 사건 화면(S3-B-e-2): 열릴 때마다 한 번 재고(아치 · 줄임 · 본문 넘침 · 버튼 보임), 잠기지 않은 첫 선택지 번호 → Enter.
 //   --shots <폴더>: 사건 화면을 그 폴더에 e2-<경우>-<n>-<폭>.png로 찍는다 (애도처럼 주소 인자로 열 수 없는 사건의 캡처).
+//   --prefix <앞자리>: 캡처 이름 앞자리(기본 e2). --zoom: 선택지 부분을 3배로 한 장 더(<앞자리>-<경우>-<n>-zoom-<폭>.png).
 // 그리고 300자 시험 글(?fill=300) × 초입 · 한가운데 · 끝자락을 움직임 줄이기로 세워 1366×650에서 지금 단계가 이야기 칸 안에 다 보이는지.
 
 import { spawn } from 'node:child_process';
@@ -30,6 +31,10 @@ const sizes = flag('--sizes', '1366x650,1536x695,1920x950')
   .map((s) => s.split('x').map(Number) as [number, number]);
 const only = flag('--only', '');
 const shots = flag('--shots', '');
+/** 사건 화면 캡처 파일 이름 앞자리 (기본 e2) */
+const prefix = flag('--prefix', 'e2');
+/** 사건 화면 선택지 부분을 3배로 확대해 한 장 더 찍는다 (작은 메달 확인용, S3-B-f) */
+const zoom = args.includes('--zoom');
 
 interface Case {
   name: string;
@@ -243,9 +248,20 @@ async function playCase(cdp: Cdp, port: number, c: Case, w: number, h: number): 
             mkdirSync(shots, { recursive: true });
             const n = res.reached.filter((x) => x.startsWith('사건 ')).length;
             const shot = await cdp.send<{ data: string }>('Page.captureScreenshot', { format: 'png' });
-            const file = join(shots, `e2-${c.name}-${n}-${w}.png`);
+            const file = join(shots, `${prefix}-${c.name}-${n}-${w}.png`);
             writeFileSync(file, Buffer.from(shot.data, 'base64'));
             console.log('찍음', file);
+            if (zoom) {
+              const box = await cdp.eval<{ x: number; y: number; width: number; height: number } | null>(
+                `(() => { const o = [...document.querySelectorAll('[data-screen=event] [data-option]')]; if (!o.length) return null; const r = o.map((e) => e.getBoundingClientRect()); const x = Math.min(...r.map((b) => b.left)), y = Math.min(...r.map((b) => b.top)); return { x, y, width: Math.max(...r.map((b) => b.right)) - x, height: Math.max(...r.map((b) => b.bottom)) - y }; })()`,
+              );
+              if (box) {
+                const z = await cdp.send<{ data: string }>('Page.captureScreenshot', { format: 'png', clip: { ...box, scale: 3 } });
+                const zf = join(shots, `${prefix}-${c.name}-${n}-zoom-${w}.png`);
+                writeFileSync(zf, Buffer.from(z.data, 'base64'));
+                console.log('찍음', zf);
+              }
+            }
           }
         }
         await key(String(ev.first >= 0 ? ev.first + 1 : (dialogTries++ % 4) + 1));

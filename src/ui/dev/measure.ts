@@ -13,6 +13,7 @@
 //   계절 턴 서술 문단 속 숫자(있으면 그 문단 앞부분), 띠 그림 겹 수, 이야기 칸 넘침(px, 0이면 안쪽 스크롤 없이 다 보임)
 // - event (S3-B-e, 사건 화면이 열렸을 때): 아치 수(two · one · none), 줄임 단계, 본문 칸 높이 · 넘침(안쪽 스크롤 px),
 //   선택지 버튼 수와 화면 안에 다 보이는 수, 확정 버튼이 보이는가, 본문 한 줄 폭(em)
+// - board (S3-B-f, 정산판): 줄임 단계, 있었던 일 · 장부 · 사람 칸 넘침(px, 안쪽 스크롤), 펼친 장부 줄, 큰 버튼이 화면 안에 보이는가
 
 export interface Measure {
   w: number;
@@ -27,6 +28,7 @@ export interface Measure {
   minFont: number;
   small: string[];
   event?: { cast: string; fit: string; bodyH: number; bodyOver: number; options: number; optionsShown: number; confirmShown: boolean; lineEm?: number };
+  board?: { fit: string; happenedOver: number; ledgerOver: number; peopleOver: number; open: string[]; nextShown: boolean };
   progress?: { lineEm?: number; lineW?: string; lineChars?: { max: number; min: number; median: number; lines: number }; digits: string[]; strips: number; storyOver: number; storyParts?: string[] };
 }
 
@@ -160,6 +162,20 @@ export function measure(): Measure {
       optionsShown: opts.filter(inView).length,
       confirmShown: !!confirm && inView(confirm),
       ...(p0 ? { lineEm: Math.round((p0.clientWidth / parseFloat(getComputedStyle(p0).fontSize)) * 10) / 10 } : {}),
+    };
+  }
+  const board = document.querySelector<HTMLElement>('[data-board]');
+  if (board) {
+    const over = (el: Element | null) => (el ? Math.max(0, el.scrollHeight - el.clientHeight) : 0);
+    const next = board.querySelector('[data-board-next] button');
+    const r = next?.getBoundingClientRect();
+    out.board = {
+      fit: `장부 ${board.dataset.ledgerFit ?? '-'} · 사람 ${board.dataset.peopleFit ?? '-'}`,
+      happenedOver: over(board.querySelector('[data-happened]')),
+      ledgerOver: over(board.querySelector('[data-board-fit=ledger]')),
+      peopleOver: over(board.querySelector('[data-board-fit=people]')),
+      open: [...board.querySelectorAll<HTMLElement>('[data-row][data-open="1"]')].map((x) => x.dataset.row ?? ''),
+      nextShown: !!r && r.top >= 0 && r.bottom <= h + 1 && r.left >= 0 && r.right <= w + 1,
     };
   }
   const fit = document.querySelector<HTMLElement>('[data-cmd-fit]');

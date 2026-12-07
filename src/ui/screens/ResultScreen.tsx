@@ -4,13 +4,14 @@
 // 수치는 이 화면에서만 보인다.
 
 import { useEffect } from 'react';
-import { foodDays, population, totalKg, type Alert, type ChapterDefinition, type GameState, type LedgerLine, type PhaseReport, type Tier } from '../../engine';
+import { foodDays, population, totalKg, type ChapterDefinition, type GameState, type LedgerLine, type Tier } from '../../engine';
 import { TopBand } from '../b/TopBand';
 import { alertWhat, groupAlerts, lineText, resName, stepLabel } from '../format';
 import { useT } from '../i18n';
 import { crewSourceTest, foldRows, orderRows, recapOf, rowLabel, techSummary } from '../story';
 import { useTree } from '../tree';
 import { memoryItems } from './SituationScreen';
+import { peopleChanges } from '../ledger';
 import r from './result.module.css';
 import u from '../ui.module.css';
 
@@ -31,21 +32,6 @@ const TIER_ORDER: Tier[] = ['disaster', 'costly', 'failure', 'triumph', 'success
 
 const kg = (n: number) => `${Math.round(n).toLocaleString('ko-KR')}kg`;
 const signed = (n: number) => (Math.round(n) === 0 ? '±0' : `${n > 0 ? '+' : '−'}${Math.round(Math.abs(n)).toLocaleString('ko-KR')}`);
-
-/** 이번 달 사람에게 일어난 일: 사람마다 마지막 일 하나 (죽음이 있으면 죽음). 족장 자리가 빔(S2-d-4)은 죽음과 따로 한 줄 */
-export function peopleChanges(reports: readonly PhaseReport[]): Alert[] {
-  const by = new Map<string, Alert>();
-  for (const rep of reports)
-    for (const a of rep.alerts) {
-      const k = a.kind === 'chief' ? `chief|${a.personId}` : a.personId;
-      const prev = by.get(k);
-      if (prev?.kind === 'death') continue;
-      by.set(k, a);
-    }
-  // 죽음 → 족장 자리 → 떠남 → 다침·병 → 회복 · 돌아옴 순
-  const rank: Record<Alert['kind'], number> = { death: 0, chief: 0.5, departed: 1, injury: 2, sick: 2, healed: 3, returned: 3 };
-  return [...by.values()].sort((a, b) => rank[a.kind] - rank[b.kind]);
-}
 
 /** 최종 칸의 증감 색: 늘면 초록, 줄면 경고색 */
 const deltaClass = (n: number) => (Math.round(n) > 0 ? r.up : Math.round(n) < 0 ? r.down : r.muted);

@@ -175,11 +175,11 @@ describe('결과 화면의 나무 한 줄 (R2-c-1)', () => {
     expect(t).toEqual({ text: '천막 보수 50% · 저절로 · 갈돌 켜짐', focus: 'grinding_stone', done: 'grinding_stone' });
   });
 
-  it('연구 줄은 이번 턴 시작 % → 끝 %, 켜진 칸은 "· 켜짐" (S1-c, 내부 단위 일 없음)', () => {
+  it('연구 줄은 끝 % · 이번 턴 변화량(부호), 켜진 칸은 "켜짐 · +n" — 화살표 없음 (S3-B-f, 내부 단위 일 없음)', () => {
     const w: Line = { key: 'line.tech.work', group: 'growth', params: { cell: { key: 'tech.sled' }, from: 0, pct: 50 } };
     const d: Line = { key: 'line.tech.done', group: 'growth', params: { cell: { key: 'tech.stone_spear' }, from: 50 } };
-    expect(techSummary(tr, [w])?.text).toBe('끌개 0% → 50%');
-    expect(techSummary(tr, [d])?.text).toBe('돌창 손질 50% → 100% · 켜짐');
+    expect(techSummary(tr, [w])?.text).toBe('끌개 50% · +50');
+    expect(techSummary(tr, [d])?.text).toBe('돌창 손질 켜짐 · +50');
   });
 
   it('칸 줄이 없으면 없다', () => {

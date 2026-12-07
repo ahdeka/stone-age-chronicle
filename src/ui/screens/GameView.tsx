@@ -11,7 +11,7 @@ import { screenKey } from '../flow';
 import { devStageView } from '../dev/stage';
 import { EndingScreen } from './EndingScreen';
 import { ProgressView } from './ProgressView';
-import { ResultScreen } from './ResultScreen';
+import { SettlementBoard } from './SettlementBoard';
 import { SituationScreen } from './SituationScreen';
 
 interface Props {
@@ -115,13 +115,13 @@ export function GameView({ def, state, onChange, onQuit }: Props) {
       if (index < last) setView({ turn: state.turn, index: index + 1 });
       else finish();
     };
-    // 정산 보고는 이달의 결과 화면, 그 밖(상순·중순·하순)은 진행 화면
+    // 정산 보고는 정산판(S3-B-f), 그 밖(상순·중순·하순)은 진행 화면
     const result = state.work.reports[index]?.slot === 'settlement';
     // 진행 화면은 한 턴 동안 한 화면이다 (세 순 또는 세 단계가 서술 칸에 쌓인다, 4차 피드백)
     key = result ? screenKey('result', state.turn) : screenKey('progress', state.turn);
     barMode = result ? 'result' : 'start';
     body = result ? (
-      <ResultScreen def={def} state={state} onNext={finish} />
+      <SettlementBoard def={def} state={state} onNext={finish} />
     ) : (
       <ProgressView key={key} def={def} state={state} index={index} onNext={onNext} send={send} paused={paused} setPaused={setPaused} />
     );

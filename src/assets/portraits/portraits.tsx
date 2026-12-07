@@ -139,7 +139,7 @@ function shapeOf(kind: PortraitKind, rim: string): Shape {
 }
 
 /** 초상 그림 (100×130 좌표계 안의 <g>). 부르는 쪽이 viewBox를 정한다 */
-export function PortraitArt({ kind, hurt = false }: { kind: PortraitKind; hurt?: boolean }) {
+export function PortraitArt({ kind, hurt = false, uid }: { kind: PortraitKind; hurt?: boolean; uid?: string }) {
   const rim = PORTRAIT_RIM[kind];
   const s = shapeOf(kind, rim);
   const y = s.shoulder;
@@ -148,15 +148,31 @@ export function PortraitArt({ kind, hurt = false }: { kind: PortraitKind; hurt?:
   return (
     <g>
       <rect width="100" height="130" fill="#241f1a" />
-      <circle cx="50" cy="50" r="38" fill={rim} opacity=".10" />
+      {/* 뒤쪽 빛 번짐 (S3-B-f): 머리 뒤가 가장 밝다(약 40%) — 메달(34px)에서도 어두운 머리 모양이 바탕에 묻히지 않게.
+          그라디언트 id는 그림마다 다른 uid로 (Layer가 넘김). uid가 없으면(개발용 보기) 옅은 원 하나 */}
+      {uid ? (
+        <>
+          <defs>
+            <radialGradient id={`pglow-${uid}`} cx="50" cy="52" r="42" gradientUnits="userSpaceOnUse">
+              <stop offset="0" stopColor={rim} stopOpacity=".42" />
+              <stop offset=".5" stopColor={rim} stopOpacity=".26" />
+              <stop offset=".8" stopColor={rim} stopOpacity=".08" />
+              <stop offset="1" stopColor={rim} stopOpacity="0" />
+            </radialGradient>
+          </defs>
+          <circle cx="50" cy="52" r="42" fill={`url(#pglow-${uid})`} />
+        </>
+      ) : (
+        <circle cx="50" cy="50" r="38" fill={rim} opacity=".18" />
+      )}
       {s.back && <g opacity={hurt ? 0.7 : 1}>{s.back}</g>}
-      {/* 몸 · 테두리빛 */}
-      <path d={`M6 132 Q8 ${y + 6} 50 ${y} Q92 ${y + 6} 94 132Z`} fill={BODY} />
+      {/* 몸 · 테두리빛 (어깨 둘레 가는 선 + 오른쪽 밝은 선) */}
+      <path d={`M6 132 Q8 ${y + 6} 50 ${y} Q92 ${y + 6} 94 132Z`} fill={BODY} stroke={rim} strokeWidth="1.4" strokeOpacity={hurt ? 0.25 : 0.45} />
       <path d={`M62 ${y + 1} Q88 ${y + 8} 92 132`} stroke={rim} strokeWidth="2.6" fill="none" opacity={rimOp} />
       <rect x="44" y={y - 16} width="12" height="18" fill={SHADOW} />
-      {/* 머리 (다치면 기움) */}
+      {/* 머리 (다치면 기움) — 둘레에 가는 테두리빛 */}
       <g transform={`${hurt ? 'rotate(-7 50 80) ' : ''}translate(50 52) scale(${hk}) translate(-50 -52)`}>
-        <ellipse cx="50" cy="52" rx="15" ry="18" fill={SHADOW} />
+        <ellipse cx="50" cy="52" rx="15" ry="18" fill={SHADOW} stroke={rim} strokeWidth="1.8" strokeOpacity={hurt ? 0.3 : 0.6} />
         <path d="M58 36 Q68 46 64 66" stroke={rim} strokeWidth="2.6" fill="none" strokeLinecap="round" opacity={rimOp} />
         {s.hair}
         {hurt && <path d="M35 45 Q50 37 65 45 L65 51 Q50 43 35 51Z" fill={BONE} opacity=".9" />}
@@ -168,7 +184,7 @@ export function PortraitArt({ kind, hurt = false }: { kind: PortraitKind; hurt?:
 
 /** 매니페스트용: id 하나 = 그림 하나 */
 export function makeSilhouette(kind: PortraitKind, hurt = false) {
-  return function Silhouette() {
-    return <PortraitArt kind={kind} hurt={hurt} />;
+  return function Silhouette({ uid }: { uid?: string }) {
+    return <PortraitArt kind={kind} hurt={hurt} {...(uid ? { uid } : {})} />;
   };
 }

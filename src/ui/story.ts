@@ -165,14 +165,17 @@ export function techSummary(tr: Translator, lines: readonly Line[]): { text: str
   for (const l of lines) {
     const kind = l.key.startsWith('line.tech.') ? l.key.slice('line.tech.'.length) : undefined;
     if (!kind || !tr.has(`ui.result.tree.${kind}`)) continue;
-    // "50% → 100% · 켜짐" (이번 턴 시작 %가 있는 줄만, 선물로 켜진 칸 · 예전 세이브는 짧게)
-    const hasFrom = typeof l.params?.['from'] === 'number';
+    // "갈돌 켜짐 · +50" · "갈돌 67% · +33" (이번 턴 시작 %가 있는 줄만 — 변화량은 부호로, 화살표 없이 S3-B-f. 선물로 켜진 칸 · 예전 세이브는 짧게)
+    const from = l.params?.['from'];
+    const hasFrom = typeof from === 'number';
     const key = kind === 'done' && hasFrom ? 'ui.result.tree.doneFrom' : kind === 'work' && !hasFrom ? 'ui.result.tree.workPct' : `ui.result.tree.${kind}`;
     const cell = l.params?.['cell'];
     const id = typeof cell === 'object' && 'key' in cell && cell.key.startsWith('tech.') ? cell.key.slice('tech.'.length) : undefined;
     if (id && kind === 'done') done ??= id;
     if (id) first ??= id;
-    parts.push(lineText(tr, { ...l, key }));
+    const pct = kind === 'done' ? 100 : l.params?.['pct'];
+    const gain = hasFrom && typeof pct === 'number' ? Math.max(0, pct - from) : 0;
+    parts.push(lineText(tr, { ...l, key, params: { ...l.params, gain } }));
   }
   if (parts.length === 0) return undefined;
   const focus = done ?? first;
@@ -201,6 +204,30 @@ export function recapOf(tr: Translator, def: ChapterDefinition, state: GameState
     text: first ? (first.text ? firstSentence(first.text) : (first.label ?? '')) : '',
     ...(chosen ? { chose: chosen } : {}),
   };
+}
+
+/**
+ * 월초 · 계절 초 사건의 한 줄 회고 (S3-B-f 정산판 "있었던 일"): 첫 갈래 · 애도 · 계승처럼 명령 전에 결정한 사건.
+ * 사건 이름(사건 직전 문단의 이름표) + 고른 것. 한 보고에 사건이 여럿이면(계승 뒤 애도) 고른 것 줄마다 하나. 고른 것이 없는 보고는 뺀다
+ */
+export function openingRecaps(tr: Translator, def: ChapterDefinition, state: GameState): { text: string; chose?: string }[] {
+  const out: { text: string; chose?: string }[] = [];
+  for (const r of state.work.reports) {
+    if (r.slot !== 'briefing') continue;
+    let from = 0;
+    r.lines.forEach((l, i) => {
+      if (l.key !== 'line.chose') return;
+      const part = r.lines.slice(from, i + 1);
+      from = i + 1;
+      const option = l.params?.['option'];
+      const paras = paragraphs(tr, def, state, part);
+      const lead = paras.find((p) => p.lead);
+      const chose = option === undefined ? '' : chosenText(tr, def, state, option);
+      const text = lead?.label ?? (paras[0] ? firstSentence(paras[0].text) : '');
+      if (text || chose) out.push({ text, ...(chose ? { chose } : {}) });
+    });
+  }
+  return out;
 }
 
 /**
