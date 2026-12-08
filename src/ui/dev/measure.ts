@@ -31,10 +31,31 @@ export interface Measure {
   small: string[];
   event?: { cast: string; fit: string; bodyH: number; bodyOver: number; options: number; optionsShown: number; confirmShown: boolean; lineEm?: number };
   tree?: { fit: string; cells: number; cellsShown: number; detailOver: number; boardOver: number; setShown: boolean; researchShown: boolean };
-  board?: { fit: string; ledgerFit: number; wide: boolean; happenedOver: number; ledgerOver: number; peopleOver: number; open: string[]; nextShown: boolean };
+  /** overlap: 장부 줄 머리에서 글자(실제 글자 상자, Range)가 옆 칸 글자와 겹친 줄 — "줄 id: 칸-칸" (2026-12-08 후기 5) */
+  board?: { fit: string; ledgerFit: number; wide: boolean; happenedOver: number; ledgerOver: number; peopleOver: number; open: string[]; nextShown: boolean; overlap: string[] };
   /** 사람들 탭 조언자 말 칸 (S3-B-g-2 뒤): 칸마다 폭(em = 한 줄에 들어가는 한글 수) · 꽉 찬 줄의 실제 글자 수 */
   quotes?: { em: number[]; lineChars?: { max: number; min: number; median: number; lines: number } };
   progress?: { lineEm?: number; lineW?: string; lineChars?: { max: number; min: number; median: number; lines: number }; digits: string[]; strips: number; storyOver: number; storyParts?: string[] };
+}
+
+/** 장부 줄 머리의 칸(data-cell)마다 글자가 실제로 차지한 상자끼리 겹치는지 (요소 상자가 아니라 넘친 글자까지) */
+function ledgerOverlap(board: Element): string[] {
+  const out: string[] = [];
+  const range = document.createRange();
+  for (const row of board.querySelectorAll<HTMLElement>('[data-row]')) {
+    const cells = [...row.querySelectorAll<HTMLElement>('button [data-cell]')].filter((c) => c.offsetParent !== null);
+    const boxes = cells.map((c) => {
+      range.selectNodeContents(c);
+      return { cell: c.dataset.cell ?? '', r: range.getBoundingClientRect() };
+    });
+    for (let i = 0; i < boxes.length; i++)
+      for (let j = i + 1; j < boxes.length; j++) {
+        const a = boxes[i]!.r;
+        const b = boxes[j]!.r;
+        if (a.width && b.width && a.right > b.left + 0.5 && b.right > a.left + 0.5 && a.bottom > b.top + 0.5 && b.bottom > a.top + 0.5) out.push(`${row.dataset.row}: ${boxes[i]!.cell}-${boxes[j]!.cell}`);
+      }
+  }
+  return out;
 }
 
 /** 문단들의 줄마다 글자 수 (Range로 글자마다 줄 위치를 읽음). 문단마다 마지막 줄은 덜 찬 줄이라 뺀다 */
@@ -188,6 +209,7 @@ export function measure(): Measure {
       peopleOver: over(board.querySelector('[data-board-fit=people]')),
       open: [...board.querySelectorAll<HTMLElement>('[data-row][data-open="1"]')].map((x) => x.dataset.row ?? ''),
       nextShown: !!r && r.top >= 0 && r.bottom <= h + 1 && r.left >= 0 && r.right <= w + 1,
+      overlap: ledgerOverlap(board),
     };
   }
   const tree = document.querySelector<HTMLElement>('[data-screen=tree]');

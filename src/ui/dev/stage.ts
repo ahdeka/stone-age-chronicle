@@ -6,6 +6,8 @@
 // - ?event=1 (S3-B-e): 기다리는 결정(중순 사건 · 월초 사건 · 남은 고기)이 있으면 사건 화면을 바로 연다(?stage=로 세워 둔 때도).
 // - ?tree=<칸 id>|1 (S3-B-g-1): 발전 나무 탭을 처음부터 연다.
 // - ?save=<파일 이름> (S3-B-g-1): docs/playtest/의 세이브를 열어 바로 게임.
+// - ?at=<턴> (2026-12-08): ?save=와 함께 쓰면 그 세이브의 명령 기록을 처음부터 다시 넣어 그 턴의 정산판에 세운다(장부 겹침 재현용).
+//   ?at=<턴>:plan이면 그 턴의 명령 화면(땅 그림)에 세운다. ?goods=<물자 id>:<수>를 더하면 그 정산에 물자 장부 줄을 넣고, ?wide=1은 정산판 장부를 넓은 장부로 (가장 긴 줄 조합 측정).
 // - ?research=<칸 id> (S3-B-g-1): 연구 목표를 그 칸으로.
 // - ?stage=result (S3-B-f): 첫 턴을 정산까지 돌려 정산판에 세운다(결정은 첫 선택지).
 // - ?kill=<사람 id>[:<까닭 id>][,<사람 id>[:<까닭 id>]…] (S3-B-f, 여러 사람은 g-1): ?turns 뒤, 첫 턴의 명령 전에 그 사람을 죽인다(디버그 명령) — 족장 자리 빔 · 사람 칸 캡처용.
@@ -18,7 +20,7 @@
 // - ?ending=<결말 id> (S3-B-g-2): 판을 그 결말로 끝난 상태로 바꿔 결말 화면을 바로 연다(?save=와 함께 쓰면 그 판의 연대기로). 개발용 상태 고치기.
 
 import { commonStrings, getChapter } from '../../data/registry';
-import { deserialize, reduce, type ChapterDefinition, type GameState } from '../../engine';
+import { applyCommand, createGame, deserialize, reduce, type ChapterDefinition, type GameState } from '../../engine';
 import { createTranslator } from '../../i18n';
 import { decisionModel } from '../components/Decision';
 
@@ -159,10 +161,48 @@ export function devSaveState(): GameState | null {
     x.send();
     if (x.status !== 200) return null;
     const r = deserialize(x.responseText, (id) => getChapter(id)?.definition);
-    return r.ok ? r.state : null;
+    if (!r.ok) return null;
+    const [turn, where] = (param('at') ?? '').split(':');
+    const at = Number(turn);
+    return at > 0 ? replayTo(r.state, at, where === 'plan' ? 'policy' : 'settlement') : r.state;
   } catch {
     return null;
   }
+}
+
+/** ?at=<턴>[:plan]: 세이브의 명령 기록을 처음부터 넣어 그 턴의 정산 단계(:plan이면 명령 단계)에서 멈춘다 (닿지 못하면 끝까지 간 상태) */
+function replayTo(saved: GameState, turn: number, stop: 'policy' | 'settlement'): GameState {
+  const def = getChapter(saved.chapterId)?.definition;
+  if (!def) return saved;
+  const s = createGame(def, { seed: saved.seed, presetId: saved.presetId, tribeName: saved.tribeName });
+  for (const cmd of saved.commands.list) {
+    if (s.turn === turn && s.step === stop) break;
+    if (applyCommand(def, s, cmd)) break;
+  }
+  return addGoods(s);
+}
+
+/**
+ * ?goods=<물자 id>:<수>[,…] (2026-12-08): ?at=로 세운 정산에 그 물자의 장부 줄을 더한다(남은 값도 그만큼) — 이름이 긴 물자를
+ * 큰 수의 턴에 넣어 장부의 가장 긴 줄 조합을 재는 개발용 상태 고치기. 엔진은 그대로
+ */
+function addGoods(s: GameState): GameState {
+  const spec = param('goods');
+  const settle = s.work.reports.find((x) => x.slot === 'settlement');
+  if (!spec || !settle) return s;
+  for (const part of spec.split(',')) {
+    const [id, n] = part.split(':');
+    const delta = Number(n);
+    if (!id || !Number.isFinite(delta) || delta === 0) continue;
+    settle.rows = [...(settle.rows ?? []), { res: id, source: 'row.other', delta }];
+    s.stores.goods[id] = (s.stores.goods[id] ?? 0) + delta;
+  }
+  return s;
+}
+
+/** ?wide=1 (2026-12-08): 정산판 장부를 경고 줄 수와 상관없이 넓은 장부(두 줄 묶음)로 — 가장 좁은 장부 칸을 잴 때 */
+export function devWideLedger(): boolean {
+  return param('wide') === '1';
 }
 
 /** ?research=<칸 id> (S3-B-g-1): 연구 목표를 그 칸으로 (setResearch 명령, 명령 단계에서만) — 길이 긴 목표 캡처용 */

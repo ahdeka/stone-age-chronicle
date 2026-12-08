@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { chapters, commonStrings } from '../../data/registry';
-import { createGame, type GameState } from '../../engine';
+import { applyCommand, createGame, deserialize, type GameState } from '../../engine';
 import { LAND_ID_LIST } from '../../assets/sceneIds';
 import { landManifest } from '../../assets/manifest';
 import { LAND_PALETTES, LAND_VARS } from '../../assets/land/palette';
@@ -24,7 +24,9 @@ import {
   SCHEDULED_HIDDEN,
   SCHEDULED_MARKS,
   MARK_STACK,
+  campOf,
   landMarks,
+  pointOf,
   routeTarget,
 } from './landMarks';
 
@@ -109,10 +111,37 @@ describe('땅 위 표식', () => {
     const s = game();
     const tent = landMarks(s, ['news.wolves.near'])[0]!;
     expect(tent.at).toBe('river_bend');
-    const cave = landMarks({ ...s, campPlace: 'north_cave' }, ['news.wolves.near'])[0]!;
+    // 엔진은 굴로 옮겨도 campPlace를 그대로 두고 거처의 자리만 바꾼다 (2026-12-08 후기 9)
+    const cave = landMarks({ ...s, shelter: { ...s.shelter, kind: 'rock_cave', place: 'north_cave' } }, ['news.wolves.near'])[0]!;
     expect(cave.at).toBe('north_cave');
     expect(cave.x).toBe(CAMP_NEAR.north_cave!.x);
     expect(tent.x).toBe(CAMP_NEAR.river_bend!.x);
+  });
+
+  it('야영지는 거처의 자리를 따른다: 사람 플레이 세이브(s3b-play-y5winter)의 굴 차지 뒤 · year2_cave · 봄 시작', () => {
+    // 세이브: 1년차 5월(턴 3) 바위굴 차지 뒤 shelter.place = north_cave, campPlace = river_bend 그대로
+    const loaded = deserialize(readFileSync('docs/playtest/s3b-play-y5winter.json', 'utf8'), def);
+    if (!loaded.ok) throw new Error(loaded.error);
+    const saved = loaded.state;
+    const s = createGame(def, { seed: saved.seed, presetId: saved.presetId, tribeName: saved.tribeName });
+    for (const cmd of saved.commands.list) {
+      if (s.turn >= 5) break; // 1년차 7월 턴 (굴 차지 뒤)
+      const err = applyCommand(def, s, cmd);
+      if (err) throw new Error(err);
+    }
+    expect(s.month).toBeGreaterThanOrEqual(3);
+    expect(s.shelter.place).toBe('north_cave');
+    expect(s.campPlace).toBe('river_bend');
+    expect(campOf(s)).toBe('north_cave');
+    expect(pointOf(s, '$camp')).toEqual(LAND_POINTS.north_cave);
+    expect(landMarks(s, ['news.wolves.near'])[0]!.at).toBe('north_cave');
+    // 끝 상태(60달)도 같다
+    expect(campOf(saved)).toBe('north_cave');
+    // 그대로인 것: year2_cave는 굴, 봄 시작은 강굽이
+    expect(campOf(createGame(def, { seed: 'x', presetId: 'year2_cave' }))).toBe('north_cave');
+    const spring = createGame(def, { seed: 'x' });
+    expect(campOf(spring)).toBe('river_bend');
+    expect(pointOf(spring, '$camp')).toEqual(LAND_POINTS.river_bend);
   });
 
   it('장소 없는 소식은 표식이 없고, 같은 자리의 표식은 아래로 쌓인다', () => {

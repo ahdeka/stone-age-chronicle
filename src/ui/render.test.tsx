@@ -23,7 +23,7 @@ import { EndingScreen } from './screens/EndingScreen';
 import { EventView } from './screens/EventView';
 import { IntroScreen } from './screens/IntroScreen';
 import { ProgressView } from './screens/ProgressView';
-import { SettlementBoard } from './screens/SettlementBoard';
+import { LEDGER_NAME, SettlementBoard, ledgerNameWidth } from './screens/SettlementBoard';
 import { SituationScreen } from './screens/SituationScreen';
 import { TitleScreen } from './screens/TitleScreen';
 import { isYearTurn, YearTurnScreen } from './screens/YearTurnScreen';
@@ -597,8 +597,8 @@ describe('화면', () => {
     expect(result).toContain('이달의 장부');
     expect(result.match(/data-row="food"/g)).toHaveLength(1);
     expect(result.match(/data-row="firewood"/g)).toHaveLength(1);
-    expect(result).toMatch(/<span class="[^"]+">식량<\/span><span class="[^"]+">\d+일치<span class="[^"]+">[\d,]+kg<\/span><\/span><span class="[^"]+" data-delta="">(?:[+−][\d,]+|0)kg<\/span>/);
-    expect(result).toMatch(/<span class="[^"]+">장작<\/span><span class="[^"]+">\d+일치<span class="[^"]+">[\d,]+kg<\/span><\/span><span class="[^"]+" data-delta="">(?:[+−][\d,]+|0)kg<\/span>/);
+    expect(result).toMatch(/<span class="[^"]+" data-cell="name">식량<\/span><span class="[^"]+" data-cell="value">\d+일치<span class="[^"]+">[\d,]+kg<\/span><\/span><span class="[^"]+" data-delta="" data-cell="delta">(?:[+−][\d,]+|0)kg<\/span>/);
+    expect(result).toMatch(/<span class="[^"]+" data-cell="name">장작<\/span><span class="[^"]+" data-cell="value">\d+일치<span class="[^"]+">[\d,]+kg<\/span><\/span><span class="[^"]+" data-delta="" data-cell="delta">(?:[+−][\d,]+|0)kg<\/span>/);
     // 상단 띠 (S3-B-f-2): 정산판은 지금 값(턴 끝 값)을 증감 없이 — 기준 문구 없음, 장작은 며칠치를 먼저, kg은 작게
     const band = bandOf(result);
     expect(band).toContain('data-band="end"');
@@ -607,7 +607,7 @@ describe('화면', () => {
     expect(band).not.toMatch(/>[+−][\d,]+</);
     // 띠의 식량 며칠 = 장부의 남은 며칠
     const bandFood = /식량<\/span><span[^>]*>(\d+일치)</.exec(band)?.[1];
-    const ledgerFood = /data-row="food"[\s\S]*?<span class="[^"]+">식량<\/span><span class="[^"]+">(\d+일치)</.exec(result)?.[1];
+    const ledgerFood = /data-row="food"[\s\S]*?<span class="[^"]+" data-cell="name">식량<\/span><span class="[^"]+" data-cell="value">(\d+일치)</.exec(result)?.[1];
     expect(bandFood).toBeDefined();
     expect(bandFood).toBe(ledgerFood);
     expect(result).toMatch(/\d+월을 맞는다|2년차 봄을 맞는다/);
@@ -677,6 +677,31 @@ describe('화면', () => {
     expect(q).toContain('이달의 장부');
     expect(q).toContain('1년차 · 봄 · 3월이 끝났다');
     expect(q).toContain('4월을 맞는다');
+    expect(q).not.toMatch(/[{⟨]/);
+  });
+
+  it('정산판 장부: 가장 긴 물자 이름(버드나무 껍질) · 큰 식량 줄 — 이름 칸은 가장 긴 이름만큼(7자에서 멈춤), 칸마다 표식 (2026-12-08 후기 5)', () => {
+    // 물자 이름은 모두 이름 칸 한도 안 (넘으면 둘째 줄로 가지만, 지금 콘텐츠는 한 줄)
+    const ko = { ...commonStrings.ko, ...chapters['ch1']!.strings.ko } as Record<string, string>;
+    const goodsNames = Object.entries(ko).filter(([k]) => /^res\.[a-z_]+$/.test(k)).map(([, v]) => Array.from(v).length);
+    const longest = Math.max(...goodsNames);
+    expect(longest).toBe(Array.from('버드나무 껍질').length);
+    expect(longest).toBeLessThanOrEqual(LEDGER_NAME.max);
+    // 가장 긴 줄 조합: 식량 네 자리 kg 변화 + 장작 + 버드나무 껍질 한 줄 (물자가 하나만 바뀌면 이름이 줄 이름이 된다)
+    const s0 = springGame('ui-ledger-long');
+    const s = structuredClone(finishMonth(ch1, pick(ch1, s0, s0.work.candidates[0]!.policyId)));
+    const settle = s.work.reports.find((x) => x.slot === 'settlement')!;
+    settle.rows = [...(settle.rows ?? []).filter((x) => x.res === 'food' || x.res === 'firewood'), { res: 'food', source: 'catch.reindeer', delta: 1234 }, { res: 'willow_bark', source: 'row.other', delta: 1 }];
+    s.stores.goods['willow_bark'] = 1;
+    const rows = ledgerRows(tr, ch1, s);
+    expect(rows.map((r) => r.name)).toContain('버드나무 껍질');
+    expect(ledgerNameWidth(rows)).toBe('calc(var(--fs-sm) * 7)');
+    expect(ledgerNameWidth([{ name: '식량' }, { name: '장작' }])).toBe('calc(var(--fs-sm) * 3)');
+    expect(ledgerNameWidth([{ name: '아주 아주 긴 물자 이름' }])).toBe('calc(var(--fs-sm) * 7)');
+    const q = board(s);
+    expect(q).toContain('버드나무 껍질');
+    expect(q).toContain('--ledger-name:calc(var(--fs-sm) * 7)');
+    for (const cell of ['name', 'value', 'delta', 'fold']) expect(q).toContain(`data-cell="${cell}"`);
     expect(q).not.toMatch(/[{⟨]/);
   });
 

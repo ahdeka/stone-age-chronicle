@@ -19,6 +19,7 @@ import { personPortrait } from '../components/Decision';
 import { Layer } from '../components/SceneView';
 import { alertWhat, dateText, groupAlerts, lineText, stepLabel } from '../format';
 import { useT } from '../i18n';
+import { devWideLedger } from '../dev/stage';
 import { ledgerRows, peopleChanges, type DetailGroup, type LedgerRow } from '../ledger';
 import { openingRecaps, recapOf, techSummary } from '../story';
 import { cellName, cellPct, giftSourceText } from '../techText';
@@ -109,7 +110,7 @@ export function SettlementBoard({ def, state, onNext }: Props) {
   const people = groupAlerts(tr, state, peopleChanges(reports), def);
   const landSeason = monthDef(def, state).season;
   // 경고 줄이 둘 이상인 턴(겨울의 식량 · 장작): 장부 칸을 넓혀 줄을 두 줄기로 놓고, 사람 칸은 있었던 일 아래로 (f-2 결정: 1536 · 1920은 줄임 2단계까지)
-  const wide = rows.filter((r) => r.warn).length >= 2;
+  const wide = devWideLedger() || rows.filter((r) => r.warn).length >= 2;
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
 
   // 장부 줄 펼침: 경고 줄은 처음부터. 경고 아닌 줄은 한 번에 하나(마지막으로 연 것)
@@ -245,7 +246,7 @@ export function SettlementBoard({ def, state, onNext }: Props) {
 
             <section className={`${s.col} ${s.colLedger}`} aria-label={tr.t(season ? 'ui.board.ledger.season' : 'ui.board.ledger.month')} data-board-fit="ledger">
               <Kicker>{tr.t(season ? 'ui.board.ledger.season' : 'ui.board.ledger.month')}</Kicker>
-              <ul className={s.ledger} data-ledger="">
+              <ul className={s.ledger} data-ledger="" style={{ ['--ledger-name' as string]: ledgerNameWidth(rows) }}>
                 {rows.map((r) => (
                   <LedgerRowView key={r.id} row={r} open={open.has(r.id)} keep={r.warn || r.id === lastOpened} onToggle={() => toggle(r)} />
                 ))}
@@ -302,6 +303,17 @@ export function SettlementBoard({ def, state, onNext }: Props) {
   );
 }
 
+/**
+ * 장부 줄 이름 칸 폭: 이 턴의 가장 긴 이름(글자 수, 띄어쓰기 포함)만큼 · 3자 아래는 3자 · 7자에서 멈춤.
+ * 넘으면 낱말 사이에서 둘째 줄로 (rowName keep-all). 줄마다 같은 폭이라 값 칸이 세로로 맞는다.
+ * 예전 44px 고정은 "버드나무 껍질"(7자)이 값 위로 겹쳤다 (2026-12-08 후기 5)
+ */
+export const LEDGER_NAME = { min: 3, max: 7 } as const;
+export function ledgerNameWidth(rows: readonly { name: string }[]): string {
+  const n = Math.max(LEDGER_NAME.min, ...rows.map((r) => Array.from(r.name).length));
+  return `calc(var(--fs-sm) * ${Math.min(n, LEDGER_NAME.max)})`;
+}
+
 /** 장부 한 줄: 머리(아이콘 · 이름 · 남은 값 크게 · 작은 값 · 변화량) 단추 + 펼친 열 */
 function LedgerRowView({ row: r, open, keep, onToggle }: { row: LedgerRow; open: boolean; keep: boolean; onToggle: () => void }) {
   const tr = useT();
@@ -314,9 +326,9 @@ function LedgerRowView({ row: r, open, keep, onToggle }: { row: LedgerRow; open:
     <li className={`${s.row} ${r.warn ? s.rowWarn : ''} ${open ? s.rowOpen : ''}`} data-row={r.id} data-open={open ? '1' : '0'} {...(keep ? { 'data-keep': '' } : {})} {...(r.warn ? { 'data-warn': '' } : {})}>
       <button type="button" className={s.rowHead} aria-expanded={open} aria-controls={id} aria-label={tr.t('ui.board.row.aria', { name: r.name, value, act })} onClick={onToggle}>
         <FaceIcon name={r.icon} size={18} className={s.rowIcon} />
-        <span className={s.rowName}>{r.name}</span>
+        <span className={s.rowName} data-cell="name">{r.name}</span>
         {r.parts ? (
-          <span className={s.rowParts}>
+          <span className={s.rowParts} data-cell="parts">
             {r.parts.map((p, i) => (
               <span key={p.name}>
                 {i > 0 && ' · '}
@@ -326,16 +338,16 @@ function LedgerRowView({ row: r, open, keep, onToggle }: { row: LedgerRow; open:
           </span>
         ) : (
           <>
-            <span className={s.rowValue}>
+            <span className={s.rowValue} data-cell="value">
               {r.value}
               {r.small && <span className={s.rowSmall}>{r.small}</span>}
             </span>
-            <span className={`${s.rowDelta} ${tone(r.delta)}`} data-delta="">
+            <span className={`${s.rowDelta} ${tone(r.delta)}`} data-delta="" data-cell="delta">
               {r.deltaText}
             </span>
           </>
         )}
-        <span className={s.fold} aria-hidden="true">
+        <span className={s.fold} aria-hidden="true" data-cell="fold">
           <span className={s.mark} />
           <span className={s.foldText}>{act}</span>
         </span>

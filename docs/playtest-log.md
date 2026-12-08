@@ -524,3 +524,68 @@ S3-B-a 작업(커밋 전, `0213283` 위)에서 봄 시작부터 1장 끝(60달 �
 2. **늪가와 겨울 교역을 처음 겪었다.** 앞선 플레이와 다른 길을 겪은 것이 재미였다.
 3. **"연구에 박차"의 손해**: 곧 끝나는 연구에 박차를 주면 넘친 몫이 절반만 다음 칸으로 간다. 고르기 전에 알 수 없었다 → S3-B-c 명령판 손해 미리 보기(§8.1).
 4. **밭 구조 제안**: 씨 뿌리기를 여러 계절 사람이 묶이는 일로(봄 · 여름 뿌림, 가을 · 겨울 거둠) → CLAUDE.md "나중에 정할 것" S4a, 명령판 "묶인 일" 자리는 S3-B-c(§8.1).
+
+# S3-B 화면 중심 짧은 플레이 (2026-12-08)
+
+S3-B(화면 개편 B안 「부족의 땅」) 끝(`7900ad6`)에서 봄 시작부터 1장 끝(60달 · 28턴, 결말 "떠도는 사람들로 남다")까지 사람이 직접 플레이했다. 안내는 `docs/playtest/README.md` "화면 중심 짧은 플레이 안내"(범위는 2년차 여름까지였지만 끝까지 감). 세이브 `docs/playtest/s3b-play-y5winter.json`(v17, 시드 `seed-mxe6lw0f`, 명령 80개 · 기록 complete, 2026-12-08 저장). `npm run replay`로 다시 만든 판이 세이브와 같다.
+
+## 세이브 분석 (웹에서 한 분석 + replay 확인)
+- **세 과제**: 식량 안정 3/3(게임 달 24 · 42 · 48 — 마지막이 4년차 겨울, 길 첫 수확), 영구 거처 2/3(30 · 54, 길 움집 — 마을 칸은 마지막 턴(28)에 켜졌으나 마을 결정 사건이 오기 전에 끝남), **부족의 확장 1/3**(게임 달 9 = 1년차 11월 늪지 탐색에서 갈대호수 첫 만남 "선물" — 웹 분석의 "9월"은 게임 달 번호 → 2년차 가을 교역 제안 `reed_lake_autumn` 거절 → 그 뒤 이웃 사건 없음, 은혜 1 · 사이 none. 늪가 · 너울 일행은 만나지 못함).
+- **신석기를 못 간 주 원인은 확장 콘텐츠 부족** — 확장 ② · ③을 일으키는 이웃 사건이 아직 없다. S2-e(이웃: 넘침 방문 · 엇갈린 이웃 재회 · 늪가 5-B)의 근거.
+- 마을 일 "모두 먹을 것 모으기"(`village_idle`) 28턴 중 10번. 불가의 긴 밤 "불을 크게 피운다" 4번(2년차 봄 · 3 · 4 · 5년차 여름).
+- **식량 흐름**: 겨울마다 끝에 0 근처(2년차 겨울 0 · 3년차 0 · 4년차 39kg · 5년차 0), 여름에 쌓은 식량이 계절당 약 380~560kg 늘어도 겨울을 못 넘김(저장 상한 · 부패). 사망 1(2년차 겨울 굶주림), 인구 34 → 33(sure 100판 p50 25).
+- **거처**: 1년차 5월 바위굴 차지(`empty_cave_claws → claim_now`) 뒤 세이브 `shelter.place = north_cave`인데 `campPlace = river_bend` 그대로 — 땅 위 야영지 표식이 강굽이에 남음(아래 후기 9, 버그로 고침).
+
+## 사용자 후기 요약 (13개)
+1. **명령판 선택지가 잘 안 보인다.** 예전 큰 그림 카드 팝업이 고르는 재미 · 직관성이 좋았다.
+2. 식량만 골라도 큰 버튼이 켜져 **마을 일을 빠뜨리기 쉽다.** 연구 · 식량 · 마을 순으로 이끌어 달라.
+3. **땅 표식이 참고가 안 되고 눈길을 못 끈다.** 가 보지 않은 곳은 안개 · "??"로.
+4. 사소한 사건에도 **대립 구도가 과하다.** 사건 무게별로 디자인을 나누고 큰 위기는 연출을. 초상이 졸라맨 같다.
+5. 이름이 긴 물자(버드나무 껍질)가 든 턴에 **장부 글자가 겹친다** (버그, 아래에서 고침).
+6. "11월을 맞는다" 대신 다른 문구.
+7. **겨울 땅이 하얘져 계절이 확 보여 좋았다.** 더 실감 나는 그림이면 재미가 살 것.
+8. 지도를 끌어 움직여 보고 싶다.
+9. 부족 표식이 불빛뿐이고 **굴로 옮겨도 표식이 그대로**(버그, 아래에서 고침). 사냥대 표식이 글자라 딱딱하다 — 아이콘 + 마우스를 올리면 정보.
+10. 봄 · 여름 · 가을 땅이 너무 어둡다. 봄 꽃분홍 · 여름 녹색 · 가을 갈색.
+11. 인원 배분 막대가 없어졌다.
+12. 인원에 따라 칸 수를 자유롭게.
+13. 5년은 짧다. 10년, 또는 2년차까지 달 턴.
+
+## 이번에 고친 것 (2026-12-08, `src/ui`만)
+- **거처 표식 (후기 9 앞부분)**: 엔진은 거처를 옮겨도 `campPlace`를 바꾸지 않는다(이 세이브: `shelter.place = north_cave`, `campPlace = river_bend`). 야영지를 정하는 곳(표식 · 이름 · 경로 출발점 · `$near` 표식 · 단계 띠 자르기 `stripCrop` · 사건 아치 자르기)을 `src/ui/b/landMarks.ts` `campOf(state)` 하나로 모음 — 거처의 자리가 땅 그림에 있으면 그곳, 없으면 `campPlace`. 시험 `landMarks.test.tsx`(이 세이브 1년차 7월 턴 · 끝 상태 north_cave, year2_cave 굴, 봄 시작 강굽이). 캡처 `docs/design/ui-b/review/g3-camp-*`(세이브 턴 5 · 19, 봄 시작, year2_cave × 세 크기, 스크롤 · 잘림 · 화면 밖 0).
+- **장부 겹침 (후기 5)**: 버드나무 껍질은 게임 달 9(1년차 11월, 갈대호수 첫 만남) 정산에 들어온다. 장부 이름 칸이 44px 고정 · 줄바꿈 없음이라 7자 이름이 값 위로 넘쳤다. 이름 칸 폭을 그 턴의 가장 긴 이름만큼(3~7자, `ledgerNameWidth`, 넘으면 낱말 사이에서 둘째 줄)으로 바꾸자 1366에서 식량 · 장작의 "19일치 562kg"이 변화량과 겹쳐, 남은 값의 작은 kg이 좁으면 아래 줄로 가게 했다. 측정 `src/ui/dev/measure.ts`에 장부 글자 겹침(칸마다 실제 글자 상자, Range)을 더함 — 그 중간 상태에서 1366 food · firewood 값-변화량 겹침을 잡았다. 세 크기 × 둘(이 세이브 턴 9 그대로 · 가장 긴 줄 조합: 턴 26 식량 1,237kg + 버드나무 껍질 + 넓은 장부 강제) 겹침 0 · 스크롤 · 잘림 · 화면 밖 0. 렌더 시험(가장 긴 물자 이름 = 버드나무 껍질 7자 ≤ 한도, 이름 칸 폭, 칸 표식). 캡처 `g3-ledger-willow-*` · `g3-ledger-long-*`.
+- 개발용 주소(개발 모드에서만): `?save=<파일>&at=<턴>`(명령 기록을 다시 넣어 그 턴의 정산판에), `&at=<턴>:plan`(그 턴의 명령 화면), `&goods=<물자>:<수>`(그 정산에 물자 줄을 더함), `&wide=1`(넓은 장부 강제). 물자가 바뀐 턴 찾기 `npx tsx tools/probe/goods-turns.ts <세이브>`.
+- 나머지 후기는 계획을 따로 받는다.
+
+## 턴 표 (`npm run replay -- docs/playtest/s3b-play-y5winter.json`, 턴 끝 · 정산 단계, sure 100판 p50과 나란히)
+
+| 턴 | 때 | 식량 kg (일치) | sure | 장작 kg | sure | 결속 | sure | 인구 | sure | 사망 | 칸 | 연구 | 고른 것 | 사건 선택 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 1년 3월 | 507 (17.8) | 360 (12.6) | 27 | 24 | 55 | 55 | 34 | 34 |  | 0 | - | fish_run_weirs + net_making | fish_glut → more_weirs |
+| 2 | 1년 4월 | 412 (14.4) | 312 (10.9) | 129 | 126 | 55 | 55 | 34 | 34 |  | 0 | grinding_stone | fish_run_weirs + village_idle + research_grinding_stone | first_branch → seed |
+| 3 | 1년 5월 | 421 (14.7) | 368 (12.9) | 249 | 1134 | 55 | 55 | 34 | 34 |  | 0 | grinding_stone | river_gather + find_rock_cave + research_grinding_stone | empty_cave_claws → claim_now |
+| 4 | 1년 6월 | 527 (18.5) | 579 (20.3) | 558 | 1290 | 55 | 55 | 34 | 34 |  | 0 | grinding_stone | river_gather + net_making + research_grinding_stone |  |
+| 5 | 1년 7월 | 631 (22.1) | 678 (23.8) | 851 | 1290 | 57 | 57 | 34 | 34 |  | 1 | - | river_gather + village_idle + research_grinding_stone |  |
+| 6 | 1년 8월 | 722 (25.3) | 834 (29.2) | 950 | 1290 | 57 | 57 | 34 | 34 |  | 1 | stone_spear | river_gather + make_sled + research_stone_spear |  |
+| 7 | 1년 9월 | 1072 (37.6) | 1201 (42.1) | 1047 | 1280 | 57 | 57 | 34 | 34 |  | 1 | stone_spear | acorn_grind + ice_tools + research_stone_spear | mora_proposal → sled |
+| 8 | 1년 10월 | 1077 (37.7) | 1304 (46.0) | 1001 | 1270 | 57 | 57 | 34 | 34 |  | 1 | stone_spear | acorn_grind + village_boost + research_stone_spear |  |
+| 9 | 1년 11월 | 562 (19.7) | 888 (31.1) | 939 | 1256 | 57 | 57 | 34 | 34 |  | 1 | stone_spear | snare_hunt + marsh_scouting + research_stone_spear | reed_lake_first_meeting → gift |
+| 10 | 1년 12월 | 489 (17.1) | 492 (17.4) | 916 | 1157 | 60 | 57 | 34 | 34 |  | 1 | stone_spear | snare_hunt + winter_prep + research_stone_spear | bear_returns → spear_it |
+| 11 | 1년 1월 | 549 (19.3) | 83 (2.9) | 580 | 970 | 65 | 57 | 34 | 34 |  | 2 | - | deer_hunt_snow + village_idle + research_stone_spear | wolves_circle_camp → fires |
+| 12 | 1년 2월 | 281 (9.8) | 0 (0.0) | 305 | 532 | 65 | 53 | 34 | 34 |  | 2 | tent_repair | snare_hunt + village_idle + research_tent_repair |  |
+| 13 | 2년 봄 | 291 (10.2) | 567 (20.2) | 930 | 974 | 67 | 51 | 34 | 34 |  | 3 | - | season_camp_work + village_idle + research_tent_repair | season_fireside → big_fire |
+| 14 | 2년 여름 | 873 (30.2) | 476 (16.8) | 1038 | 1292 | 69 | 57 | 34 | 34 |  | 4 | - | waterside_camp + village_idle + research_sled |  |
+| 15 | 2년 가을 | 361 (12.5) | 155 (5.5) | 902 | 1268 | 68 | 55 | 34 | 34 |  | 4 | grain_meadow | acorn_grind + village_idle + research_grain_meadow | reed_lake_autumn → decline |
+| 16 | 2년 겨울 | 0 (0.0) | 0 (0.0) | 186 | 135 | 57 | 32 | 33 | 30 | 1 | 5 | - | bison_drive + village_ration + research_grain_meadow |  |
+| 17 | 3년 봄 | 57 (2.0) | 602 (24.4) | 419 | 572 | 51 | 16 | 33 | 26 |  | 5 | cave_fortify | far_hunt + village_idle + research_cave_fortify | mourning → rite |
+| 18 | 3년 여름 | 964 (33.6) | 705 (30.0) | 1014 | 1292 | 57 | 27 | 33 | 27 |  | 6 | - | waterside_camp + trial_meadow_watch + research_cave_fortify | season_fireside → big_fire |
+| 19 | 3년 가을 | 569 (19.8) | 453 (18.1) | 921 | 1268 | 57 | 34 | 33 | 27 |  | 6 | farm_tools | acorn_grind + village_idle + research_farm_tools |  |
+| 20 | 3년 겨울 | 0 (0.0) | 0 (0.0) | 275 | 185 | 53 | 32 | 33 | 26 |  | 7 | - | far_hunt + village_ration + research_farm_tools |  |
+| 21 | 4년 봄 | 246 (8.6) | 838 (35.7) | 731 | 646 | 51 | 27 | 33 | 26 |  | 7 | first_harvest | trial_sowing + village_boost + research_first_harvest |  |
+| 22 | 4년 여름 | 633 (22.0) | 930 (39.5) | 661 | 1292 | 57 | 37 | 33 | 26 |  | 8 | - | waterside_camp + village_boost + research_first_harvest | season_fireside → big_fire |
+| 23 | 4년 가을 | 533 (18.6) | 502 (20.5) | 637 | 1268 | 51 | 44 | 33 | 26 |  | 8 | pit_house | acorn_grind + village_ration + research_pit_house |  |
+| 24 | 4년 겨울 | 39 (1.4) | 0 (0.0) | 136 | 199 | 45 | 42 | 33 | 26 |  | 8 | pit_house | bison_drive + village_ration + research_pit_house |  |
+| 25 | 5년 봄 | 471 (16.4) | 944 (42.5) | 679 | 706 | 47 | 37 | 33 | 26 |  | 8 | pit_house | trial_sowing + trial_meadow_watch + research_pit_house |  |
+| 26 | 5년 여름 | 1237 (42.5) | 1229 (50.9) | 771 | 1286 | 57 | 46 | 33 | 26 |  | 9 | - | waterside_camp + trial_meadow_watch + research_pit_house | season_fireside → big_fire |
+| 27 | 5년 가을 | 1129 (38.2) | 750 (31.5) | 676 | 1243 | 51 | 53 | 33 | 26 |  | 9 | village | acorn_grind + village_ration + research_village |  |
+| 28 | 5년 겨울 | 0 (0.0) | 190 (8.9) | 175 | 239 | 52 | 50 | 33 | 25 |  | 10 | - | bison_drive + village_idle + research_village |  |

@@ -1,6 +1,6 @@
 // 땅 위 표식 연결표 (S3-B-b, docs/plan/s3-ui-b.md §5). UI 쪽 데이터 — 엔진 · 콘텐츠는 바꾸지 않는다.
 // 장소 id는 엔진의 장소 id 그대로(ch1 world.ts). `@`로 시작하는 것은 땅 그림 위의 닻(장소가 아닌 점),
-// `$camp`는 지금 야영지(state.campPlace — 시작 river_bend, 굴로 옮기면 north_cave).
+// `$camp`는 지금 야영지(campOf: 거처의 자리 shelter.place, 없으면 state.campPlace — 시작 river_bend, 굴로 옮기면 north_cave).
 // 좌표는 땅 그림 좌표계 1600×1000 (tools/land/genLand.ts와 맞춤).
 // 자리는 상황 화면의 안전 영역(상단 띠 · 왼쪽 기둥 · 오른쪽 명령판을 뺀 곳, src/ui/b/layout.ts)에 들어오게 정했다(S3-B-c-1):
 // 1366×650에서 표식 가운데는 땅 x 534~965 · y 226~779. 시험 src/ui/b/layout.test.ts가 두 화면 크기에서 확인한다.
@@ -140,17 +140,27 @@ export interface LandMark {
   edge: boolean;
 }
 
+/**
+ * 지금 야영지(사는 곳): 거처의 자리(shelter.place)가 땅 그림에 있으면 그곳, 없으면 state.campPlace.
+ * 엔진은 거처를 옮겨도(바위굴 차지) campPlace를 바꾸지 않는다 — 표식 · 이름 · 경로 출발점 · 단계 띠 자르기 모두 이 함수로 (2026-12-08 후기 9)
+ */
+export function campOf(state: GameState): Id {
+  const p = state.shelter.place;
+  return p && LAND_POINTS[p] ? p : state.campPlace;
+}
+
 /** 자리 → 좌표 ($camp는 야영지, $near는 야영지 가까이) */
 export function pointOf(state: GameState, at: string): Pt {
-  if (at === '$near') return CAMP_NEAR[state.campPlace] ?? CAMP_NEAR.river_bend!;
-  const id = at === '$camp' ? state.campPlace : at;
-  return LAND_POINTS[id] ?? LAND_POINTS[state.campPlace] ?? LAND_POINTS.river_bend!;
+  const camp = campOf(state);
+  if (at === '$near') return CAMP_NEAR[camp] ?? CAMP_NEAR.river_bend!;
+  const id = at === '$camp' ? camp : at;
+  return LAND_POINTS[id] ?? LAND_POINTS[camp] ?? LAND_POINTS.river_bend!;
 }
 
 function placeKeyOf(state: GameState, at: string): string {
   if (at === '@river') return 'ui.land.river';
-  if (at.startsWith('@')) return `place.${state.campPlace}`;
-  return `place.${at === '$camp' || at === '$near' ? state.campPlace : at}`;
+  if (at.startsWith('@')) return `place.${campOf(state)}`;
+  return `place.${at === '$camp' || at === '$near' ? campOf(state) : at}`;
 }
 
 /** 같은 자리 표식끼리 세로 간격 (원 44 + 글 한 줄이 1366×650에서 겹치지 않는 값) */
@@ -180,7 +190,7 @@ export function landMarks(state: GameState, newsKeys: readonly string[]): LandMa
     const key = `${p.x},${p.y}`;
     const n = perPoint.get(key) ?? 0;
     perPoint.set(key, n + 1);
-    const atId = spec.at === '$camp' || spec.at === '$near' ? state.campPlace : spec.at;
+    const atId = spec.at === '$camp' || spec.at === '$near' ? campOf(state) : spec.at;
     out.push({
       id,
       at: atId,

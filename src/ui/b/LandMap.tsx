@@ -9,7 +9,7 @@ import type { LandId } from '../../assets/sceneIds';
 import type { GameState } from '../../engine';
 import { useT } from '../i18n';
 import { FaceIcon } from './icons';
-import { CAMP_NAME_DY, EDGE_PLACES, LAND_H, LAND_W, PARTY_DY, PARTY_EDGE_DX, REGION_LABELS, pointOf, type LandMark } from './landMarks';
+import { CAMP_NAME_DY, EDGE_PLACES, LAND_H, LAND_W, PARTY_DY, PARTY_EDGE_DX, REGION_LABELS, campOf, pointOf, type LandMark } from './landMarks';
 import { placeMarks } from './placeMarks';
 import m from './land.module.css';
 
@@ -94,7 +94,7 @@ export function LandMap({ state, season, marks = [], route, party, dim = false, 
   const target = route && route !== '$camp' ? pointOf(state, route) : null;
   const campFocus = route === '$camp';
   const s = seasonOf(season);
-  const campName = tr.t(`ui.land.camp.${landManifest[`map.camp.${shelter}` as LandId] ? shelter : 'tent'}`, { place: tr.t(`place.${state.campPlace}`) });
+  const campName = tr.t(`ui.land.camp.${landManifest[`map.camp.${shelter}` as LandId] ? shelter : 'tent'}`, { place: tr.t(`place.${campOf(state)}`) });
   // 표식 자리 잡기 (세 화면 크기에서 패널 사이 · 서로 · 야영지와 겹치지 않게, 겹치는 땅 이름은 숨김 — placeMarks.ts)
   // 진행 중 무리 글의 자리 (도착점 위, 야영지 둘레 일이면 야영지 위)
   const partyAt = party ? (target ? { x: target.x + (route && EDGE_PLACES.has(route) ? PARTY_EDGE_DX : 0), y: target.y + PARTY_DY } : { x: camp.x, y: camp.y - 96 }) : null;

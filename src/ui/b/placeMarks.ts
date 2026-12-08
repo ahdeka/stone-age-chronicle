@@ -6,7 +6,7 @@
 // 화면 크기마다 글자 px는 같고 땅만 커지므로, 세 크기를 모두 재 본다(시험 layout.test.ts가 같은 함수를 쓴다).
 
 import type { GameState } from '../../engine';
-import { CAMP_NAME_DY, REGION_LABELS, pointOf, type LandMark, type Pt } from './landMarks';
+import { CAMP_NAME_DY, REGION_LABELS, campOf, pointOf, type LandMark, type Pt } from './landMarks';
 import { SCREEN_SIZES, campNameWidth, landToScreen, markBoxes, overlaps, regionWidth, safeArea, type Rect } from './layout';
 
 /** 야영지 그림이 차지하는 곳 (땅 단위, 야영지 자리 기준 왼쪽 · 오른쪽 · 위 · 아래). 표식이 천막 · 굴 위에 앉지 않게 */
@@ -78,7 +78,7 @@ export function placeMarks(state: GameState, marks: readonly LandMark[], tagOf: 
   const out: LandMark[] = [];
   for (const m of order) {
     const tag = tagOf(m);
-    const base = pointOf(state, m.at === state.campPlace ? '$camp' : m.at);
+    const base = pointOf(state, m.at === campOf(state) ? '$camp' : m.at);
     const tries: Pt[] = [{ x: m.x, y: m.y }, ...NUDGE.map((d) => ({ x: base.x + d.x, y: base.y + d.y }))];
     // 겹침 수 (안전 영역 밖은 크게): 0인 첫 후보, 없으면 가장 적은 후보
     const cost = (p: Pt) =>
