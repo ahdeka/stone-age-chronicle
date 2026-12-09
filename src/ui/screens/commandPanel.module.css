@@ -18,9 +18,9 @@
   flex-direction: column;
 }
 
-.wrap:is([data-fit='1'], [data-fit='2'], [data-fit='3']) .f1,
-.wrap:is([data-fit='2'], [data-fit='3']) .f2,
-.wrap[data-fit='3'] .row:not([aria-pressed='true']) .k3 {
+/* S3-C-1-1 요약판: 1 = 연구를 이끄는 사람 줄(.f1), 2 = 끝 예상 · 식량 머리 줄의 둘째 줄부터(.f2). 멈춤 경고 · 큰 버튼은 줄이지 않는다 */
+.wrap:is([data-fit='1'], [data-fit='2']) .f1,
+.wrap[data-fit='2'] .f2 {
   display: none;
 }
 
@@ -406,4 +406,48 @@
     padding-top: 6px;
     margin-top: 4px;
   }
+}
+
+/* ── 요약판 (S3-C-1-1) ── */
+.todo {
+  color: var(--warn-soft);
+  font-weight: 400;
+}
+
+.sub {
+  margin: 0;
+  padding: 0 10px 6px 46px;
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+.sec > .lost,
+.sec > .note,
+.sec > .noteWrap {
+  padding: 0 10px 6px 46px;
+}
+
+/* 카드 판 조언 줄의 말 (한 줄, 넘치면 말줄임 + 마우스 풍선에 전문) */
+.adviceText {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.adviceText b {
+  font-family: var(--font-title);
+  color: var(--text);
+}
+
+/* 연구 카드 그림: 땅 띠 위 가운데 마름모 */
+.artIcon {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text);
 }

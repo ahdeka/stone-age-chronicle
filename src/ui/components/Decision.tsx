@@ -36,6 +36,7 @@ import {
   optionBackers,
   personRole,
   band,
+  resolveSceneSpec,
   ageYears,
   type Person,
   type ProbeResult,
@@ -50,6 +51,7 @@ import {
   type Hint,
   type PolicySlot,
   type Effect,
+  type SceneSpec,
 } from '../../engine';
 import type { Translator } from '../../i18n';
 import { dateText, lineText, personText, personTitledText, stepLabel } from '../format';
@@ -104,6 +106,8 @@ export interface Choice {
   backers?: EventPerson[];
   /** 이 선택지가 세우는 사람 (사건 선택지의 actor 슬롯 — 계승 후보, S3-B-e-2). 이름 없는 후보는 나이대 공통 실루엣 */
   candidate?: EventPerson;
+  /** 카드 그림 (전략 데이터의 scene을 지금 장소 · 날씨로 채움, S3-C 카드 판). 새 그림은 만들지 않는다 */
+  scene?: SceneSpec;
   /** 이 선택지가 주는 연구 몫의 출처 한 줄 (첫 갈래: "아샤가 이미 알던 것 · 갈돌 1/3", S3-B-e-2) */
   gift?: string;
 }
@@ -146,8 +150,10 @@ export interface PlanModel {
   growthMeta: (foodId: string | undefined, growthId: string) => { meta: string; blocked?: string; kg?: number; extra?: string[] };
   /** 발전 나무 보기 (카드의 칸, 균형 규칙 한 줄, 숨은 칸 수) */
   tech: TechView;
-  /** 처음부터 골라 둘 카드 (이어지는 공사) */
+  /** 처음부터 골라 둘 카드 (이어지는 공사) — S3-C-1-1부터 명령판은 미리 고르지 않는다(훑기 시험만 씀, C-1-2에서 지움) */
   initial: string[];
+  /** 이어 짓는 공사 카드 ("짓는 중" 이름표와 카드 판 첫 포커스만, 미리 고르지 않음 — S3-C-1-1) */
+  going?: string;
   /** ⓪ 연구 (S1-c) */
   research: ResearchModel;
   /** 고른 카드 기준 연구 한 줄과 이끄는 사람 줄 (멈추면 warn) */
@@ -213,6 +219,8 @@ export interface ResearchStatus {
   text: string;
   leader?: string;
   warn?: boolean;
+  /** 멈춤 까닭 (엔진 연구 미리 보기의 stop.reason: season · cost · crew · person · none · done · rest). 턴 시작 확인 상태에 씀 (S3-C) */
+  stop?: string;
 }
 
 export interface DecisionModel {
@@ -481,14 +489,14 @@ function researchStatus(tr: Translator, def: ChapterDefinition, s: GameState, id
     return { text: tr.t('ui.plan.research.unsettled') };
   }
   const stop = r.stop;
-  if (stop?.reason === 'none' || stop?.reason === 'done') return { text: tr.t(`ui.plan.research.none.${kind}`), warn: true };
-  if (stop?.reason === 'rest') return { text: tr.t('ui.plan.research.restLine') };
+  if (stop?.reason === 'none' || stop?.reason === 'done') return { text: tr.t(`ui.plan.research.none.${kind}`), warn: true, stop: stop.reason };
+  if (stop?.reason === 'rest') return { text: tr.t('ui.plan.research.restLine'), stop: 'rest' };
   if (stop) {
     const cell = cellName(tr, stop.cell);
-    if (stop.reason === 'season') return { text: tr.t('ui.plan.research.stop.season', { cell }), warn: true };
+    if (stop.reason === 'season') return { text: tr.t('ui.plan.research.stop.season', { cell }), warn: true, stop: 'season' };
     if (stop.reason === 'cost') {
       const v = techView(def, s).cells.find((c) => c.id === stop.cell);
-      return { text: tr.t('ui.plan.research.stop.cost', { cell, short: v ? shortageText(tr, v) : '' }), warn: true };
+      return { text: tr.t('ui.plan.research.stop.cost', { cell, short: v ? shortageText(tr, v) : '' }), warn: true, stop: 'cost' };
     }
     if (stop.reason === 'crew') return { text: tr.t('ui.plan.research.stop.crew', { n: stop.n }), warn: true };
     const name = personName(tr, s, stop.person);
@@ -646,6 +654,7 @@ function policyModel(tr: Translator, def: ChapterDefinition, s: GameState): Deci
       ...((p.slot === 'food' || p.slot === 'major') && policyDurable(def, p.id) ? { durable: true } : {}),
       hint: cand.hint,
       group: p.slot,
+      scene: resolveSceneSpec(def, s, p.scene, cand.place ?? p.place ?? s.campPlace, s.work.weather[0] ?? ''),
     };
   });
   // 이어지는 공사는 처음부터 골라 둔다 (여러 달짜리 공사를 매달 다시 찾지 않게, §6.4.1.4). 없으면 "아무것도 하지 않음"
@@ -703,6 +712,7 @@ function policyModel(tr: Translator, def: ChapterDefinition, s: GameState): Deci
       },
       turnKind: s.work.turn.kind,
       initial: initialVillage ? [initialVillage] : [],
+      ...(going ? { going: going.uid } : {}),
       research: researchModel(tr, def, s, tech),
       researchStatus: (ids) => {
         const food = ids.find((id) => slotOf(id) === 'food' || slotOf(id) === 'major') ?? firstFood;

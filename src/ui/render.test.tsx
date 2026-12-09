@@ -5,7 +5,8 @@ import { renderToString } from 'react-dom/server';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { chapters, commonStrings } from '../data/registry';
-import { applyCommand, availableOptions, createGame, reduce, seasonsLeft, type GameState } from '../engine';
+import { applyCommand, availableOptions, band, createGame, laborUnits, reduce, seasonsLeft, workingAdults, type GameState } from '../engine';
+import { ailingAdults, laborView } from './b/LaborBar';
 import { ledgerRows } from './ledger';
 import { HOWTO_LINES, HowToPlayDialog } from './components/HowToPlay';
 import { createTranslator } from '../i18n';
@@ -51,10 +52,16 @@ const board = (s: GameState) => html(withTree(<SettlementBoard def={ch1} state={
 /** 상단 띠 부분만 */
 const bandOf = (h: string) => /<header[^>]*data-band="[^"]+"[\s\S]*?<\/header>/.exec(h)?.[0] ?? '';
 
-/** 명령판 (S3-B-c-2): open 칸을 펼치고 picked를 고른 상태. 줄임 단계 0 (서버 렌더는 재지 않는다) */
-function panel(s: GameState, open?: string, picked?: string[]): string {
+/** 명령판 (S3-C-1-1: 요약판 + 카드 판): open 칸의 카드 판을 열고 picked를 고른 상태. 줄임 단계 0 (서버 렌더는 재지 않는다) */
+function panel(s: GameState, open?: string, picked?: string[], research?: boolean): string {
   const model = decisionModel(tr, ch1, s)!;
-  return html(withTree(<CommandPanel def={ch1} state={s} model={model} send={noop} {...(open ? { initialOpen: open } : {})} {...(picked ? { initialPicked: picked } : {})} />));
+  return html(withTree(<CommandPanel def={ch1} state={s} model={model} send={noop} {...(open ? { initialStep: open } : {})} {...(picked ? { initialPicked: picked } : {})} {...(research !== undefined ? { initialResearchConfirmed: research } : {})} />));
+}
+
+/** 요약판 큰 버튼 (제목 · 아래 줄 · 다음 할 일 data-go) */
+function goOf(h: string): { title: string; sub: string; go: string } {
+  const m = /<button[^>]*data-go="([^"]+)"[^>]*>[\s\S]*?<span class="[^"]*bigTitle[^"]*">([^<]*)<\/span>(?:<span class="[^"]*bigSub[^"]*">([^<]*)<\/span>)?/.exec(h);
+  return { go: m?.[1] ?? '', title: m?.[2] ?? '', sub: m?.[3] ?? '' };
 }
 
 /** 명령판 마을 일 칸 (첫 식량 줄을 고른 상태, 예전 전략 팝업 ②단계) */
@@ -152,9 +159,11 @@ describe('화면', () => {
     expect(h).toMatch(/\d년차 가을까지 · 남은 계절 \d+/);
     expect(h).toContain('잿빛강 사람들 34명이 첫 겨울을 앞두고 있었다');
     expect(h).toContain('1년차 11월');
-    // 명령판 (S3-B-c-2): 고르기는 팝업이 아니라 오른쪽 명령판, 큰 버튼은 "한 달을 보낸다"
+    // 요약판 (S3-C-1-1): 고르기는 카드 판, 처음에는 닫힌 채 — 큰 버튼이 다음 할 일("연구를 고른다" · "식량을 고른다")과 명령 n/3
     expect(h).toContain('이번 달의 명령');
-    expect(h).toContain('한 달을 보낸다');
+    expect(h).toMatch(/(연구|식량)을 고른다/);
+    expect(h).toMatch(/명령 \d\/3/);
+    expect(h).not.toContain('data-cards=');
     expect(h).not.toContain('전략 정하기');
     // 소식 아래 위험 · 기회 줄 (예전 팝업 머리 칩): 상황 글 안에 글 한 줄로
     expect(h).toContain('순록 떼 15일 안에 지나감');
@@ -165,55 +174,136 @@ describe('화면', () => {
     expect(h).not.toContain('⟨');
   });
 
-  it('명령판 (S3-B-c-2): 칸 셋, 위험 단서 전체 문장, 권하는 조언자 메달과 고른 줄의 말, 대가, 투입 인원', () => {
+  it('카드 판 (S3-C-1-1): 닫힌 채 시작 · 식량 카드 — 그림 · 위험 단서 전체 문장 · 두 칸을 씀 · 저절로 고르지 않음 · 조언 줄 · 큰 일은 마을 일을 건너뜀', () => {
     const s0 = newGame('ui');
     const p0 = sheet(s0);
-    // 칸 셋: 연구 · 식량 · 마을 일 (PlanModel.sections에서), 한 칸만 펼친다
+    // 닫힌 채 시작 (Q1): 칸 줄 셋, 카드 판 없음, 열린 칸 없음
     expect(p0).toContain('이번 달의 명령');
     for (const id of ['research', 'food', 'village']) expect(p0).toContain(`data-section="${id}"`);
-    expect((p0.match(/aria-expanded="true"/g) ?? []).length).toBe(1);
-    expect(p0).toContain('한 달을 보낸다');
-    expect(p0).toContain('식량을 먼저 고른다');
-    // 식량 칸: 줄마다 위험 단서 전체 문장, 큰 일은 "두 칸을 씀"
-    const h1 = step1(s0);
+    expect(p0).not.toContain('aria-expanded="true"');
+    expect(p0).not.toContain('data-cards=');
+    expect(p0).toContain('아직 고르지 않음');
+    const h1 = panel(s0, 'food', []);
+    expect(h1).toContain('data-cards="food"');
+    expect(h1).toContain('aria-expanded="true"');
     expect(h1).toMatch(/거의 확실하다|해볼 만하다|위험해 보인다|결과를 알 수 없다/);
     expect(h1).toContain('두 칸을 씀');
-    expect(h1).not.toContain('발전하지 않는다');
-    // 큰 일을 고르면: 자세히(사람 수 · 대가 · 한 줄 설명) + 권하는 조언자(로칸)의 말, 마을 일 칸은 잠김
+    // 카드마다 장면 그림 (SVG — 전략 데이터의 scene, 새 그림 없음)
+    const n = (h1.match(/data-card="/g) ?? []).length;
+    expect(n).toBeGreaterThanOrEqual(3);
+    expect(n).toBeLessThanOrEqual(5);
+    expect((h1.match(/data-card="[^"]*"[^>]*><span[^>]*><svg/g) ?? []).length).toBe(n);
+    // 고른 카드 없음: 첫 카드도 눌려 있지 않다 (저절로 고르지 않음)
+    expect(h1).not.toMatch(/aria-pressed="true"[^>]*data-card=/);
+    // 큰 일을 고르면: 권하는 조언자(로칸)의 말이 조언 줄에, 마을 일 칸은 "큰 일이 두 칸을 쓴다"(건너뜀), 보낼 수 있다
     const model = decisionModel(tr, ch1, s0)!;
     const big = model.choices.find((c) => c.policyId === 'reindeer_big_hunt')!;
     expect(model.plan!.backers.get(big.id)?.map((b) => b.personId)).toContain('rokan');
-    const h = panel(s0, 'food', [big.id]);
-    expect(h).toContain('순록 떼를 놓치면 겨울을 못 넘깁니다');
-    // 남는 사람은 일할 사람만 센다: 줄어든 숫자가 마을이 빈다는 뜻으로 읽히지 않게 "족장과 노인은 따로" (R2-b-2)
+    const h = panel(s0, 'food', [big.id], true);
+    expect(h).toMatch(/aria-pressed="true"[^>]*data-card="[^"]*"[^>]*data-row="reindeer_big_hunt"/);
+    expect(h).toMatch(/data-advice=""[\s\S]*순록 떼를 놓치면 겨울을 못 넘깁니다/);
+    // 사람 수 줄(보조 수치) · 한 줄 설명, 대가 · 긴 설명은 마우스 풍선 · 화면 읽기로
     expect(h).toMatch(/나가는 사람 14명 · 남는 사람 \d+명 · 족장과 노인은 따로 · 이끄는 사람 로칸/);
     expect(h).toContain('그동안 마을이 비고');
     expect(h).toContain(tr.t('policy.reindeer_big_hunt.brief'));
     expect(h).toContain('큰 일이 두 칸을 쓴다');
-    // 보낼 수 있다: 큰 버튼 아래 "11월 · 명령 셋 확정"
-    expect(h).toContain('11월 · 명령 셋 확정');
+    expect(h).toMatch(/data-section="village" data-step-state="skipped"/);
+    expect(goOf(h)).toMatchObject({ go: 'send', title: '한 달을 보낸다', sub: '11월 · 명령 셋 확정' });
+    expect(h).toMatch(/data-labor="set"/);
     expect(h).not.toContain('⟨');
   });
 
-  it('전략 팝업 ②단계: 고른 식량 한 줄, 일손 막대(마을 일 · 연구), 마을 일 카드와 "아무것도 하지 않음"', () => {
+  it('요약판 · 큰 버튼 (S3-C-1-1): 다음 할 일 · 명령 n/3, 1년차 3월은 연구를 건너뜀, "모두 먹을 것 모으기"도 고르기 전에는 확인 안 됨', () => {
     const s = springGame('ui-step2');
     const model = decisionModel(tr, ch1, s)!;
     const food = model.choices.find((c) => c.group === 'food')!;
-    const picked = [food.id];
-    const h = panel(s, 'village', [...picked, ...model.plan!.initial]);
-    expect(h).toContain(food.title);
-    expect(h).toContain('바꾸기');
-    expect(h).toContain('마을 일');
-    expect(h).toContain('모두 먹을 것 모으기');
-    expect(h).toMatch(/마을 일 \d+명/);
-    expect(h).toMatch(/연구 \d+명/);
-    // 1년차 3월: 연구는 없다 (첫 달은 살아남기, S1-c)
-    expect(h).toContain('첫 달은 살아남기');
-    // 마을 일 카드는 실제 효과 ("아무것도 하지 않음" 대비 kg 없음)
-    expect(h).toContain('마을 수확 +10%');
-    expect(h).not.toContain('식량 약 −');
-    expect(h).not.toContain('⟨');
+    const idle = model.choices.find((c) => c.idle)!;
+    // 아무것도 안 고름: 연구 잠김(첫 달은 살아남기)은 건너뛰고 "식량을 고른다" · 명령 1/3, 인원 막대 "아직 정하지 않음"
+    const h0 = panel(s);
+    expect(goOf(h0)).toMatchObject({ go: 'food', title: '식량을 고른다', sub: '명령 1/3' });
+    expect(h0).toMatch(/첫 달은 살아남기[\s\S]*다음 달부터 연구 목표를 정한다/);
+    expect(h0).toMatch(/data-section="research" data-step-state="skipped"/);
+    expect(h0).toMatch(/data-labor="unset"[\s\S]*아직 정하지 않음 \d+/);
+    // 식량만: 마을 일은 "아직 고르지 않음", 큰 버튼 "마을 일을 고른다" · 명령 2/3, 막대는 식량 몫 + "마을 일 아직 안 고름"
+    const h1 = panel(s, undefined, [food.id]);
+    expect(goOf(h1)).toMatchObject({ go: 'village', title: '마을 일을 고른다', sub: '명령 2/3' });
+    expect(h1).toMatch(/data-section="village" data-step-state="todo"/);
+    expect(h1).toMatch(/data-labor="food"[\s\S]*식량 [1-9]\d*[\s\S]*마을 일 아직 안 고름/);
+    // 마을 일 카드 판: "모두 먹을 것 모으기"도 고르기 전에는 눌려 있지 않다, 실제 효과 줄
+    const hv = panel(s, 'village', [food.id]);
+    expect(hv).toContain('모두 먹을 것 모으기');
+    expect(hv).not.toMatch(/aria-pressed="true"[^>]*data-card=/);
+    expect(hv).toContain('마을 수확 +10%');
+    expect(hv).not.toContain('식량 약 −');
+    // 셋 다: 보낸다, 막대 넷, 끝 예상
+    const h2 = panel(s, undefined, [food.id, idle.id]);
+    expect(goOf(h2)).toMatchObject({ go: 'send', title: '한 달을 보낸다', sub: '3월 · 명령 셋 확정' });
+    expect(h2).toMatch(/data-labor="set"[\s\S]*식량 \d+ · 마을 일 \d+ · 연구 \d+ · 남는 사람 \d+/);
+    expect(h2).toMatch(/달 끝 예상 · 식량 약 \d+일치/);
+    expect(h2).toContain('바꾸기');
+    expect(h2).not.toContain('⟨');
   });
+
+  it('연구 칸 시작 상태 (Q2): 이어 감이면 확인된 채 "식량을 고른다", 목표 없음 · 쉰다면 "연구를 고른다"', () => {
+    const s = toFirstSeason();
+    s.research = { carry: 0, target: 'stone_spear' };
+    s.work.candidates = generateCandidates(ch1, s);
+    const going = panel(s);
+    expect(going).toMatch(/data-section="research" data-step-state="done"/);
+    expect(going).toMatch(/이어 감 · 돌창 손질 \d+%/);
+    expect(goOf(going)).toMatchObject({ go: 'food', title: '식량을 고른다', sub: '명령 1/3' });
+    // 카드 판 연구 칸: 이어 가는 칸이 눌려 있다 (첫 포커스 자리)
+    expect(panel(s, 'research')).toMatch(/aria-pressed="true"[^>]*data-card="stone_spear"/);
+    for (const target of [undefined, 'rest'] as const) {
+      const v = structuredClone(s);
+      if (target) v.research.target = target;
+      else delete v.research.target;
+      v.work.candidates = generateCandidates(ch1, v);
+      const h = panel(v);
+      expect(h, String(target)).toMatch(/data-section="research" data-step-state="todo"/);
+      expect(goOf(h), String(target)).toMatchObject({ go: 'research', title: '연구를 고른다', sub: '명령 0/3' });
+      // 쉰다 카드도 직접 골라야 한다: 지금 목표여도 눌려 있지 않다
+      expect(panel(v, 'research'), String(target)).not.toMatch(/aria-pressed="true"[^>]*data-card=/);
+    }
+  });
+
+  it('인원 막대 (S3-C-1-1, §2): 합 = 일할 사람, 아픈 · 다친 어른은 합에 넣지 않고 따로, 큰 일은 그것 하나로', () => {
+    const s = toFirstSeason();
+    const model = decisionModel(tr, ch1, s)!;
+    const plan = model.plan!;
+    const base = plan.labor([]);
+    const b0 = { total: base.total, helpers: base.helpers, ailing: 0 };
+    const food = model.choices.find((c) => c.group === 'food')!;
+    const idle = model.choices.find((c) => c.idle)!;
+    const job = model.choices.find((c) => c.group === 'village' && !c.idle && !plan.growthMeta(food.id, c.id).blocked) ?? idle;
+    const sum = (l: { food: number; job: number; research: number; village: number }) => l.food + l.job + l.research + l.village;
+    expect(laborView(plan.labor, {}, b0).labor).toBeUndefined();
+    const only = laborView(plan.labor, { food: food.id, idle: idle.id }, b0);
+    expect(only.jobUnset).toBe(true);
+    expect(only.labor!.food).toBeGreaterThan(0);
+    expect(sum(only.labor!)).toBe(workingAdults(ch1, s));
+    const both = laborView(plan.labor, { food: food.id, village: job.id, idle: idle.id }, b0);
+    expect(both.jobUnset).toBe(false);
+    expect(sum(both.labor!)).toBe(workingAdults(ch1, s));
+    const s0 = newGame('ui');
+    const m0 = decisionModel(tr, ch1, s0)!;
+    const big = m0.choices.find((c) => c.policyId === 'reindeer_big_hunt')!;
+    const mb = laborView(m0.plan!.labor, { major: big.id }, { total: workingAdults(ch1, s0), helpers: 0, ailing: 0 });
+    expect(sum(mb.labor!)).toBe(workingAdults(ch1, s0));
+    expect(mb.labor!.food).toBeGreaterThan(0);
+    // 아픈 · 다친 어른: 일할 사람에서 빠지고 막대 끝 빗금 칸 · "따로" 줄
+    expect(ailingAdults(ch1, s)).toBe(0);
+    expect(panel(s)).not.toContain('data-part="ailing"');
+    const sick = structuredClone(s);
+    const worker = Object.values(sick.people).find((p) => p.alive && !p.isChief && !p.advisor && laborUnits(ch1, sick, p) > 0 && band(ch1, sick, p) === 'adult')!;
+    worker.ailments = [{ kind: 'fracture', severity: 1, healsAt: sick.month + 3 }];
+    expect(ailingAdults(ch1, sick)).toBe(1);
+    expect(workingAdults(ch1, sick)).toBe(workingAdults(ch1, s) - 1);
+    const hs = panel(sick);
+    expect(hs).toContain('data-part="ailing"');
+    expect(hs).toContain('따로 · 아픈 · 다친 1');
+  });
+
 
   it('발전 나무 탭 (S3-B-g-1): 1년차는 12칸 전체 · 마름모 · 달 눈금 · 갈래 끝 · 준비 중 · 잠김 까닭 · 연구 목표 칸, 겹쳐 뜨는 판 아님', () => {
     const s = springGame('ui-tree1');
@@ -427,6 +517,9 @@ describe('화면', () => {
       const p = sheet(s);
       expect(p).toContain('돌창 손질이 켜졌다 · 다음 연구 목표를 고른다');
       expect(p).toContain('연구 목표 없음 · 이번 계절 연구는 멈춘다');
+      // 목표 칸이 켜진 다음 턴은 연구를 다시 고른다 (Q2): 큰 버튼 "연구를 고른다", 알림은 요약판 연구 줄 아래
+      expect(goOf(p)).toMatchObject({ go: 'research', title: '연구를 고른다' });
+      expect(p).toMatch(/data-unpicked="">돌창 손질이 켜졌다/);
     }
   });
 
@@ -651,16 +744,17 @@ describe('화면', () => {
     expect(h).toContain('긴 겨울을 넘겼다');
     expect(h).not.toContain('⟨');
     const p = sheet(s) + step1(s) + panel(s, 'research');
-    expect(p).toContain('첫 달은 살아남기 · 다음 달부터 연구 목표를 정한다');
+    expect(p).toMatch(/첫 달은 살아남기[\s\S]*다음 달부터 연구 목표를 정한다/);
     expect(p).toContain('봄 물고기 떼 잡기');
     expect(p).toContain('거의 확실하다');
     // 1년차 달 턴 (S3-B-c-2): 상단 띠 날짜, 명령판 "이번 달의 명령" · "한 달을 보낸다"
     expect(h).toContain('1년차 · 봄 · 3월');
     expect(p).toContain('이번 달의 명령');
-    expect(p).toContain('한 달을 보낸다');
+    expect(p).toContain('식량을 고른다');
     const model = decisionModel(tr, ch1, s)!;
     const fish = model.choices.find((c) => c.group === 'food')!;
     const ready = panel(s, 'food', [fish.id, ...model.plan!.initial]);
+    expect(ready).toContain('한 달을 보낸다');
     expect(ready).toContain('3월 · 명령 셋 확정');
     expect(ready).toMatch(/달 끝 예상 · 식량 약 \d+일치/);
     expect(p).not.toContain('⟨');

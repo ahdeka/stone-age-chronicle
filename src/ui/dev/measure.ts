@@ -15,6 +15,8 @@
 //   선택지 버튼 수와 화면 안에 다 보이는 수, 확정 버튼이 보이는가, 본문 한 줄 폭(em)
 // - tree (S3-B-g-1, 발전 나무 탭): 줄임 단계(판 · 칸 자세히), 칸 수와 화면 · 판 안에 다 보이는 칸 수, 칸 자세히 넘침(px),
 //   연구 목표로 단추 · 연구 목표 칸이 보이는가
+// - cards (S3-C-1-1, 카드 판이 열렸을 때): 칸 · 카드 수 · 판 안에 다 보이는 카드 · 카드 안 넘침(px 합) · 카드 줄 넘침 · 줄임 단계 · 조언 줄 보임,
+//   요약판 큰 버튼이 화면 안에 보이는가, 그림 높이(px)
 // - board (S3-B-f, 정산판): 줄임 단계, 있었던 일 · 장부 · 사람 칸 넘침(px, 안쪽 스크롤), 펼친 장부 줄, 큰 버튼이 화면 안에 보이는가
 
 export interface Measure {
@@ -35,6 +37,7 @@ export interface Measure {
   board?: { fit: string; ledgerFit: number; wide: boolean; happenedOver: number; ledgerOver: number; peopleOver: number; open: string[]; nextShown: boolean; overlap: string[] };
   /** 사람들 탭 조언자 말 칸 (S3-B-g-2 뒤): 칸마다 폭(em = 한 줄에 들어가는 한글 수) · 꽉 찬 줄의 실제 글자 수 */
   quotes?: { em: number[]; lineChars?: { max: number; min: number; median: number; lines: number } };
+  cards?: { step: string; n: number; shown: number; cardOver: number; rowOver: number; fit: string; advice: boolean; go: boolean; pic: number };
   progress?: { lineEm?: number; lineW?: string; lineChars?: { max: number; min: number; median: number; lines: number }; digits: string[]; strips: number; storyOver: number; storyParts?: string[] };
 }
 
@@ -233,6 +236,29 @@ export function measure(): Measure {
       researchShown: shown(tree.querySelector('[data-tree-research]')),
     };
     return out;
+  }
+  const st = document.querySelector<HTMLElement>('[data-cards]');
+  if (st) {
+    const panel = st.getBoundingClientRect();
+    const cards = [...st.querySelectorAll<HTMLElement>('[data-card]')];
+    const row = st.querySelector<HTMLElement>('[data-card-fit] > div:nth-child(2)');
+    const go = document.querySelector<HTMLElement>('[data-go]');
+    const gr = go?.getBoundingClientRect();
+    const adv = st.querySelector<HTMLElement>('[data-advice]');
+    out.cards = {
+      step: st.dataset.cards ?? '',
+      n: cards.length,
+      shown: cards.filter((c) => {
+        const r = c.getBoundingClientRect();
+        return r.top >= panel.top - 1 && r.bottom <= panel.bottom + 1 && r.left >= panel.left - 1 && r.right <= panel.right + 1;
+      }).length,
+      cardOver: cards.reduce((a, c) => a + Math.max(0, c.scrollHeight - c.clientHeight), 0),
+      rowOver: row ? Math.max(0, row.scrollHeight - row.clientHeight) : 0,
+      fit: st.querySelector<HTMLElement>('[data-card-fit]')?.dataset.fit ?? '',
+      advice: !!adv && adv.textContent!.trim().length > 0 && adv.getBoundingClientRect().bottom <= panel.bottom + 1,
+      go: !!gr && gr.top >= 0 && gr.bottom <= h + 1 && gr.right <= w + 1,
+      pic: Math.round(cards[0]?.querySelector('span')?.getBoundingClientRect().height ?? 0),
+    };
   }
   const fit = document.querySelector<HTMLElement>('[data-cmd-fit]');
   if (fit) out.fit = fit.dataset.fit;

@@ -1,0 +1,144 @@
+/* 큰 카드 (S3-C-1-1). 글자 최소: 이름 17px(--fs-body), 정보 · 숫자 14px(--fs-sm), 번호 · 이름표 13px(--fs-xs).
+   그림 높이는 카드 판이 --pic(크기 · 카드 수) · --pic-cap(줄임 단계)으로 정한다. */
+
+.card {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 300px;
+  max-height: 460px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid var(--bronze-line);
+  border-radius: 4px;
+  background: #0d1417;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* 마우스를 올리거나 포커스하면 테두리만 밝게 (움직임 없음) */
+.card:hover:not([aria-disabled='true']),
+.card:focus-visible {
+  border-color: var(--bronze-ink);
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--bronze-ink);
+  outline-offset: 2px;
+}
+
+.on,
+.on:hover:not([aria-disabled='true']) {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, #0d1417);
+}
+
+.on:focus-visible {
+  outline-color: var(--accent);
+}
+
+.blocked {
+  cursor: not-allowed;
+  opacity: 0.72;
+}
+
+.pic {
+  flex: none;
+  position: relative;
+  display: block;
+  height: min(var(--pic, 120px), var(--pic-cap, 999px));
+  overflow: hidden;
+  border-bottom: 1px solid var(--bronze-faint);
+  background: #0a0f11;
+  filter: brightness(0.82) saturate(0.85);
+}
+
+.on .pic {
+  filter: none;
+}
+
+.pic > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px 10px;
+}
+
+.top {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.num {
+  flex: none;
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.name {
+  min-width: 0;
+  font-family: var(--font-title);
+  font-size: var(--fs-body);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.tags {
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  line-height: 1.35;
+  color: var(--bronze-ink);
+}
+
+.hint {
+  font-size: var(--fs-sm);
+}
+
+.line {
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.core {
+  color: var(--prose);
+}
+
+.brief {
+  font-family: var(--font-serif);
+  color: var(--text-muted);
+}
+
+.warn {
+  color: var(--warn-text);
+}
+
+.good {
+  color: var(--up);
+}
+
+.backers {
+  display: flex;
+  gap: 4px;
+  margin-top: auto;
+  padding-top: 4px;
+}

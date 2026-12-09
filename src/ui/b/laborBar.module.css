@@ -1,0 +1,63 @@
+/* 인원 배분 막대 (S3-C-1-1). 색은 명령 칸 아이콘과 같다: 식량 황토 · 마을 일 물빛 · 연구 초록 · 남는 사람 청동 흐림 · 아픈 사람 빗금 */
+
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.bar {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: #0a1013;
+}
+
+.bar > span {
+  flex-basis: 0;
+  min-width: 4px;
+}
+
+.food {
+  background: var(--accent);
+}
+
+.job {
+  background: var(--water);
+}
+
+.research {
+  background: var(--growth);
+}
+
+.spare {
+  background: color-mix(in srgb, var(--bronze) 45%, #0a1013);
+}
+
+.unset {
+  background: repeating-linear-gradient(90deg, #b8935a40 0 6px, #b8935a1a 6px 10px);
+}
+
+.ailing {
+  background: repeating-linear-gradient(135deg, var(--warn-text) 0 2px, #2a1c16 2px 6px);
+  opacity: 0.8;
+}
+
+.text {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+  color: var(--prose);
+}
+
+.todo {
+  color: var(--warn-text);
+}
+
+.apart {
+  color: var(--text-muted);
+}

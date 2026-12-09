@@ -1,7 +1,7 @@
 // B안 공통 부품 (S3-B-a, docs/plan/s3-ui-b.md §2): 패널 · 메달 · 마름모 · 위험 단서 글 · 큰 버튼 · 탭 · 링 · 자원 값 · 계절 바퀴.
 // 원칙: 선 대신 면, 빛은 하나(황토), 상자는 화면당 몇 개, 고른 것만 강조, 알약 칩 없음 (계획 §11).
 
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import type { Hint } from '../../engine';
 import { useT } from '../i18n';
 import { FaceIcon } from './icons';
@@ -79,10 +79,19 @@ export function HintText({ hint, className }: { hint: Hint; className?: string }
   );
 }
 
-/** 큰 황토 버튼 (안쪽 테두리 둘). icon은 왼쪽 원 */
-export function BigButton({ title, sub, onClick, disabled = false, icon = 'flame', autoFocus }: { title: string; sub?: string; onClick?: () => void; disabled?: boolean; icon?: string; autoFocus?: boolean }) {
+/** 큰 황토 버튼 (안쪽 테두리 둘). icon은 왼쪽 원. 누르고 있는 Enter · Space(repeat)로는 다시 누르지 않는다 (S3-C-1-1) */
+export function BigButton({ title, sub, onClick, disabled = false, icon = 'flame', autoFocus, buttonRef, ...data }: { title: string; sub?: string; onClick?: () => void; disabled?: boolean; icon?: string; autoFocus?: boolean; buttonRef?: Ref<HTMLButtonElement> } & Record<`data-${string}`, string>) {
   return (
-    <button type="button" className={b.big} onClick={onClick} disabled={disabled} autoFocus={autoFocus}>
+    <button
+      ref={buttonRef}
+      type="button"
+      className={b.big}
+      onClick={onClick}
+      disabled={disabled}
+      autoFocus={autoFocus}
+      onKeyDown={(e) => e.repeat && (e.key === 'Enter' || e.key === ' ') && e.preventDefault()}
+      {...data}
+    >
       <span className={b.bigIcon} aria-hidden="true">
         <FaceIcon name={icon} size={26} />
       </span>

@@ -79,7 +79,8 @@ export function SituationScreen({ def, state, send, tab: tabProp, onTab }: Props
   const tab = tabProp ?? tabOwn;
   const setTab = onTab ?? setTabOwn;
 
-  const model = decisionModel(tr, def, state);
+  // 시계가 그림마다 다시 그리므로 모델은 상태가 바뀔 때만 만든다 (C-1-1: 그림마다 새 후보 배열 → 명령판 후보 맞추기 effect가 매번 돌아 갱신 깊이 경고)
+  const model = useMemo(() => decisionModel(tr, def, state), [tr, def, state]);
   // 월초 사건 팝업 (전략은 팝업 없이 명령판에서)
   // 개발용 ?event=1: 월초 사건 화면을 바로 연다 (캡처 · 측정)
   const [open, setOpen] = useState(devEventOpen);
@@ -92,14 +93,17 @@ export function SituationScreen({ def, state, send, tab: tabProp, onTab }: Props
   const isPolicy = state.step === 'policy' && model?.plan;
   // 땅 위 경로: 명령판에서 고른 식량 · 큰 일
   const [food, setFood] = useState<string | undefined>();
+  // 카드 판이 열린 동안 왼쪽 기둥을 숨긴다 (지우지 않음 — 닫으면 그대로, S3-C-1-1)
+  const [cards, setCards] = useState(false);
+  const cardsOpen = cards && !!isPolicy && tab === 'situation';
   const route = food ? routeTarget(def, food, state.caches[0]?.place) : null;
 
   return (
-    <div className={c.screen} style={layoutVars()} data-screen="command" {...(tight ? { 'data-tight': '' } : {})} {...(model && !isPolicy && open ? { 'data-event-open': '' } : {})}>
+    <div className={c.screen} style={layoutVars()} data-screen="command" {...(tight ? { 'data-tight': '' } : {})} {...(model && !isPolicy && open ? { 'data-event-open': '' } : {})} {...(cardsOpen ? { 'data-cards-open': '' } : {})}>
       <LandMap state={state} season={season} marks={marks} dim={tab !== 'situation'} quiet route={isPolicy ? route : null} bare={!!model && !isPolicy && open} />
       <TopBand def={def} state={state} mode="live" tab={{ active: tab, onPick: (id) => setTab(id as SituationTab) }} />
 
-      <div className={c.left}>
+      <div className={c.left} inert={cardsOpen}>
         <ResearchGoals def={def} state={state} tight={tight} />
         <Council def={def} state={state} tight={tight} />
         <Panel className={c.brief} label={tr.t(seasonTurn ? 'ui.cmd.brief.season' : 'ui.cmd.brief.month')}>
@@ -134,7 +138,7 @@ export function SituationScreen({ def, state, send, tab: tabProp, onTab }: Props
 
       <div className={c.right}>
         {model && isPolicy ? (
-          <CommandPanel def={def} state={state} model={model} send={send} active={tab === 'situation' && !tree?.isOpen} onFood={setFood} boundSample={devBoundSample()} {...devPick(model)} />
+          <CommandPanel def={def} state={state} model={model} send={send} active={tab === 'situation' && !tree?.isOpen} hidden={tab !== 'situation'} onFood={setFood} onStage={setCards} boundSample={devBoundSample()} {...devPick(model)} />
         ) : (
           model && (
             <>
@@ -162,14 +166,17 @@ export function SituationScreen({ def, state, send, tab: tabProp, onTab }: Props
   );
 }
 
-/** 개발 모드에서만: ?pick=<전략 id>면 그 전략을 고르고 그 칸을 펼친 채 시작 (캡처 · 측정용) */
-function devPick(model: DecisionModel): { initialPicked?: string[]; initialOpen?: string } {
+/**
+ * 개발 모드에서만 (캡처 · 측정용, S3-C-1-1): ?pick=<전략 id>[,<전략 id>]면 그 카드들을 고른 상태로 마지막 카드의 칸 판을 연다.
+ * ?cards=research|food|village면 카드 판을 그 칸으로 열어 둔다(?pick과 함께 쓰면 이쪽이 앞선다). 저절로 고른 것은 넣지 않는다
+ */
+function devPick(model: DecisionModel): { initialPicked?: string[]; initialStep?: string } {
   if (!import.meta.env.DEV || typeof window === 'undefined') return {};
-  const id = new URLSearchParams(window.location.search).get('pick');
-  const ch = id ? model.choices.find((c) => c.policyId === id) : undefined;
-  if (!ch?.group) return {};
-  const keep = (model.plan?.initial ?? []).filter((x) => model.choices.find((c) => c.id === x)?.group !== ch.group);
-  return { initialPicked: ch.group === 'major' ? [ch.id] : [...keep, ch.id], initialOpen: ch.group === 'major' ? 'food' : ch.group };
+  const q = new URLSearchParams(window.location.search);
+  const chs = (q.get('pick') ?? '').split(',').filter(Boolean).map((id) => model.choices.find((c) => c.policyId === id)).filter((c): c is NonNullable<typeof c> => !!c?.group);
+  const last = chs[chs.length - 1];
+  const step = q.get('cards') ?? (last ? (last.group === 'major' ? 'food' : last.group) : undefined);
+  return { ...(chs.length ? { initialPicked: chs.map((c) => c.id) } : {}), ...(step ? { initialStep: step } : {}) };
 }
 
 /** 개발 모드에서만: ?bound=1이면 명령판 "묶인 일" 줄에 보기 한 줄 (그 줄이 들어갈 높이를 재려고, 계획 §8.1) */

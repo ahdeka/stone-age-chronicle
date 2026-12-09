@@ -1,0 +1,264 @@
+/* 카드 판 (S3-C-1-1, docs/plan/s3-c.md §1.4). 자리: 왼쪽 가장자리부터 요약판 왼쪽 간격 앞까지, 띠 아래 간격부터 바닥 가장자리 앞까지.
+   배치 수치는 상황 화면의 --cmd-* 변수(layout.ts)를 그대로 쓴다. 글자 최소 17/14/13px (계획 §7.2). */
+
+.stage {
+  position: fixed;
+  z-index: 3;
+  left: var(--cmd-pad);
+  right: calc(var(--cmd-pad) + var(--cmd-right) + var(--cmd-gap));
+  top: calc(var(--cmd-band) + var(--cmd-gap));
+  bottom: var(--cmd-pad);
+  display: flex;
+  /* 카드 그림 높이 (크기 · 카드 수). 줄임 단계가 --pic-cap으로 누른다 */
+  --pic: 120px;
+}
+
+.stage[data-n='5'] {
+  --pic: 104px;
+}
+
+@media (min-width: 1500px) {
+  .stage {
+    --pic: 150px;
+  }
+
+  .stage[data-n='5'] {
+    --pic: 128px;
+  }
+}
+
+@media (min-width: 1800px) and (min-height: 850px) {
+  .stage {
+    --pic: 200px;
+  }
+
+  .stage[data-n='5'] {
+    --pic: 180px;
+  }
+}
+
+.panel {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+  overflow: hidden;
+}
+
+.wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* 줄임 단계: 1 = 그림 80 · 2 = 그림 64 · 3 = 설명 글 접음 · 4 = 보조 수치 접음 */
+.wrap[data-fit='1'] {
+  --pic-cap: 80px;
+}
+
+.wrap:is([data-fit='2'], [data-fit='3'], [data-fit='4']) {
+  --pic-cap: 64px;
+}
+
+.wrap:is([data-fit='3'], [data-fit='4']) [data-brief-line],
+.wrap[data-fit='4'] [data-aux] {
+  display: none;
+}
+
+/* ── 머리 ── */
+.head {
+  flex: none;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  column-gap: 16px;
+  row-gap: 2px;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text);
+}
+
+.title:focus {
+  outline: none;
+}
+
+.title:focus-visible {
+  outline: 2px solid var(--bronze-ink);
+  outline-offset: 2px;
+}
+
+.steps {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stepBtn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px 3px 4px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: none;
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+
+.stepBtn:hover:not(:disabled) {
+  border-color: var(--bronze-soft);
+}
+
+.stepBtn:focus-visible,
+.close:focus-visible,
+.link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.stepNow {
+  color: var(--text);
+  border-color: var(--bronze-line);
+}
+
+.stepDone {
+  color: var(--prose);
+}
+
+.stepSkip {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.close {
+  padding: 4px 12px;
+  border: 1px solid var(--bronze-line);
+  border-radius: 3px;
+  background: #0d1417;
+  color: var(--prose);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.lead {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.warn {
+  color: var(--warn-text);
+}
+
+.link {
+  margin-left: 12px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  color: var(--bronze-ink);
+  text-decoration: underline dotted;
+  cursor: pointer;
+}
+
+/* ── 카드 줄 ── */
+.row {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+
+.cards {
+  display: flex;
+  justify-content: center;
+  align-items: stretch;
+  gap: 12px;
+  width: 100%;
+  max-height: 100%;
+}
+
+/* ── 조언 줄 · 아래 줄 ── */
+.advice {
+  flex: none;
+  min-height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-family: var(--font-serif);
+  font-size: var(--fs-body);
+  line-height: 1.4;
+  color: var(--quote);
+}
+
+.foot {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 16px;
+  padding-top: 8px;
+  border-top: 1px solid var(--bronze-faint);
+}
+
+.labor {
+  min-width: 0;
+}
+
+.keys {
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* 낮은 화면 (높이 760 아래): 머리를 한 줄로(안내 줄을 뺌), 간격만 줄인다. 글자는 그대로 */
+@media (max-height: 760px) {
+  .panel {
+    padding: 10px 12px;
+  }
+
+  .wrap {
+    gap: 8px;
+  }
+
+  .lead:not(.warn) .leadText {
+    display: none;
+  }
+
+  .title {
+    font-size: var(--fs-lg);
+  }
+}
+
+/* 좁은 폭 (1366 등): 키 안내는 막대 아래로 */
+@media (max-width: 1499px) {
+  .foot {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+
+  .keys {
+    white-space: normal;
+  }
+}

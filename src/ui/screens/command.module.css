@@ -372,3 +372,8 @@
 .screen[data-event-open] > .sheet {
   visibility: hidden;
 }
+
+/* 카드 판이 열린 동안 왼쪽 기둥은 숨긴다 (inert, 지우지 않음 — S3-C-1-1) */
+.screen[data-cards-open] .left {
+  visibility: hidden;
+}

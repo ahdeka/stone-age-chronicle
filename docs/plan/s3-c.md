@@ -59,6 +59,40 @@
 
 ---
 
+## C-1-1 진행 기록 (2026-12-09, 승인 대기)
+
+**만든 것**
+- 순수 흐름 `src/ui/cardFlow.ts`: `initialConfirmed`(연구가 확인된 채 시작하는 때 = 잠기지 않음 · 목표 있음 · 쉰다 아님 · 알림 없음 · 턴 시작 멈춤이 철 · 비용 아님), `stepState` · `nextStep` · `prevStep` · `countDone`(큰 일이면 마을 일 칸 건너뜀, 3월 연구 건너뜀), `afterPick`(함께 못 가는 마을 일은 **풀기만** · 큰 일에서 식량으로 바꾸면 까닭 줄 — 대신 골라 주지 않음). 시험 `cardFlow.test.ts`(칸 넷 가짜 sections 포함).
+- 카드 판 `src/ui/screens/CardStage.tsx`(+ css): 머리(칸 이름 · 단계 버튼 셋 · 안내 한 줄 · 연구 칸은 "발전 나무에서 보기" · 닫기) · 카드 줄 · 조언 줄(포커스한 카드 > 고른 카드 > 그 칸의 첫 미는 사람, 연구는 연구 상태 글) · 아래 줄(인원 막대 · 키 안내). 줄임 `data-fit` 0~4(1 = 그림 80, 2 = 그림 64, 3 = 설명 글 접음, 4 = 보조 수치 접음 — 이름 · 위험 단서 · 핵심 수치 · 메달 · 글자 크기는 그대로). 열린 동안 왼쪽 기둥 `inert` + 안 보임.
+- 카드 `src/ui/b/ChoiceCard.tsx`(+ css): 그림(전략 · 마을 일 = `SceneView` + 데이터 `scene`, 연구 = `StripArt` 땅 띠 + 칸 아이콘 마름모 · 쉰다는 불) · 번호 · 이름 · 이름표(두 칸을 씀 · 겨울 준비 · 잘 안 상함 · 짓는 중) · 위험 단서 전체 문장 · 핵심 수치 · 보조 수치 · 설명 · 메달. 긴 글은 `title` + 화면 읽기 설명.
+- 인원 막대 `src/ui/b/LaborBar.tsx`(+ css): 요약판 · 카드 판 두 곳. 아무것도 안 고름 = "아직 정하지 않음 n", 식량만 = idle 후보를 계산에만 넣고 "마을 일 아직 안 고름"(경고 색), 큰 일 = 그것 하나. 합 = 일할 사람 수, 아프거나 다친 어른(일 못 함)은 "따로"에, 족장과 노인도 "따로".
+- 요약판(`CommandPanel` 다시 씀): 칸 줄 셋(고른 것 / "아직 고르지 않음" / 연구 "이어 감 · 칸 n%", 확인이 풀린 까닭 한 줄, 3월은 잠긴 까닭 두 줄) · 식량 머리 줄 · 박차 경고 · 인원 막대 · 끝 예상 · 큰 버튼("연구를 고른다" · "식량을 고른다" · "마을 일을 고른다" + "명령 n/3", 다 고르면 "한 계절/한 달을 보낸다"). 줄임은 둘(1 = 연구 이끄는 사람, 2 = 끝 예상 · 식량 머리 둘째 줄부터). 키보드 한 곳(window keydown): 카드 판에서 1~9 고름 · ←/→ 포커스 · Enter(제목이면 아무것도 안 함) · Backspace 앞 칸 · Esc 닫기, 닫힌 화면에서 1~3 칸 열기 · Enter 큰 버튼, `e.repeat`는 숫자 · Enter · Space 모두 무시(BigButton · 카드 버튼도).
+- 고른 뒤 180ms 뒤 다음 칸(움직임 줄이기 · 빨리 보기면 바로), 다 고르면 판을 닫고 큰 버튼에 포커스. 첫 포커스 = 고른 카드 > 짓는 중 카드 > 판 제목.
+- `Decision.tsx`: `Choice.scene`, `PlanModel.going`, `ResearchStatus.stop`(턴 시작 멈춤 까닭). `BigButton`에 `buttonRef` · `data-*` · 누르고 있는 키 무시. 개발용 `?cards=research|food|village`, `?pick=a,b`(여럿, 마지막 카드의 칸 판을 엶).
+- 키(`ui.*`): `ui.cards.*`(lead · steps · step 상태 · keys · close · tag.going), `ui.labor.*`, `ui.cmd.next` · `count` · `research.going` · `research.closedSub` · `unpicked.blocked` · `unpicked.major`.
+- **고친 버그**: 상황 화면이 그림마다 `decisionModel`을 새로 만들어(후보 배열이 매번 새것) 명령판의 후보 맞추기 effect가 시계(`useClock`)가 다시 그릴 때마다 돌았다 — 브라우저 콘솔 "Maximum update depth exceeded". `useMemo([tr, def, state])`로 묶음(측정 1차에서 찾고 2차에서 0).
+
+**시험**: `render.test`의 명령판 기대를 카드 판 · 요약판으로(카드 판 · 요약판과 큰 버튼 · 연구 시작 상태 여섯(진행 중 · 목표 없음 · 켜짐 · 막힘 · 쉰다 · 3월 잠김) · 인원 막대 넷(안 고름 · 식량만 · 셋 다 · 큰 일, 합 = 일할 사람, 아픈 어른 따로)), `cardFlow.test`(저절로 확인 없음: 새 턴 · 식량 바꿈 · 연구 목표 바꿈 · 큰 일에서 식량), `forecastPurity` 그대로 통과. 클릭 · 숫자 · Enter로 세 칸 전에 보내지지 않음은 Chrome `progress-probe.ts --flow`(Enter 네 번 · 큰 버튼 클릭 세 번 · 누르고 있는 숫자 · 마지막 칸 전 · 누르고 있는 Enter, grey_river_autumn 큰 일에서 식량으로 — 마을 일 미확인 · 까닭 줄 · 포커스 제목) 세 크기 통과.
+
+**측정** (`capture.ts --cdp --measure`, 19화면 × 세 크기 = 57장, 캡처 `docs/design/ui-b/review/c1-*` — S3-B-c-1의 예전 `c1-autumn` · `c1-cave` · `c1-spring-m3` · `c1-y1-feb` · `c1-y2-spring`은 그대로): 페이지 스크롤 0 · 잘림 0 · 화면 밖 0 · 카드 판 안 넘침 0 · 가장 작은 글자 13.8px(모두). 줄임: 카드 판은 **식량 다섯 장(넷 + 큰 일) 1366에서만 3**(c1-major-food · c1-m10-food5), 그 밖 모두 0(마을 일 다섯 장 1366도 0), 요약판은 모두 0. 카드 넷 · 다섯 모두 한 줄. 연구 카드는 1년차 · 2년차 어느 판에서도 넷까지(다섯 장 연구는 보지 못함).
+
+| 화면 | 주소 | 카드 |
+|---|---|---|
+| 1년차 3월 요약 · 식량 · 마을 일 · 식량만 · 다 고름 | `?go=1` · `&cards=food` · `&cards=village` · `&pick=fish_run_weirs` · `&pick=fish_run_weirs,village_idle&cards=village` | 4 · 4 |
+| 1년차 5월 연구 · 식량 · 마을 일 | `?seed=a&go=1&turns=2&cards=…` | 4 · 2 · **5** |
+| 1년차 10월 식량 · 마을 일 | `?seed=dev&go=1&turns=7&cards=…` | **5**(큰 일) · **5** |
+| year1_feb 연구 · 식량 · 마을 일 | `?preset=year1_feb&go=1&cards=…` | 4 · 3 · 4 |
+| 큰 일 달(늦가을) · 큰 일 고름 | `?preset=grey_river_autumn&go=1&cards=food` · `&pick=reindeer_big_hunt` | 5 · 4 |
+| year2_spring 요약 · 연구 · 식량 · 마을 일 | `?preset=year2_spring&go=1&cards=…` | 4 · 2 · 4 |
+
+**키보드** (`progress-probe.ts`): `--flow` 세 크기 통과(49초). `--tour` 첫 바퀴를 3턴으로 늘림 — 1년차 3월 → 4월(첫 갈래 사건) → 5월을 키보드만으로 보내고 6월 명령 화면까지(키 53~55번), 둘째 바퀴 1월 → 2월 → 넘어가기 → 2년차 봄 계절 턴(사건 포함) → 여름 명령 화면(키 37번), 219초. 기본 43경우(계절 턴 · year1_feb · year2_cave · 사건 셋 · 300자 글) 545초, `--tree` 20초 통과. 측정이 잡은 문제는 하나 — **정산판 관계 줄(`bondText`, 두 줄로 자르고 `title`에 전문)이 세 줄이 될 때 잘림 27px**(tour 5월 1366, ev-chief 1366 · 1536). 정산판은 바꾸지 않았고, 새 흐름이 마을 일을 직접 고르며 그 판이 생긴 것. C-1-2 정산판 일에서 본다.
+
+**한 턴 클릭 수** (연구 이어 감, 마우스): 예전 명령판 = 식량 줄 1 + 보낸다 1 = **2**(마을 일은 미리 골라져 있음 — 바꾸려면 칸 열기 + 줄 = 4). 새 흐름 = 큰 버튼(식량 판 열기) 1 + 식량 카드 1 + 마을 일 카드 1 + 보낸다 1 = **4**, 연구를 다시 고르는 턴 5, 큰 일 달 3, 1년차 3월 4. 키보드도 같은 수(Enter · 숫자 · 숫자 · Enter, 예전 최소 2). 마을 일을 빠뜨릴 수 없게 된 값이다(후기 2).
+
+**하지 않은 것 · 다음**: 카드 포커스 때 땅 위 경로 점선 미리 보기(§1.2의 덤 — 카드 판이 땅을 거의 덮음), 안 쓰게 된 명령판 코드 · `initialOpen` · `popupSweep` 옮기기 · sweep은 C-1-2.
+
+---
+
 ## 1. 큰 카드 단계 선택 (후기 1 · 2, C-1)
 
 ### 1.1 지금과 예전
