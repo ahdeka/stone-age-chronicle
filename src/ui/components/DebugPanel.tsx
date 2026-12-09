@@ -1,4 +1,4 @@
-// 개발 모드 전용 디버그 패널 (CLAUDE.md "재미 검증 도구" 1). 빌드에서는 import.meta.env.DEV로 빠진다.
+// 개발 모드 전용 디버그 패널 (docs/project-brief.md "재미 검증 도구" 1). 빌드에서는 import.meta.env.DEV로 빠진다.
 
 import { useState } from 'react';
 import { firstChoice, playMonths, reduce, type ChapterDefinition, type DebugOp, type GameState } from '../../engine';

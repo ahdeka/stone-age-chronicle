@@ -1,4 +1,4 @@
-// 장의 결과 (DESIGN.md §C5.3): 다음 장의 시작 재료. 지금은 기록만 만든다 (2장에서 읽는다, CLAUDE.md "장 구조 설계 원칙").
+// 장의 결과 (DESIGN.md §C5.3): 다음 장의 시작 재료. 지금은 기록만 만든다 (2장에서 읽는다, docs/project-brief.md "장 구조 설계 원칙").
 
 import type { ChapterDefinition, ChapterResult, EndingDef, GameState } from '../types';
 import { departedPeople, present, population } from '../people/people';

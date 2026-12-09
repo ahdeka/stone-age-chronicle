@@ -4,7 +4,7 @@ import { calendarDate, groupLabel, isDescription, personLabel, personTitled, typ
 import { getChapter } from '../data/registry';
 import type { Translator } from '../i18n';
 
-/** 화면 날짜 "1년차 · 봄 · 3월" (CLAUDE.md "시간") */
+/** 화면 날짜 "1년차 · 봄 · 3월" (docs/project-brief.md "시간") */
 export function dateText(tr: Translator, def: ChapterDefinition, state: GameState, month?: number): string {
   // 계절 턴의 지금 날짜는 철까지만: "2년차 · 봄" (DESIGN.md §B2.3)
   if (month === undefined && state.work.turn.kind === 'season') {

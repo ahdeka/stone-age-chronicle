@@ -1,4 +1,4 @@
-// 콘텐츠 검증 (npm run validate:content). DESIGN.md §12, §18, CLAUDE.md "재미 검증 도구"
+// 콘텐츠 검증 (npm run validate:content). DESIGN.md §12, §18, docs/project-brief.md "재미 검증 도구"
 // 오류: 없는 id 참조, 중복 id, 없는 문자열, 고를 수 없는 구조 / 경고: 공짜 선택지, 문장 길이, 변형 부족, 도달 불가
 
 import type { BondRef, ChapterDefinition, Condition, Effect, EventDef, Id, Narrative, PolicyStep, PolicyTemplate, SceneSpec, TechCellDef } from '../../src/engine';
