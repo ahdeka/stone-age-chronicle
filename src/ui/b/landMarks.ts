@@ -47,12 +47,12 @@ export const CAMP_NAME_DY = 74;
 /** 땅 밖에 있는 장소 (가장자리 쪽 표식) */
 export const EDGE_PLACES: ReadonlySet<string> = new Set(['reed_lake']);
 
-/** 넓은 땅 이름 (흐린 글자, 표식과 겹치지 않는 자리) — 글자 키 */
+/** 넓은 땅 이름 (흐린 글자, 표식과 겹치지 않는 자리) — 글자 키.
+ *  누구나 아는 땅 모양 이름(강)은 쓰지 않는다 (C-2-1 조정, 2026-12-09) — 강 표식의 장소 글(ui.land.river)은 그대로 */
 export const REGION_LABELS: { key: string; x: number; y: number; rotate?: number }[] = [
   { key: 'place.north_forest', x: 740, y: 225 },
   { key: 'place.east_steppe', x: 920, y: 700 },
   { key: 'place.south_marsh', x: 600, y: 690 },
-  { key: 'ui.land.river', x: 480, y: 610, rotate: -8 },
 ];
 
 export type MarkTone = 'danger' | 'info' | 'memory' | 'guest';

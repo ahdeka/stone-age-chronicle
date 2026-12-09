@@ -101,7 +101,13 @@ describe('땅 그림 연결표', () => {
 
   it('땅 이름 · 야영지 · 가장자리 · 무리 글자가 ko에 있다', () => {
     for (const r of REGION_LABELS) expect(ko[r.key], r.key).toBeDefined();
-    for (const s of def.shelters) expect(ko[`ui.land.camp.${s.id}`], s.id).toBeDefined();
+    // 야영지 이름은 짧은 이름만 (C-2-1 조정): 6자 이하, 장소 이름을 붙이지 않는다
+    for (const s of def.shelters) {
+      expect(ko[`ui.land.camp.${s.id}`], s.id).toBeDefined();
+      expect(ko[`ui.land.camp.${s.id}`]!.length, s.id).toBeLessThanOrEqual(6);
+      expect(ko[`ui.land.camp.${s.id}`], s.id).not.toContain('{place}');
+    }
+    expect(REGION_LABELS.map((r) => r.key)).not.toContain('ui.land.river');
     for (const k of ['ui.land.edge', 'ui.land.party', 'ui.land.party.led', 'ui.land.mark.cache', 'ui.land.mark.guest', 'ui.land.river']) expect(ko[k], k).toBeDefined();
   });
 });
@@ -221,9 +227,9 @@ describe('땅 그림 파일 · 매니페스트', () => {
     expect(h).toContain('data-mark="news.bear.awake"');
     expect(h).toContain('곰이 깼다');
     expect(h).toContain('갈대호수 쪽');
-    expect(h).toContain('잿빛강 굽이 야영지');
+    expect(h).toContain('>야영지<');
+    expect(h).not.toContain('잿빛강 굽이 야영지');
     expect(h).toContain('6명 · 로칸');
-    expect(h).toContain('잿빛강');
     const spring = renderToString(
       <I18nProvider tables={tables} globals={{ tribe: '잿빛강 사람들' }}>
         <LandMap state={s} season="spring" route="$camp" />

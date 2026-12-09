@@ -66,10 +66,12 @@ export type SceneId = (typeof SCENE_ID_LIST)[number];
 
 export const SCENE_IDS: ReadonlySet<string> = new Set(SCENE_ID_LIST);
 
-/** 땅 그림 id (S3-B-b, docs/plan/s3-ui-b.md §4). 바탕 · 겨울 덧층 · 거처별 야영지 · 계절 색 묶음 */
+/** 땅 그림 id (S3-B-b, docs/plan/s3-ui-b.md §4). 바탕 · 계절 덧층(겨울 눈 · 봄 꽃 · 가을 낙엽, S3-C-2-1) · 거처별 야영지 · 계절 색 묶음 */
 export const LAND_ID_LIST = [
   'map.base',
   'map.snow',
+  'map.bloom',
+  'map.leaves',
   'map.camp.tent',
   'map.camp.rock_cave',
   'map.camp.pit_house',

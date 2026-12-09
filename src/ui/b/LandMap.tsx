@@ -1,10 +1,11 @@
 // 땅 그림 바탕 + 표식 + 경로 + 무리 (S3-B-b, docs/plan/s3-ui-b.md §4 · §5). 지도 기능이 아니라 고정 그림 위의 겹침이다.
-// 그림은 매니페스트 id로만 읽는다(map.base · map.snow · map.camp.<거처> · map.season.<계절>).
+// 그림은 매니페스트 id로만 읽는다(map.base · 계절 덧층 map.snow · map.bloom · map.leaves · map.camp.<거처> · map.season.<계절>).
 // 화면을 채우는 방식은 SVG의 slice와 같다: 1600×1000 상자를 화면보다 크게 키워 가운데에 두고 넘치는 곳을 자른다.
 // 표식은 이 상자 안의 % 자리(HTML)라 그림과 함께 잘리고 움직인다(글자 · 포커스 · 화면 읽기 때문에 HTML).
 
 import { useMemo, type CSSProperties, type ReactNode } from 'react';
 import { landManifest, type LandAsset } from '../../assets/manifest';
+import { LAND_RECEDE } from '../../assets/land/palette';
 import type { LandId } from '../../assets/sceneIds';
 import type { GameState } from '../../engine';
 import { useT } from '../i18n';
@@ -51,12 +52,28 @@ function seasonOf(season: string): LandSeason {
   return season === 'spring' || season === 'summer' || season === 'winter' ? season : 'autumn';
 }
 
-/** 계절 색 묶음 → CSS 변수 */
+/** 계절 색 묶음 → CSS 변수. 물러남(명령 화면 --land-q* · 진행 화면 --land-p*)도 계절마다 (S3-C-2-1) */
 export function landStyle(season: string): CSSProperties {
-  const a = landManifest[`map.season.${seasonOf(season)}` as LandId];
+  const s = seasonOf(season);
+  const a = landManifest[`map.season.${s}` as LandId];
+  const vars: Record<string, string> = a.kind === 'palette' ? a.vars : {};
   const out: Record<string, string> = {};
-  if (a.kind === 'palette') for (const [k, v] of Object.entries(a.vars)) out[`--land-${k}`] = v;
+  for (const [k, v] of Object.entries(vars)) out[`--land-${k}`] = v;
+  const rc = LAND_RECEDE[s];
+  out['--land-qb'] = String(rc.quiet.b);
+  out['--land-qs'] = String(rc.quiet.s);
+  out['--land-qc'] = String(rc.quiet.c);
+  out['--land-pb'] = String(rc.progress.b);
+  out['--land-ps'] = String(rc.progress.s);
+  out['--land-pc'] = String(rc.progress.c);
   return out as CSSProperties;
+}
+
+/** 계절 덧층: 겨울 눈 · 봄 꽃 · 가을 낙엽 (움직이지 않는 점 무늬, 여름은 없음) */
+export function seasonOverlay(season: string): LandAsset | null {
+  const s = seasonOf(season);
+  if (s === 'winter') return landManifest['map.snow'];
+  return s === 'spring' ? landManifest['map.bloom'] : s === 'autumn' ? landManifest['map.leaves'] : null;
 }
 
 export function MapLayer({ asset, x = 0, y = 0, size }: { asset: LandAsset; x?: number; y?: number; size?: { w: number; h: number } }) {
@@ -94,6 +111,7 @@ export function LandMap({ state, season, marks = [], route, party, dim = false, 
   const target = route && route !== '$camp' ? pointOf(state, route) : null;
   const campFocus = route === '$camp';
   const s = seasonOf(season);
+  const overlay = seasonOverlay(s);
   const campName = tr.t(`ui.land.camp.${landManifest[`map.camp.${shelter}` as LandId] ? shelter : 'tent'}`, { place: tr.t(`place.${campOf(state)}`) });
   // 표식 자리 잡기 (세 화면 크기에서 패널 사이 · 서로 · 야영지와 겹치지 않게, 겹치는 땅 이름은 숨김 — placeMarks.ts)
   // 진행 중 무리 글의 자리 (도착점 위, 야영지 둘레 일이면 야영지 위)
@@ -105,7 +123,7 @@ export function LandMap({ state, season, marks = [], route, party, dim = false, 
       <div className={m.box}>
         <svg className={m.svg} viewBox={`0 0 ${LAND_W} ${LAND_H}`} aria-hidden="true" focusable="false">
           <MapLayer asset={landManifest['map.base']} />
-          {s === 'winter' && <MapLayer asset={landManifest['map.snow']} />}
+          {overlay && <MapLayer asset={overlay} />}
           {target && <path className={m.route} d={routePath(camp, target)} />}
           {campFocus && <circle className={m.campRing} cx={camp.x} cy={camp.y} r="70" />}
           <MapLayer asset={campAsset} x={camp.x} y={camp.y} size={{ w: 480, h: 480 }} />

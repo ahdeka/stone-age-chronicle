@@ -8,6 +8,8 @@ import { makeSilhouette } from './portraits/portraits';
 import { LAND_PALETTES, type LandPalette } from './land/palette';
 import landBase from './land/land.base.svg?raw';
 import landSnow from './land/land.snow.svg?raw';
+import landBloom from './land/land.bloom.svg?raw';
+import landLeaves from './land/land.leaves.svg?raw';
 import landCampTent from './land/land.camp.tent.svg?raw';
 import landCampCave from './land/land.camp.cave.svg?raw';
 import type { LandId, SceneId } from './sceneIds';
@@ -93,6 +95,8 @@ export type LandAsset = { kind: 'map'; svg: string } | { kind: 'map'; image: str
 export const landManifest: Record<LandId, LandAsset> = {
   'map.base': { kind: 'map', svg: landBase },
   'map.snow': { kind: 'map', svg: landSnow },
+  'map.bloom': { kind: 'map', svg: landBloom },
+  'map.leaves': { kind: 'map', svg: landLeaves },
   'map.camp.tent': { kind: 'map', svg: landCampTent },
   'map.camp.rock_cave': { kind: 'map', svg: landCampCave },
   'map.camp.pit_house': { kind: 'map', svg: landCampTent },

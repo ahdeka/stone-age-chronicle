@@ -220,4 +220,58 @@ for (let i = 0; i < 220; i++) dots[Math.floor(r() * 3)]!.push(circ(Math.round(ra
 const snow = dots.map((d, i) => `<path class="l-snowdot" d="${d.join('')}" fill="#e8e4dc" opacity="${[0.28, 0.42, 0.6][i]}"/>`);
 writeFileSync(join(OUT, 'land.snow.svg'), svg(`0 0 ${W} ${H}`, snow));
 
-console.log('땅 그림 4개를 만들었다:', OUT);
+// ── 봄 · 가을 덧층 (S3-C-2-1, docs/plan/s3-c.md §3 · Q4): 꽃 · 낙엽 점. 눈처럼 움직이지 않는 점 무늬, 파일 상한은 눈 덧층과 같게.
+// 눈 덧층 다음에 난수를 이어 쓰므로 위 파일들은 바뀌지 않는다. 표식 · 이름 글 자리는 비운다(KEEP_OUT, 땅 단위 사각형).
+/** 표식 · 글 자리: 장소 표식(원 + 오른쪽 꼬리표) · 야영지 둘(그림 + 이름) · 야영지 가까이 표식 · 넓은 땅 이름 · 무리 글 — src/ui/b/landMarks.ts와 맞춤 */
+const MARK_AT: P[] = [[690, 470], [815, 290], [560, 290], [920, 590], [940, 330], [600, 740], [860, 440], [580, 370], [540, 430], [700, 420]];
+const CAMPS: P[] = [CAMP, CAVE];
+const REGIONS: P[] = [[740, 225], [920, 700], [600, 690], [480, 610]];
+const KEEP_OUT: [number, number, number, number][] = [
+  ...MARK_AT.map(([x, y]): [number, number, number, number] => [x - 40, y - 32, x + 250, y + 32]),
+  ...MARK_AT.map(([x, y]): [number, number, number, number] => [x - 120, y - 82, x + 120, y - 30]), // 무리 글 (도착점 위)
+  ...CAMPS.map(([x, y]): [number, number, number, number] => [x - 170, y - 120, x + 170, y + 100]),
+  ...REGIONS.map(([x, y]): [number, number, number, number] => [x - 170, y - 26, x + 170, y + 26]),
+  [900, 740, 1110, 800], // 갈대호수 쪽 가장자리 표식
+];
+const keepOut = ([x, y]: P) => KEEP_OUT.some(([l, t, rr, b]) => x >= l && x <= rr && y >= t && y <= b);
+const FOREST_EDGE: P[] = [...FOREST.slice(1, -1)];
+/** 점 무늬 하나: 자리 고르기 → 색 · 불투명도 묶음마다 path 하나. 덧층마다 제 시드를 써서 한 덧층을 고쳐도 다른 덧층 · 바탕 그림은 그대로다 */
+function dotLayer(cls: string, seed: number, n: number, pick: (p: P, q: () => number) => boolean, colors: string[], ops: number[], size: [number, number]): string[] {
+  const q = rng(seed);
+  const qr = (a: number, b: number) => a + (b - a) * q();
+  const groups: string[][] = colors.flatMap(() => ops.map(() => [] as string[]));
+  for (let i = 0; i < n; i++) {
+    const p: P = [Math.round(qr(10, W - 10)), Math.round(qr(10, H - 10))];
+    const c = Math.floor(q() * colors.length);
+    const o = Math.floor(q() * ops.length);
+    const rad = n1(qr(size[0], size[1]));
+    if (!pick(p, q) || keepOut(p)) continue;
+    groups[c * ops.length + o]!.push(circ(p[0], p[1], rad));
+  }
+  return groups.flatMap((d, i) => (d.length ? [`<path class="${cls}" d="${d.join('')}" fill="${colors[Math.floor(i / ops.length)]}" opacity="${ops[i % ops.length]}"/>`] : []));
+}
+// 봄: 꽃분홍 · 흰 꽃 · 노란 꽃, 풀밭(초원) · 숲 가장자리 · 맨땅에 (숲 안 · 늪 · 강 둘레 빼고)
+// C-2-1 조정: 연두 바탕에서도 보이게 더 크고 밝게(불투명도 0.65~0.85), 수는 11KB 안에서
+const bloom = dotLayer(
+  'l-bloom',
+  20261209,
+  780,
+  (p, q) => !inPoly(p, MARSH) && distLine(p, RIVER) > 62 && (inPoly(p, STEPPE) ? q() < 0.7 : !inPoly(p, FOREST) ? q() < 0.45 : distLine(p, FOREST_EDGE) < 40),
+  ['#f0a3c0', '#f6eedb', '#eccf62'],
+  [0.65, 0.85],
+  [2, 3.4],
+);
+writeFileSync(join(OUT, 'land.bloom.svg'), svg(`0 0 ${W} ${H}`, bloom));
+// 가을: 낙엽 두 빛, 숲 둘레(안팎 70)에 몰리고 맨땅에 드문드문
+const leaves = dotLayer(
+  'l-leaf',
+  20261208,
+  1300,
+  (p, q) => !inPoly(p, MARSH) && distLine(p, RIVER) > 56 && (distLine(p, FOREST_EDGE) < 70 ? true : !inPoly(p, FOREST) && q() < 0.18),
+  ['#b5652a', '#c98a3a'],
+  [0.45, 0.62],
+  [1.4, 2.8],
+);
+writeFileSync(join(OUT, 'land.leaves.svg'), svg(`0 0 ${W} ${H}`, leaves));
+
+console.log('땅 그림 6개를 만들었다:', OUT);

@@ -24,9 +24,10 @@
   filter: brightness(0.55) saturate(0.8);
 }
 
-/* 명령 화면 (S3-B-c-2): 그림만 물러나게 — 표식 · 이름 글(HTML)은 그대로 떠 보인다 */
+/* 명령 화면 (S3-B-c-2): 그림만 물러나게 — 표식 · 이름 글(HTML)은 그대로 떠 보인다.
+   물러남 정도는 계절마다 (S3-C-2-1, assets/land/palette.ts LAND_RECEDE → landStyle이 변수로) */
 .quiet .svg {
-  filter: brightness(0.7) saturate(0.75) contrast(0.88);
+  filter: brightness(var(--land-qb, 0.7)) saturate(var(--land-qs, 0.75)) contrast(var(--land-qc, 0.88));
 }
 
 /* 진행 화면 (S3-B-d-1): 땅을 화면 높이에 맞춰 키우고, 관심 영역을 패널 사이 가운데로 옮긴다.
@@ -46,7 +47,7 @@
 }
 
 .progress .svg {
-  filter: brightness(0.6) saturate(0.7) contrast(0.86);
+  filter: brightness(var(--land-pb, 0.6)) saturate(var(--land-ps, 0.7)) contrast(var(--land-pc, 0.86));
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -163,7 +164,8 @@
   font-size: var(--fs-lg);
   letter-spacing: 0.32em;
   color: #e8dcc2;
-  opacity: 0.55;
+  /* S3-C-2-1: 땅이 밝아져 0.55 → 0.9 (땅 위 글 명암비 ≥ 4.5, assets/land/palette.test.ts) */
+  opacity: 0.9;
   white-space: nowrap;
   pointer-events: none;
 }
@@ -174,8 +176,8 @@
   font-family: var(--font-title);
   font-size: var(--fs-sm);
   letter-spacing: 0.24em;
-  color: var(--bone);
-  opacity: 0.9;
+  /* S3-C-2-1: --bone · 0.9 → 땅 이름과 같은 밝은 뼈색 · 불투명 (겨울 강 위에서도 명암비 ≥ 4.5) */
+  color: #e8dcc2;
   white-space: nowrap;
   pointer-events: none;
 }

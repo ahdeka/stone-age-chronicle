@@ -11,7 +11,7 @@ import { landManifest, type LandAsset } from '../../assets/manifest';
 import type { LandId } from '../../assets/sceneIds';
 import type { GameState, PhaseReport, SceneSpec } from '../../engine';
 import { useMotion } from '../motion';
-import { MapLayer, landStyle } from './LandMap';
+import { MapLayer, landStyle, seasonOverlay } from './LandMap';
 import { LAND_H, LAND_W, pointOf } from './landMarks';
 import m from './land.module.css';
 
@@ -89,10 +89,11 @@ const sigOf = (s: StripSpec) => `${s.season}|${s.box}|${s.shelter}`;
 export function StripArt({ state, spec }: { state: GameState; spec: StripSpec }) {
   const camp = pointOf(state, '$camp');
   const campAsset: LandAsset = landManifest[`map.camp.${spec.shelter}` as LandId] ?? landManifest['map.camp.tent'];
+  const overlay = seasonOverlay(spec.season);
   return (
     <svg viewBox={spec.box} preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
       <MapLayer asset={landManifest['map.base']} />
-      {spec.season === 'winter' && <MapLayer asset={landManifest['map.snow']} />}
+      {overlay && <MapLayer asset={overlay} />}
       <MapLayer asset={campAsset} x={camp.x} y={camp.y} size={{ w: 480, h: 480 }} />
     </svg>
   );
