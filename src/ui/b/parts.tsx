@@ -80,12 +80,13 @@ export function HintText({ hint, className }: { hint: Hint; className?: string }
 }
 
 /** 큰 황토 버튼 (안쪽 테두리 둘). icon은 왼쪽 원. 누르고 있는 Enter · Space(repeat)로는 다시 누르지 않는다 (S3-C-1-1) */
-export function BigButton({ title, sub, onClick, disabled = false, icon = 'flame', autoFocus, buttonRef, ...data }: { title: string; sub?: string; onClick?: () => void; disabled?: boolean; icon?: string; autoFocus?: boolean; buttonRef?: Ref<HTMLButtonElement> } & Record<`data-${string}`, string>) {
+/** compact: 카드 판 아래 줄의 작은 판 (S3-C-1-2) */
+export function BigButton({ title, sub, onClick, disabled = false, icon = 'flame', autoFocus, buttonRef, compact = false, ...data }: { title: string; sub?: string; onClick?: () => void; disabled?: boolean; icon?: string; autoFocus?: boolean; buttonRef?: Ref<HTMLButtonElement>; compact?: boolean } & Record<`data-${string}`, string>) {
   return (
     <button
       ref={buttonRef}
       type="button"
-      className={b.big}
+      className={compact ? `${b.big} ${b.bigCompact}` : b.big}
       onClick={onClick}
       disabled={disabled}
       autoFocus={autoFocus}
@@ -93,7 +94,7 @@ export function BigButton({ title, sub, onClick, disabled = false, icon = 'flame
       {...data}
     >
       <span className={b.bigIcon} aria-hidden="true">
-        <FaceIcon name={icon} size={26} />
+        <FaceIcon name={icon} size={compact ? 20 : 26} />
       </span>
       <span className={b.bigText}>
         <span className={b.bigTitle}>{title}</span>

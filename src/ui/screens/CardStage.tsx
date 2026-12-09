@@ -1,7 +1,8 @@
 // 카드 판 (S3-C-1-1, docs/plan/s3-c.md §1.2 · §1.4): 상황 화면 위 층에서 한 칸씩 큰 카드로 고른다.
 // 땅은 그대로(물러남), 왼쪽 기둥은 판이 열린 동안 숨는다(SituationScreen). 상단 띠 · 오른쪽 요약판은 남는다.
 // 모달이 아니다(role=region). 키보드는 명령판(CommandPanel)이 한 곳에서 받는다.
-// 머리: 칸 이름 · 단계 점(칸마다, 누르면 그 칸) · 안내 한 줄 · 닫기. 몸: 카드 3~5장 한 줄. 아래: 조언 줄 · 인원 막대 · 키 안내.
+// 머리: 칸 이름 · 단계 점(칸마다, 누르면 그 칸) · 안내 한 줄 · 닫기. 몸: 카드 3~5장 한 줄. 아래: 조언 줄 · 인원 막대 · 키 안내 · 판 큰 버튼
+// (S3-C-1-2: 카드를 누르면 고르기만 하고 판에 남는다 — 넘어가기와 보내기는 판 큰 버튼, 명령판이 만들어 넘긴다).
 // 넘칠 때 줄임(data-fit, 그린 뒤 같은 틀 안에서 0부터 재며 올림): 1 = 그림 80 · 2 = 그림 64 · 3 = 설명 글 접음 · 4 = 보조 수치 접음.
 // 글자 크기는 줄이지 않고, 이름 · 위험 단서 전체 문장 · 핵심 수치 · 조언자 메달은 접지 않는다(Q3).
 
@@ -35,6 +36,8 @@ interface Props {
   /** 조언 줄 (포커스한 카드를 미는 사람의 말 · 연구는 연구 한 줄) */
   advice?: ReactNode;
   labor: LaborView;
+  /** 판 큰 버튼 (다음 칸 · 확인 · 보낸다) */
+  go?: ReactNode;
   /** 연구 칸의 "발전 나무에서 보기" */
   treeLink?: () => void;
   onJump: (id: string) => void;
@@ -43,7 +46,7 @@ interface Props {
   initialFit?: number;
 }
 
-export function CardStage({ steps, step, lead, cards, advice, labor, treeLink, onJump, onClose, headRef, initialFit = 0 }: Props) {
+export function CardStage({ steps, step, lead, cards, advice, labor, go, treeLink, onJump, onClose, headRef, initialFit = 0 }: Props) {
   const tr = useT();
   const cur = steps.find((x) => x.id === step);
   const label = cur?.label ?? step;
@@ -132,8 +135,15 @@ export function CardStage({ steps, step, lead, cards, advice, labor, treeLink, o
             {advice}
           </div>
           <div className={s.foot}>
-            <LaborBar view={labor} className={s.labor} />
-            <span className={s.keys}>{tr.t('ui.cards.keys')}</span>
+            <div className={s.footLeft}>
+              <LaborBar view={labor} className={s.labor} />
+              <span className={s.keys}>{tr.t('ui.cards.keys')}</span>
+            </div>
+            {go && (
+              <div className={s.go} data-cards-go-wrap="">
+                {go}
+              </div>
+            )}
           </div>
         </div>
       </Panel>

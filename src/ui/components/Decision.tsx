@@ -266,12 +266,19 @@ const round = (x: number, step: number) => Math.max(0, Math.round(x / step) * st
 function estimateText(tr: Translator, def: ChapterDefinition, s: GameState, uids: string[], hunt: boolean): string | undefined {
   const r = probe(def, s, uids);
   if (r.length === 0) return undefined;
-  const xs = r.map((x) => x.income);
-  const eat = turnEat(def, s);
+  return harvestText(tr, r.map((x) => x.income), turnEat(def, s), hunt);
+}
+
+/**
+ * 예상 수확 글 (순수 함수, 시험용으로 뺌): 사냥은 폭을 50kg 단위로, 그 밖은 평균을 10kg 단위로.
+ * S3-C-1-2: 반올림한 뒤 양끝이 같으면 "약 700kg"처럼 하나로 쓴다 (남음 · 모자람 폭도 같음 — gapRangeText).
+ */
+export function harvestText(tr: Translator, xs: readonly number[], eat: number, hunt: boolean): string {
   if (hunt) {
     const lo = round(Math.min(...xs), 50);
     const hi = round(Math.max(...xs), 50);
-    return `${tr.t('ui.plan.est.range', { lo, hi })} · ${gapRangeText(tr, Math.round((Math.min(...xs) - eat) / 50) * 50, Math.round((Math.max(...xs) - eat) / 50) * 50)}`;
+    const kg = lo === hi ? tr.t('ui.plan.est.one', { kg: lo }) : tr.t('ui.plan.est.range', { lo, hi });
+    return `${kg} · ${gapRangeText(tr, Math.round((Math.min(...xs) - eat) / 50) * 50, Math.round((Math.max(...xs) - eat) / 50) * 50)}`;
   }
   const avg = xs.reduce((a, x) => a + x, 0) / xs.length;
   return `${tr.t('ui.plan.est.one', { kg: round(avg, 10) })} · ${gapText(tr, Math.round((avg - eat) / 10) * 10)}`;

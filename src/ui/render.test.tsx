@@ -24,7 +24,7 @@ import { EndingScreen } from './screens/EndingScreen';
 import { EventView } from './screens/EventView';
 import { IntroScreen } from './screens/IntroScreen';
 import { ProgressView } from './screens/ProgressView';
-import { LEDGER_NAME, SettlementBoard, ledgerNameWidth } from './screens/SettlementBoard';
+import { LEDGER_NAME, SettlementBoard, ledgerNameWidth, nextTurnText } from './screens/SettlementBoard';
 import { SituationScreen } from './screens/SituationScreen';
 import { TitleScreen } from './screens/TitleScreen';
 import { isYearTurn, YearTurnScreen } from './screens/YearTurnScreen';
@@ -62,6 +62,12 @@ function panel(s: GameState, open?: string, picked?: string[], research?: boolea
 function goOf(h: string): { title: string; sub: string; go: string } {
   const m = /<button[^>]*data-go="([^"]+)"[^>]*>[\s\S]*?<span class="[^"]*bigTitle[^"]*">([^<]*)<\/span>(?:<span class="[^"]*bigSub[^"]*">([^<]*)<\/span>)?/.exec(h);
   return { go: m?.[1] ?? '', title: m?.[2] ?? '', sub: m?.[3] ?? '' };
+}
+
+/** 카드 판 큰 버튼 (S3-C-1-2: 제목 · 아래 줄 · 다음 data-cards-go · 흐림) */
+function stageGoOf(h: string): { title: string; sub: string; go: string; disabled: boolean } {
+  const m = /<button([^>]*)data-cards-go="([^"]+)"[^>]*>[\s\S]*?<span class="[^"]*bigTitle[^"]*">([^<]*)<\/span>(?:<span class="[^"]*bigSub[^"]*">([^<]*)<\/span>)?/.exec(h);
+  return { go: m?.[2] ?? '', title: m?.[3] ?? '', sub: m?.[4] ?? '', disabled: /disabled=""/.test(m?.[1] ?? '') };
 }
 
 /** 명령판 마을 일 칸 (첫 식량 줄을 고른 상태, 예전 전략 팝업 ②단계) */
@@ -123,6 +129,14 @@ describe('화면', () => {
     expect(i).toContain('남은 식량은 18일치.');
     expect(i).toContain('당신은 잿빛강 사람들의 족장이다.');
     expect(i).not.toContain('⟨');
+    // 서막 끝 화면 (S3-C §7.1): 처음부터 이름 · 네 줄 자리 · 비워 둔 버튼 자리가 한 덩이, "다시 보기" · 부제 없음
+    expect(i).toContain('잿빛강 사람들</h1>');
+    expect(i.match(/data-intro-line="\d"/g)).toEqual(['data-intro-line="0"', 'data-intro-line="1"', 'data-intro-line="2"', 'data-intro-line="3"']);
+    expect(i).toMatch(/data-intro-go=""[\s\S]*첫 달을 시작한다/);
+    expect(i).not.toContain('data-intro-done');
+    expect(i).not.toContain('다시 보기');
+    const preset = ch1.presets.find((p) => p.id === s.presetId)!;
+    expect(i).not.toContain(tr.t(preset.presentation.tagline));
   });
 
   it('내부 기반: 다른 부족 이름도 인트로, 연대기, 결말에 조사와 함께 들어간다', () => {
@@ -244,6 +258,31 @@ describe('화면', () => {
     expect(h2).not.toContain('⟨');
   });
 
+  it('판 큰 버튼 (S3-C-1-2): 고르기 전 흐림 · 고르면 판에 남고 "다음 · 마을 일을 고른다" · 마지막 칸이면 판에서 바로 보낸다', () => {
+    const s = springGame('ui-stage-go');
+    const model = decisionModel(tr, ch1, s)!;
+    const food = model.choices.find((c) => c.group === 'food')!;
+    const idle = model.choices.find((c) => c.idle)!;
+    // 식량 칸: 고르기 전에는 흐린 채 같은 이름
+    expect(stageGoOf(panel(s, 'food', []))).toMatchObject({ go: 'village', title: '다음 · 마을 일을 고른다', disabled: true });
+    // 고르면 판에 남는다 (같은 칸 · 고른 카드가 눌림) · 버튼이 켜짐
+    const f1 = panel(s, 'food', [food.id]);
+    expect(f1).toContain('data-cards="food"');
+    expect(f1).toMatch(new RegExp(`aria-pressed="true"[^>]*data-card="${food.id}"`));
+    expect(stageGoOf(f1)).toMatchObject({ go: 'village', title: '다음 · 마을 일을 고른다', disabled: false });
+    // 마지막 칸(마을 일): "한 달을 보낸다", 고르기 전에는 흐림
+    expect(stageGoOf(panel(s, 'village', [food.id]))).toMatchObject({ go: 'send', title: '한 달을 보낸다', sub: '3월 · 명령 셋 확정', disabled: true });
+    expect(stageGoOf(panel(s, 'village', [food.id, idle.id]))).toMatchObject({ go: 'send', title: '한 달을 보낸다', disabled: false });
+    // 계절 턴, 연구 이어 감: 연구 칸을 열면 다음은 식량, 식량 칸의 다음은 마을 일
+    const y = toFirstSeason();
+    y.research = { carry: 0, target: 'stone_spear' };
+    y.work.candidates = generateCandidates(ch1, y);
+    expect(stageGoOf(panel(y, 'research'))).toMatchObject({ go: 'food', title: '다음 · 식량을 고른다', disabled: false });
+    expect(stageGoOf(panel(y, 'food'))).toMatchObject({ go: 'village', title: '다음 · 마을 일을 고른다', disabled: true });
+    // 식량을 건너뛰고 마을 일 칸을 열었으면 다음은 아직 안 고른 식량
+    expect(stageGoOf(panel(y, 'village'))).toMatchObject({ go: 'food', title: '다음 · 식량을 고른다', disabled: true });
+  });
+
   it('연구 칸 시작 상태 (Q2): 이어 감이면 확인된 채 "식량을 고른다", 목표 없음 · 쉰다면 "연구를 고른다"', () => {
     const s = toFirstSeason();
     s.research = { carry: 0, target: 'stone_spear' };
@@ -301,7 +340,10 @@ describe('화면', () => {
     expect(workingAdults(ch1, sick)).toBe(workingAdults(ch1, s) - 1);
     const hs = panel(sick);
     expect(hs).toContain('data-part="ailing"');
-    expect(hs).toContain('따로 · 아픈 · 다친 1');
+    // 막대 밖 사람은 말로 나눔 (S3-C-1-2): 일 못 하는 어른 · 마을 일을 돕는 족장과 노인
+    expect(hs).toMatch(/data-apart="ailing">아프거나 다쳐 쉬는 어른 1</);
+    expect(hs).toMatch(/data-apart="helpers">[\s\S]*마을 일을 돕는 족장과 노인 \d+</);
+    expect(hs).not.toContain('따로 ·');
   });
 
 
@@ -703,7 +745,7 @@ describe('화면', () => {
     const ledgerFood = /data-row="food"[\s\S]*?<span class="[^"]+" data-cell="name">식량<\/span><span class="[^"]+" data-cell="value">(\d+일치)</.exec(result)?.[1];
     expect(bandFood).toBeDefined();
     expect(bandFood).toBe(ledgerFood);
-    expect(result).toMatch(/\d+월을 맞는다|2년차 봄을 맞는다/);
+    expect(result).toMatch(/다음 달로|첫해를 돌아본다/);
     expect(result).not.toMatch(/[{⟨]/);
     // 자동 진행(기본): 다음 순이 있는 화면에만 일시정지가 있다
     expect(html(<ProgressView def={ch1} state={end} index={1} onNext={noop} send={noop} setPaused={noop} />)).toContain('일시정지');
@@ -760,7 +802,7 @@ describe('화면', () => {
     expect(p).not.toContain('⟨');
   });
 
-  it('정산판 1년차 3월: 순마다 한 줄 회고, 장부, 제목 "1년차 · 봄 · 3월이 끝났다" · 버튼 "4월을 맞는다"', () => {
+  it('정산판 1년차 3월: 순마다 한 줄 회고, 장부, 제목 "1년차 · 봄 · 3월이 끝났다" · 버튼 "다음 달로 · 4월"', () => {
     const s0 = springGame('ui-result');
     const s = finishMonth(ch1, pick(ch1, s0, s0.work.candidates.find((c) => c.policyId === 'river_gather' || c.policyId === 'fish_run_weirs')!.policyId));
     const q = board(s);
@@ -770,7 +812,8 @@ describe('화면', () => {
     expect(q).toContain('하순');
     expect(q).toContain('이달의 장부');
     expect(q).toContain('1년차 · 봄 · 3월이 끝났다');
-    expect(q).toContain('4월을 맞는다');
+    expect(q).toContain('다음 달로');
+    expect(q).toMatch(/다음 달로[\s\S]*>4월</);
     expect(q).not.toMatch(/[{⟨]/);
   });
 
@@ -799,12 +842,27 @@ describe('화면', () => {
     expect(q).not.toMatch(/[{⟨]/);
   });
 
+  it('큰 버튼 글 (S3-C §7): 다음 달로 / 다음 계절로 / 해가 바뀌면 년차 · 첫해를 돌아본다 · 넘어가기 화면', () => {
+    const march = finishMonth(ch1, pickFood(ch1, springGame('ui-next')));
+    expect(nextTurnText(tr, ch1, march)).toEqual({ title: '다음 달로', sub: '4월' });
+    const feb = finishMonth(ch1, pickFood(ch1, createGame(ch1, { seed: 'ui-next-feb', presetId: 'year1_feb' })));
+    expect(nextTurnText(tr, ch1, feb)).toEqual({ title: '첫해를 돌아본다' });
+    expect(nextTurnText(tr, ch1, feb, { afterYearTurn: true })).toEqual({ title: '다음 계절로', sub: '2년차 · 봄' });
+    const s0 = toFirstSeason();
+    keepAlive(ch1, s0);
+    const sea = finishMonth(ch1, pick(ch1, s0, 'season_camp_work'));
+    expect(nextTurnText(tr, ch1, sea)).toEqual({ title: '다음 계절로', sub: '여름' });
+    // 겨울 계절 턴의 끝(2월) 다음은 3년차 봄: 같은 상태에서 달만 아홉 달 뒤로
+    expect(nextTurnText(tr, ch1, { ...sea, month: sea.month + 9 })).toEqual({ title: '다음 계절로', sub: '3년차 · 봄' });
+  });
+
   it('정산판 1년차 2월 · 계절 턴: 제목과 버튼은 다음 턴의 이름 (2년차 봄 · 여름)', () => {
     const feb = finishMonth(ch1, pickFood(ch1, createGame(ch1, { seed: 'ui-feb', presetId: 'year1_feb' })));
     expect(feb.step).toBe('settlement');
     const f = board(feb);
     expect(f).toContain('1년차 · 겨울 · 2월이 끝났다');
-    expect(f).toContain('2년차 봄을 맞는다');
+    expect(f).toContain('첫해를 돌아본다');
+    expect(f).not.toContain('다음 계절로');
     expect(f).not.toMatch(/[{⟨]/);
     const s0 = toFirstSeason();
     keepAlive(ch1, s0);
@@ -812,7 +870,8 @@ describe('화면', () => {
     expect(sea).toContain('2년차 · 봄이 끝났다');
     expect(sea).toContain('이 계절에 있었던 일');
     expect(sea).toContain('이 계절의 장부');
-    expect(sea).toContain('여름을 맞는다');
+    expect(sea).toContain('다음 계절로');
+    expect(sea).toMatch(/다음 계절로[\s\S]*>여름</);
     // "계절 초 기준"은 진행 화면에만 (정산판 띠는 턴 끝 값)
     expect(sea).not.toContain('계절 초 기준');
     expect(sea).not.toMatch(/[{⟨]/);
@@ -993,7 +1052,8 @@ describe('화면', () => {
     const result = board(end);
     expect(result).toContain('2년차 · 봄이 끝났다');
     expect(result).toContain('이 계절의 장부');
-    expect(result).toContain('여름을 맞는다');
+    expect(result).toContain('다음 계절로');
+    expect(result).toMatch(/다음 계절로[\s\S]*>여름</);
     // 계절 턴의 회고 이름은 달 (3월 · 4월 · 5월)
     expect(result).toMatch(/>3월<\/span>[\s\S]*>4월<\/span>[\s\S]*>5월<\/span>/);
     expect(result).not.toMatch(/[{⟨]/);
@@ -1034,11 +1094,12 @@ describe('화면', () => {
     expect(s.step).toBe('settlement');
     expect(isYearTurn(ch1, s)).toBe(true);
     const h = html(withTree(<YearTurnScreen def={ch1} state={s} onNext={noop} />));
-    for (const w of ['첫해의 끝', '이제부터 한 계절씩', '2년차부터는 명령 한 번에 한 계절(3달)이 지나간다.', '첫해의 기록', '첫해 정리', '잃은 사람', '티르', '켜진 칸', '남은 식량', '세 과제', '2년차 봄을 맞는다'])
+    for (const w of ['첫해의 끝', '이제부터 한 계절씩', '2년차부터는 명령 한 번에 한 계절(3달)이 지나간다.', '첫해의 기록', '첫해 정리', '잃은 사람', '티르', '켜진 칸', '남은 식량', '세 과제', '다음 계절로', '2년차 · 봄'])
       expect(h).toContain(w);
     expect(h).not.toMatch(/[{⟨]/);
-    // 정산판의 큰 버튼도 같은 이름 (넘어가기 자리)
-    expect(board(s)).toContain('2년차 봄을 맞는다');
+    // 정산판의 큰 버튼은 "첫해를 돌아본다" (작은 줄 없음, S3-C §7)
+    expect(board(s)).toContain('첫해를 돌아본다');
+    expect(h).not.toContain('첫해를 돌아본다');
     // 1년차 다른 달 · 계절 턴의 정산에는 넘어가기가 없다
     const march = finishMonth(ch1, pickFood(ch1, springGame('ui-year-3')));
     expect(march.step).toBe('settlement');

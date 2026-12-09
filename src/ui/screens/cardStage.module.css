@@ -214,11 +214,19 @@
 .foot {
   flex: none;
   display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: end;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
   gap: 16px;
   padding-top: 8px;
   border-top: 1px solid var(--bronze-faint);
+}
+
+/* 인원 막대 위, 키 안내 아래 */
+.footLeft {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .labor {
@@ -229,7 +237,11 @@
   font-family: var(--font-sans);
   font-size: var(--fs-xs);
   color: var(--text-muted);
-  white-space: nowrap;
+}
+
+/* 판 큰 버튼 (S3-C-1-2): 고르기 전에는 흐림 */
+.go {
+  width: clamp(240px, 24vw, 340px);
 }
 
 /* 낮은 화면 (높이 760 아래): 머리를 한 줄로(안내 줄을 뺌), 간격만 줄인다. 글자는 그대로 */
@@ -248,17 +260,5 @@
 
   .title {
     font-size: var(--fs-lg);
-  }
-}
-
-/* 좁은 폭 (1366 등): 키 안내는 막대 아래로 */
-@media (max-width: 1499px) {
-  .foot {
-    grid-template-columns: 1fr;
-    gap: 4px;
-  }
-
-  .keys {
-    white-space: normal;
   }
 }

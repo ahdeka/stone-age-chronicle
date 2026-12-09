@@ -1,11 +1,14 @@
 // 명령판 = 요약판 + 카드 판 (S3-C-1-1, docs/plan/s3-c.md §1 · §2 · "C-1 시작 전 결정"). 예전 줄 목록 명령판(S3-B-c-2)을 바꿨다.
 // - 오른쪽 기둥의 요약판: 칸 줄 셋(아이콘 · 칸 이름 · 고른 것 또는 "아직 고르지 않음" · 바꾸기 · 확인이 풀린 까닭) · 식량 머리 줄 ·
 //   연구 한 줄 · 인원 막대 · 끝 예상 · 큰 버튼. 칸은 PlanModel.sections에서 나온다(칸 이름 · 개수를 박지 않는다, 계획 s3-ui-b §9-3).
-// - 카드 판(CardStage): 큰 버튼이나 칸 줄을 눌러 연다(닫힌 채 시작, Q1). 차례 연구 → 식량 → 마을 일, 고르면 아직 안 고른 다음 칸으로.
+// - 카드 판(CardStage): 큰 버튼이나 칸 줄을 눌러 연다(닫힌 채 시작, Q1). 차례 연구 · 식량 · 마을 일.
+//   S3-C-1-2 (사용자 플레이 후기): 카드를 누르면 고르기만 하고 판에 남는다(눌러 보고 비교). 다른 카드를 누르면 바뀐다.
+//   넘어가기는 판 아래 큰 버튼 — 고르기 전에는 흐림, 고르면 "다음 · 마을 일을 고른다", 마지막 칸이면 "한 달을 보낸다"로 판에서 바로 보낸다.
+//   "바꾸기"로 연 칸(열 때 이미 고른 칸)은 "확인": 아직 안 고른 칸으로, 다 골랐으면 판을 닫는다.
 // - 고른 것 = 이번 턴에 플레이어가 직접 누른 것. 저절로 고르는 것은 없다 — 세 칸이 다 확인되기 전에는 어떤 길로도 보내지 않는다.
 //   진행 중인 연구 목표만 확인된 채 시작한다(Q2, cardFlow.initialConfirmed).
-// - 키보드(한 곳): 닫힘 — Enter = 큰 버튼, 1~9 = 그 칸의 카드 판. 열림 — 1~9 = 카드(고르고 넘어감), 좌우 방향키 = 카드 포커스,
-//   Enter = 포커스한 카드(제목에 포커스면 이미 고른 칸일 때만 다음 칸), Backspace = 앞 칸, Esc = 닫기. 누르고 있는 키(repeat)는 무시.
+// - 키보드(한 곳): 닫힘 — Enter = 큰 버튼, 1~9 = 그 칸의 카드 판. 열림 — 1~9 = 카드를 고름(판 큰 버튼으로 포커스), 좌우 방향키 = 카드 포커스,
+//   Enter = 판 큰 버튼(카드에 포커스면 그 카드를 고름), Backspace = 앞 칸, Esc = 닫기. 누르고 있는 키(repeat)는 무시.
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { calendarDate, monthDef, researchClosed, techView, type ChapterDefinition, type Command, type GameState } from '../../engine';
@@ -22,7 +25,6 @@ import { afterPick, canOpen, countDone, initialConfirmed, nextStep, prevStep, st
 import { CardStage, type StageStep } from './CardStage';
 import { useT } from '../i18n';
 import { useTree } from '../tree';
-import { useMotion } from '../motion';
 import { cellName, cellPct } from '../techText';
 import p from './commandPanel.module.css';
 
@@ -30,8 +32,6 @@ const cx = (...xs: (string | false | undefined)[]) => xs.filter(Boolean).join(' 
 
 /** 요약판이 넘칠 때 줄이는 마지막 단계 (1 = 연구를 이끄는 사람 줄, 2 = 끝 예상 · 식량 머리 줄의 둘째 줄부터). 멈춤 경고 · 큰 버튼은 줄이지 않는다 */
 export const FIT_MAX = 2;
-/** 고른 카드가 황토로 바뀌는 것을 보이고 다음 칸으로 (움직임 줄이기면 바로) */
-const ADVANCE_MS = 180;
 
 interface Props {
   def: ChapterDefinition;
@@ -45,8 +45,6 @@ interface Props {
   hidden?: boolean;
   /** 시험 · 측정용: 카드 판을 이 칸으로 열어 둠 */
   initialStep?: string;
-  /** 예전 이름 (훑기 시험 popupSweep — C-1-2에서 initialStep으로 옮기고 지움) */
-  initialOpen?: string;
   /** 시험 · 측정용: 처음 고른 카드 (직접 고른 것으로 본다) */
   initialPicked?: string[];
   /** 시험용: 연구 칸 처음 확인 상태 (없으면 규칙대로) */
@@ -78,7 +76,6 @@ export function CommandPanel({
   active = true,
   hidden = false,
   initialStep,
-  initialOpen,
   initialPicked,
   initialResearchConfirmed,
   initialFit = 0,
@@ -89,7 +86,6 @@ export function CommandPanel({
 }: Props) {
   const tr = useT();
   const tree = useTree();
-  const { reduced, mul } = useMotion();
   const plan = model.plan!;
   const seasonTurn = plan.turnKind === 'season';
   const closed = researchClosed(def, state);
@@ -103,25 +99,27 @@ export function CommandPanel({
   };
   const [picked, setPicked] = useState<string[]>(initialPicked ?? []);
   const [confirmed, setConfirmed] = useState<Set<string>>(startConfirmed);
-  const [step, setStep] = useState<string | null>(initialStep ?? initialOpen ?? null);
+  const [step, setStep] = useState<string | null>(initialStep ?? null);
   const [unpicked, setUnpicked] = useState<Unpicked | undefined>();
   const [focusCard, setFocusCard] = useState<string | undefined>();
+  /** 지금 칸을 "바꾸기"로 열었나 (열 때 이미 고른 칸) — 판 큰 버튼이 "확인" */
+  const [changing, setChanging] = useState(false);
   const startTarget = useRef(state.research?.target);
-  const timer = useRef<number | undefined>(undefined);
   const goRef = useRef<HTMLButtonElement>(null);
+  const stageGoRef = useRef<HTMLButtonElement>(null);
   const headRef = useRef<HTMLHeadingElement>(null);
 
   // 턴이 바뀌면 처음으로 (닫힌 채, 아무것도 고르지 않음)
   useEffect(() => {
     setPicked(initialPicked ?? []);
     setConfirmed(startConfirmed());
-    setStep(initialStep ?? initialOpen ?? null);
+    setStep(initialStep ?? null);
     setUnpicked(undefined);
     setFocusCard(undefined);
+    setChanging(false);
     startTarget.current = state.research?.target;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [model.key]);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
 
   // 같은 턴 안에서 후보가 바뀌면(연구 목표를 바꿈) 남은 것은 두고 없어진 것은 푼다 — 대신 골라 주지 않는다
   const prevChoices = useRef(model.choices);
@@ -176,23 +174,8 @@ export function CommandPanel({
   useEffect(() => onFood?.(foodPolicy), [foodPolicy, onFood]);
   useEffect(() => onStage?.(step !== null && !hidden), [step, hidden, onStage]);
 
-  /** 고른 뒤 다음 칸으로: 아직 안 고른 칸이 있으면 그 칸, 다 골랐으면 판을 닫고 큰 버튼에 포커스 */
-  const advance = useCallback(
-    (f: FlowInput) => {
-      const nx = nextStep(f);
-      const go = () => {
-        if (nx) setStep(nx);
-        else {
-          setStep(null);
-          requestAnimationFrame(() => goRef.current?.focus());
-        }
-      };
-      window.clearTimeout(timer.current);
-      if (reduced || mul === 0) go();
-      else timer.current = window.setTimeout(go, ADVANCE_MS);
-    },
-    [reduced, mul],
-  );
+  /** 고른 뒤: 판에 남고 포커스만 판 큰 버튼으로 (Enter 한 번이면 다음) */
+  const focusStageGo = useCallback(() => requestAnimationFrame(() => stageGoRef.current?.focus({ preventScroll: true })), []);
 
   const blockedOf = useCallback((v: string, f: string) => plan.growthMeta(f, v).blocked, [plan]);
   const pick = useCallback(
@@ -203,47 +186,75 @@ export function CommandPanel({
       setPicked(r.picked);
       if (ch.group === 'village') setUnpicked(undefined);
       else if (r.unpicked) setUnpicked(r.unpicked);
-      advance(flowOf(r.picked, confirmed));
+      setFocusCard(ch.id); // 조언 줄이 고른 카드 것으로
+      focusStageGo();
     },
-    [picked, model, growthInfo, blockedOf, advance, flowOf, confirmed],
+    [picked, model, growthInfo, blockedOf, focusStageGo],
   );
   const pickResearch = useCallback(
     (id: string) => {
       if (plan.research.closed) return;
       if (state.research?.target !== id) send(plan.research.command(id));
-      const conf = new Set(confirmed).add('research');
-      setConfirmed(conf);
-      advance(flowOf(picked, conf));
+      setConfirmed((c) => new Set(c).add('research'));
+      focusStageGo();
     },
-    [plan, send, confirmed, advance, flowOf, picked, state.research?.target],
+    [plan, send, focusStageGo, state.research?.target],
   );
   const confirm = useCallback(() => {
     if (!ready || error) return;
     send(plan.command(pickedIds));
   }, [ready, error, send, plan, pickedIds]);
 
-  /** 큰 버튼: 다음 할 단계를 열거나, 다 골랐으면 보낸다 */
+  /** 칸으로 간다: 열 때 이미 고른 칸이면 "바꾸기"(판 큰 버튼 "확인") */
+  const goTo = useCallback(
+    (id: string) => {
+      const sec = sections.find((x) => x.id === id);
+      setStep(id);
+      setChanging(!!sec && stepState(sec, flow) === 'done');
+    },
+    [sections, flow],
+  );
+  /** 요약판 큰 버튼: 다음 할 단계를 열거나, 다 골랐으면 보낸다 */
   const goAction = useCallback(() => {
-    if (todo) setStep(todo);
+    if (todo) goTo(todo);
     else confirm();
-  }, [todo, confirm]);
-  const open = useCallback((id: string) => canOpen(flow, id) && setStep(id), [flow]);
+  }, [todo, confirm, goTo]);
+  const open = useCallback((id: string) => canOpen(flow, id) && goTo(id), [flow, goTo]);
   const closeStage = useCallback(() => {
     setStep(null);
+    setChanging(false);
     requestAnimationFrame(() => goRef.current?.focus());
   }, []);
 
   const stepSec = step ? sections.find((x) => x.id === step) : undefined;
+  const stepDone = !!stepSec && stepState(stepSec, flow) !== 'todo';
+  // 판 큰 버튼의 이름은 이 칸을 고른 뒤의 흐름으로 미리 정한다 (고르기 전에는 흐린 채 같은 이름)
+  const afterFlow: FlowInput | undefined = stepSec
+    ? stepSec.kind === 'research'
+      ? { ...flow, confirmed: new Set(confirmed).add('research') }
+      : { ...flow, pickedGroups: new Set([...flow.pickedGroups, stepSec.groups.find((g) => g !== 'major') ?? stepSec.groups[0]!]) }
+    : undefined;
+  const stageNext = afterFlow ? nextStep(afterFlow) : undefined;
+  /** 판 큰 버튼: 고르기 전에는 아무것도 안 함 · 바꾸기면 확인 · 다음 칸 · 마지막 칸이면 보낸다 */
+  const stageGo = useCallback(() => {
+    if (!stepDone) return;
+    const nx = nextStep(flow);
+    if (nx) {
+      setStep(nx);
+      setChanging(false);
+    } else if (changing) closeStage();
+    else confirm();
+  }, [stepDone, flow, changing, closeStage, confirm]);
   const rowsOf = useCallback((sec: PlanSection): Choice[] => (sec.kind === 'research' ? [] : sec.groups.flatMap((g) => model.choices.filter((c) => c.group === g))), [model]);
 
-  // 카드 판을 열면 첫 포커스: 이미 고른 카드 · 짓는 중 카드, 그 밖은 제목 (Enter 연타로 첫 카드가 골라지지 않게)
+  // 카드 판을 열면 첫 포커스: 이미 고른 칸이면 판 큰 버튼, 짓는 중 카드, 그 밖은 제목 (Enter 연타로 첫 카드가 골라지지 않게)
   const stageRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (!step || hidden) return;
     const f = requestAnimationFrame(() => {
       const root = stageRef.current;
       if (!root) return;
-      const el = root.querySelector<HTMLElement>('[data-card][aria-pressed=true]') ?? (plan.going ? root.querySelector<HTMLElement>(`[data-card="${plan.going}"]`) : null) ?? headRef.current;
+      const el = (root.querySelector('[data-card][aria-pressed=true]') ? stageGoRef.current : null) ?? (plan.going ? root.querySelector<HTMLElement>(`[data-card="${plan.going}"]`) : null) ?? headRef.current;
       el?.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(f);
@@ -280,12 +291,12 @@ export function CommandPanel({
           cards[j]!.focus();
         } else if (e.key === 'Enter' && !onButton) {
           e.preventDefault();
-          if (stepState(stepSec, flow) !== 'todo') advance(flow);
+          stageGo();
         } else if (e.key === 'Backspace') {
           const prev = prevStep(flow, step);
           if (prev) {
             e.preventDefault();
-            setStep(prev);
+            goTo(prev);
           }
         } else if (e.key === 'Escape') {
           e.preventDefault();
@@ -438,6 +449,17 @@ export function CommandPanel({
           cards={cards}
           advice={advice}
           labor={labor}
+          go={
+            <BigButton
+              compact
+              buttonRef={stageGoRef}
+              title={changing ? tr.t('ui.cards.go.confirm') : stageNext ? tr.t('ui.cards.go.next', { name: labelOf(stageNext) }) : tr.t(seasonTurn ? 'ui.cmd.go.season' : 'ui.cmd.go.month')}
+              {...(!changing && !stageNext ? { sub: (stepDone && error) || goText(tr, def, state) } : {})}
+              onClick={stageGo}
+              disabled={!stepDone || (!changing && !stageNext && !!error)}
+              data-cards-go={changing ? 'confirm' : (stageNext ?? 'send')}
+            />
+          }
           {...(stepSec.kind === 'research' && tree && !closed ? { treeLink: () => tree.open(plan.research.cards.find((c) => c.selected && c.id !== 'rest')?.id) } : {})}
           onJump={(id) => open(id)}
           onClose={closeStage}
@@ -527,15 +549,22 @@ export function CommandPanel({
   );
 }
 
-/** 연구 카드 그림: 야영지 둘레 땅 띠 위에 그 칸의 그림을 마름모에 (새 그림 없음). "쉰다"는 불 */
+/**
+ * 연구 카드 그림: 야영지 둘레 땅 띠 위에 그 칸의 그림을 마름모에 (새 그림 없음). "쉰다"는 불.
+ * S3-C-1-2: 아이콘이 먼저 보이게 — 마름모 76 · 아이콘 46, 갈래 색(발전 나무의 --br-<갈래>), 땅 띠는 흐리게 뒤로.
+ * 줄임 단계에서도 아이콘은 줄이지 않는다(연구 카드 그림 칸의 가장 작은 높이, choiceCard.module.css).
+ */
 function ResearchArt({ def, state, id }: { def: ChapterDefinition; state: GameState; id: string }) {
   const season = monthDef(def, state).season;
+  const branch = techView(def, state).cells.find((c) => c.id === id)?.branch;
   return (
     <>
-      <StripArt state={state} spec={{ season, box: stripCrop(state, 'early', null, 300), shelter: state.shelter?.kind ?? 'tent' }} />
-      <span className={p.artIcon}>
-        <Diamond size={54} state="target" tone="growth">
-          {id === 'rest' ? <FaceIcon name="flame" size={22} /> : <CellIcon id={id} size={30} />}
+      <span className={p.artStrip}>
+        <StripArt state={state} spec={{ season, box: stripCrop(state, 'early', null, 300), shelter: state.shelter?.kind ?? 'tent' }} />
+      </span>
+      <span className={p.artIcon} style={{ ['--bc' as string]: branch ? `var(--br-${branch}, var(--bronze))` : 'var(--cta)' }} data-research-icon={branch ?? 'rest'}>
+        <Diamond size={76} state="target" tone="growth">
+          {id === 'rest' ? <FaceIcon name="flame" size={34} /> : <CellIcon id={id} size={46} />}
         </Diamond>
       </span>
     </>

@@ -1,6 +1,6 @@
 // 넘어가기 화면 (S3-B-g-2, DESIGN §C5.4 "1년 회고 + 넘어가기"): 1년차 2월 정산판의 큰 버튼 다음, 2년차 봄 명령 화면 앞에 한 번.
 // 땅 바탕(물러남) 위 판 하나 — 머리: "첫해의 끝" · "이제부터 한 계절씩" · 규칙 두 줄 |
-// 첫해의 기록(연대기, 안쪽 스크롤) | 첫해 정리(사람 · 잃은 사람 · 켜진 칸 · 남은 식량 · 장작) | 아래 띠: 세 과제 점 · 큰 버튼 "2년차 봄을 맞는다".
+// 첫해의 기록(연대기, 안쪽 스크롤) | 첫해 정리(사람 · 잃은 사람 · 켜진 칸 · 남은 식량 · 장작) | 아래 띠: 세 과제 점 · 큰 버튼 "다음 계절로 · 2년차 · 봄".
 // 엔진 · flow.ts는 그대로다: 이 화면은 GameView의 UI 상태이고, 큰 버튼이 예전처럼 nextMonth를 보낸다.
 // 느티(케른)가 불가에서 첫해를 이야기하는 회고 문장은 콘텐츠라 S4b에서 (지금은 이미 쓰인 연대기 줄을 그대로 보인다).
 
@@ -110,7 +110,7 @@ export function YearTurnScreen({ def, state, onNext }: Props) {
               <GoalList def={def} state={state} row />
             </section>
             <div className={y.go} data-year-next="">
-              <BigButton title={nextTurnText(tr, def, state)} onClick={onNext} autoFocus />
+              <BigButton {...nextTurnText(tr, def, state, { afterYearTurn: true })} onClick={onNext} autoFocus />
             </div>
           </footer>
         </Panel>

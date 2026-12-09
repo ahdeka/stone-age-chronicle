@@ -596,10 +596,12 @@
 }
 
 .bond {
+  position: relative;
   margin: 0;
   min-width: 0;
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
 }
 
 .bondText {
@@ -612,6 +614,57 @@
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+/* 자리가 있는 높이에서는 네 줄까지 다 보인다 (S3-C-1-2) */
+@media (min-height: 800px) {
+  .bondText {
+    -webkit-line-clamp: 4;
+  }
+}
+
+/* 넘칠 때만: 장부 줄의 펼침 표시와 같은 모양 (마름모 + "펼치기" · "접기") */
+.bondMore {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--fs-xs);
+  line-height: 1.2;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.bondMore:hover,
+.bondMore:focus-visible {
+  color: var(--text);
+}
+
+.bond[data-bond-open] .mark {
+  background: var(--bronze);
+  border-color: var(--bronze);
+}
+
+/* 전문 칸: 관계 줄 위에 뜬다 (정산판 높이를 바꾸지 않게) */
+.bondPop {
+  position: absolute;
+  left: -12px;
+  bottom: calc(100% + 8px);
+  z-index: 5;
+  width: min(560px, 60vw);
+  padding: 12px 14px;
+  border: 1px solid var(--bronze-line);
+  background: var(--panel);
+  box-shadow: 0 8px 24px #000a;
+  word-break: keep-all;
+  font-family: var(--font-serif);
+  font-size: var(--fs-body);
+  line-height: 1.6;
+  color: var(--prose);
 }
 
 .go {

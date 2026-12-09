@@ -96,64 +96,23 @@
   font-size: var(--fs-sm);
 }
 
-.lines {
+/* 날짜 줄 · 부족 이름 · 네 줄 · 버튼 자리가 한 덩이 (S3-C §7.1): 버튼 자리는 처음부터 비워 두고, 네 줄은 전문 자리를 잡아 둔다 */
+.wrap {
   position: absolute;
   left: 48px;
   right: 48px;
-  bottom: clamp(64px, 16vh, 120px);
-  max-width: 780px;
+  bottom: clamp(28px, 7vh, 72px);
+  max-width: 860px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: clamp(8px, 1.8vh, 16px);
 }
 
 @media (max-width: 720px) {
-  .lines {
+  .wrap {
     left: 16px;
     right: 16px;
-    bottom: 80px;
-  }
-}
-
-.line {
-  margin: 0;
-  font-family: var(--font-serif);
-  font-size: calc(1.625rem * var(--font-scale));
-  line-height: 1.75;
-  transition: color calc(1.2s * var(--motion-scale)) ease;
-}
-
-@media (max-width: 720px) {
-  .line {
-    font-size: calc(1.25rem * var(--font-scale));
-  }
-}
-
-.now {
-  color: var(--text);
-}
-
-.past {
-  color: var(--text-past);
-}
-
-.titleWrap {
-  position: absolute;
-  left: 48px;
-  right: 48px;
-  bottom: clamp(48px, 13vh, 110px);
-  max-width: 820px;
-  display: flex;
-  flex-direction: column;
-  gap: clamp(12px, 2.6vh, 20px);
-  animation: fadeUp calc(1s * var(--motion-scale)) ease-out both;
-}
-
-@media (max-width: 720px) {
-  .titleWrap {
-    left: 16px;
-    right: 16px;
-    bottom: 70px;
+    bottom: 40px;
   }
 }
 
@@ -167,39 +126,71 @@
 .title {
   margin: 0;
   font-family: var(--font-title);
-  font-size: clamp(2.75rem, min(8vw, 11vh), 4.75rem);
+  font-size: clamp(2.25rem, min(7vw, 8.5vh), 4.25rem);
   font-weight: 700;
   line-height: 1.1;
-  animation: titleIn calc(1.4s * var(--motion-scale)) ease-out both;
+  animation: titleIn calc(1.2s * var(--motion-scale)) ease-out calc(0.3s * var(--motion-scale)) both;
 }
 
-.tagline {
+.early {
+  animation: fadeUp calc(0.8s * var(--motion-scale)) ease-out calc(0.3s * var(--motion-scale)) both;
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+}
+
+.line {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: calc(1.375rem * var(--font-scale));
-  line-height: 1.7;
-  color: var(--icon);
+  font-size: calc(1.5rem * var(--font-scale));
+  line-height: 1.6;
+  transition: color calc(1.2s * var(--motion-scale)) ease;
 }
 
-.buttons {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 16px;
-  margin-top: 8px;
+@media (max-width: 720px) {
+  .line {
+    font-size: calc(1.25rem * var(--font-scale));
+  }
+}
+
+@media (max-height: 700px) {
+  .line {
+    font-size: calc(1.375rem * var(--font-scale));
+    line-height: 1.55;
+  }
+}
+
+/* 아직 치지 않은 글자: 자리만 */
+.rest {
+  visibility: hidden;
+}
+
+.now {
+  color: var(--text);
+}
+
+.past {
+  color: var(--text-past);
 }
 
 .go {
-  width: min(380px, 100%);
+  /* 글자가 커져도(설정 "아주 크게") 버튼 글이 끊기지 않게 글 길이만큼 넓어진다 */
+  width: max-content;
+  min-width: min(380px, 100%);
+  max-width: 100%;
+  margin-top: 6px;
 }
 
-.later {
-  animation: fadeUp calc(0.8s * var(--motion-scale)) ease-out calc(0.6s * var(--motion-scale)) both;
+.goWait {
+  visibility: hidden;
 }
 
-.later2 {
-  /* 버튼: 부족 이름 1초 뒤 (인트로 약 8초, 4차 피드백) */
-  animation: fadeUp calc(0.8s * var(--motion-scale)) ease-out calc(1s * var(--motion-scale)) both;
+.goShown {
+  animation: fadeUp calc(0.8s * var(--motion-scale)) ease-out both;
 }
 
 .progress {

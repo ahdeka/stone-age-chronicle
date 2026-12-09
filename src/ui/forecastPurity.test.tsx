@@ -74,7 +74,7 @@ function previewAll(s: GameState): number {
       <MotionProvider>
         <I18nProvider tables={tables} globals={{ tribe: '잿빛강 사람들' }}>
           <TreeContext.Provider value={treeApi}>
-            <CommandPanel def={ch1} state={s} model={model} send={noop} initialPicked={planOf(s)} initialOpen="village" />
+            <CommandPanel def={ch1} state={s} model={model} send={noop} initialPicked={planOf(s)} initialStep="village" />
           </TreeContext.Provider>
         </I18nProvider>
       </MotionProvider>,

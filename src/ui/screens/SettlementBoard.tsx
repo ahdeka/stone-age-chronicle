@@ -2,7 +2,7 @@
 // 땅 바탕(물러남) 위에 판 하나: 제목("2년차 · 봄이 끝났다" / "1년차 · 봄 · 3월이 끝났다") + 이 턴 한 줄(연대기) · 등급 하나,
 // 세 칸 — 있었던 일(단계 회고 · 사건과 고른 것 · 정산의 이야기 줄) | 장부(남은 값 크게 + 변화량, 펼치면 처음 · 얻음 · 씀 · 남음) |
 // 사람(죽음 · 떠남 · 돌아옴 · 다침 · 족장 자리 빔과 언제 정하는지 · 자리 잇기),
-// 아래 띠 — 연구 링 + 나무 한 줄(+ 이 턴 받은 선물의 출처), 세 길 점과 새로 켜진 점, 관계 판정 한 줄, 큰 버튼("여름을 맞는다").
+// 아래 띠 — 연구 링 + 나무 한 줄(+ 이 턴 받은 선물의 출처), 세 길 점과 새로 켜진 점, 관계 판정 한 줄, 큰 버튼("다음 계절로 · 여름").
 // 넘치면 글자를 줄이지 않고 정보를 줄인다(계획 §7.2): 있었던 일 칸은 안쪽 스크롤. 장부 · 사람 칸은 넘치는 칸만 따로 줄인다 —
 //   장부(data-ledger-fit) 1 = 경고 아닌 펼친 줄 중 마지막으로 연 것 말고는 접음, 2 = 펼친 줄의 얻음 · 씀을 줄여 보임,
 //   3 = 펼친 줄은 처음 · 얻음 · 씀 · 남음 열만 (그래도 넘치면 장부 칸 안쪽 스크롤) / 사람(data-people-fit) 1 = 셋 + "외 n명", 2 = 둘, 3 = 하나 (g-1).
@@ -19,7 +19,7 @@ import { personPortrait } from '../components/Decision';
 import { Layer } from '../components/SceneView';
 import { alertWhat, dateText, groupAlerts, lineText, stepLabel } from '../format';
 import { useT } from '../i18n';
-import { devWideLedger } from '../dev/stage';
+import { devBondFill, devBondOpen, devWideLedger, fillText } from '../dev/stage';
 import { ledgerRows, peopleChanges, type DetailGroup, type LedgerRow } from '../ledger';
 import { openingRecaps, recapOf, techSummary } from '../story';
 import { cellName, cellPct, giftSourceText } from '../techText';
@@ -41,16 +41,24 @@ const hideLevels = (i: number) => [1, 2, 3].filter((level) => i >= PEOPLE_FIT + 
 /** 줄임 단계의 끝: 장부 · 사람 */
 const FIT_MAX = { ledger: 3, people: PEOPLE_FIT } as const;
 
-/** 큰 버튼 글: 다음 턴의 이름 — 계절 턴 "여름을 맞는다", 1년차 "4월을 맞는다", 1년차 2월 "2년차 봄을 맞는다" */
-export function nextTurnText(tr: ReturnType<typeof useT>, def: ChapterDefinition, state: GameState): string {
-  if (state.step === 'ended') return tr.t('ui.next.ending');
+/**
+ * 큰 버튼 글 (S3-C §7): 큰 제목은 하는 일, 작은 줄은 다음 턴의 이름.
+ * 1년차 "다음 달로 / 4월", 계절 턴 "다음 계절로 / 여름", 해가 바뀌면 "다음 계절로 / 3년차 · 봄",
+ * 1년차 2월 정산판(넘어가기 화면이 이어짐)은 "첫해를 돌아본다"(작은 줄 없음), 넘어가기 화면은 afterYearTurn으로 "다음 계절로 / 2년차 · 봄".
+ */
+export function nextTurnText(tr: ReturnType<typeof useT>, def: ChapterDefinition, state: GameState, opts: { afterYearTurn?: boolean } = {}): { title: string; sub?: string } {
+  if (state.step === 'ended') return { title: tr.t('ui.next.ending') };
   const next = state.month + 1;
   const d = calendarDate(def, state, next);
   const season = tr.t(`season.${d.season}`);
   const kind = turnKindAt(def, state, next);
-  if (kind === 'season' && state.work.turn.kind !== 'season') return tr.t('ui.board.next.year', { year: d.year, season });
-  if (kind === 'season') return tr.t('ui.board.next.season', { season });
-  return tr.t('ui.board.next.month', { num: d.number });
+  const firstSeason = kind === 'season' && state.work.turn.kind !== 'season';
+  if (firstSeason && !opts.afterYearTurn) return { title: tr.t('ui.board.next.firstYear') };
+  if (kind === 'season') {
+    const newYear = firstSeason || d.year !== calendarDate(def, state, state.month).year;
+    return { title: tr.t('ui.board.next.season'), sub: newYear ? tr.t('ui.board.next.sub.year', { year: d.year, season }) : tr.t('ui.board.next.sub.season', { season }) };
+  }
+  return { title: tr.t('ui.board.next.month'), sub: tr.t('ui.board.next.sub.month', { num: d.number }) };
 }
 
 /** 판 제목: "2년차 · 봄이 끝났다" / "1년차 · 봄 · 3월이 끝났다" */
@@ -314,6 +322,59 @@ export function ledgerNameWidth(rows: readonly { name: string }[]): string {
   return `calc(var(--fs-sm) * ${Math.min(n, LEDGER_NAME.max)})`;
 }
 
+/**
+ * 관계 판정 줄 (S3-C-1-2): 자리가 있으면 다 보인다(높이 800 이상은 네 줄, 그 아래는 두 줄).
+ * 그래도 넘치면 "펼치기" 단추(키보드로도)가 나오고, 누르면 줄 위에 전문 칸이 뜬다(Esc · 다시 누르면 닫힘). 글자는 줄이지 않는다.
+ */
+function BondLine({ text }: { text: string }) {
+  const tr = useT();
+  const id = useId();
+  const ref = useRef<HTMLSpanElement>(null);
+  const [over, setOver] = useState(false);
+  const [open, setOpen] = useState(devBondOpen);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const check = () => setOver(el.scrollHeight > el.clientHeight + 1);
+    check();
+    const ro = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(check);
+    ro?.observe(el);
+    document.fonts?.ready.then(check).catch(() => {});
+    return () => ro?.disconnect();
+  }, [text]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      setOpen(false);
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [open]);
+  const act = tr.t(open ? 'ui.progress.fold.close' : 'ui.progress.fold.open');
+  return (
+    <div className={s.bond} data-bond="" {...(open ? { 'data-bond-open': '' } : {})}>
+      <span className={s.footKicker}>{tr.t('ui.board.bond')}</span>
+      <span ref={ref} className={s.bondText} {...(over ? { 'data-folded': '' } : {})}>
+        {text}
+      </span>
+      {over && (
+        <button type="button" className={s.bondMore} aria-expanded={open} aria-controls={id} aria-label={tr.t('ui.board.bond.more', { act })} onClick={() => setOpen((x) => !x)} data-bond-more="">
+          <span className={s.mark} aria-hidden="true" />
+          {act}
+        </button>
+      )}
+      {open && (
+        <div id={id} className={s.bondPop} role="region" aria-label={tr.t('ui.board.bond')} data-bond-pop="">
+          {text}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** 장부 한 줄: 머리(아이콘 · 이름 · 남은 값 크게 · 작은 값 · 변화량) 단추 + 펼친 열 */
 function LedgerRowView({ row: r, open, keep, onToggle }: { row: LedgerRow; open: boolean; keep: boolean; onToggle: () => void }) {
   const tr = useT();
@@ -453,7 +514,8 @@ function Footer({ def, state, goals, bonds, tech, onNext }: { def: ChapterDefini
     const n = l.params?.['n'];
     if (typeof g === 'object' && 'key' in g && typeof n === 'number') lit.set(g.key.slice('goal.'.length), n);
   }
-  const bondText = bonds.map((l) => lineText(tr, l)).join(' ');
+  const bondFill = devBondFill();
+  const bondText = [...bonds.map((l) => lineText(tr, l)), ...(bondFill ? [fillText(bondFill)] : [])].join(' ');
   return (
     <footer className={s.foot}>
       <button type="button" className={s.research} onClick={() => tree?.open(focusId)} title={tr.t('ui.board.research.open')} data-board-research="">
@@ -484,15 +546,12 @@ function Footer({ def, state, goals, bonds, tech, onNext }: { def: ChapterDefini
         })}
       </ul>
       {bondText ? (
-        <p className={s.bond} title={bondText} data-bond="">
-          <span className={s.footKicker}>{tr.t('ui.board.bond')}</span>
-          <span className={s.bondText}>{bondText}</span>
-        </p>
+        <BondLine text={bondText} />
       ) : (
         <span className={s.bond} />
       )}
       <div className={s.go} data-board-next="">
-        <BigButton title={nextTurnText(tr, def, state)} onClick={onNext} autoFocus />
+        <BigButton {...nextTurnText(tr, def, state)} onClick={onNext} autoFocus />
       </div>
     </footer>
   );

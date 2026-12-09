@@ -28,6 +28,11 @@ const doMeasure = args.includes('--measure');
 if (doMeasure) args.splice(args.indexOf('--measure'), 1);
 const useCdp = args.includes('--cdp');
 if (useCdp) args.splice(args.indexOf('--cdp'), 1);
+// --motion (S3-C-1-2, --cdp만): 움직임 줄이기를 켜지 않고 찍는다 — 서막 타자 중 모습 (글꼴이 들어온 뒤 2초)
+const motion = args.includes('--motion');
+if (motion) args.splice(args.indexOf('--motion'), 1);
+// --font 1|2|3 (S3-C-1-2, --cdp만): 설정의 글자 크기 (3 = 아주 크게)를 페이지를 열기 전에 넣는다
+const font = flag('--font', '');
 const out = resolve(flag('--out', 'docs/design/ui-b/review'));
 const sizes = flag('--sizes', '1366x650,1536x695,1920x950')
   .split(',')
@@ -97,7 +102,8 @@ async function mainCdp(port: number) {
       });
     const evaluate = async <T,>(expression: string) => (await send<{ result: { value?: T } }>('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result.value as T;
     await send('Page.enable');
-    await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    if (!motion) await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    if (font) await send('Page.addScriptToEvaluateOnNewDocument', { source: `try { const k = 'sac.settings'; const s = JSON.parse(localStorage.getItem(k) || '{}'); s.fontScale = ${Number(font)}; localStorage.setItem(k, JSON.stringify(s)); } catch {}` });
     for (const { name, query } of shots) {
       for (const [w, h] of sizes) {
         await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });

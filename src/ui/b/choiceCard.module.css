@@ -61,10 +61,16 @@
   filter: none;
 }
 
-.pic > svg {
+.pic > svg,
+.pic > span > svg {
   display: block;
   width: 100%;
   height: 100%;
+}
+
+/* 연구 카드 (S3-C-1-2): 줄임 단계에서도 칸 아이콘(마름모 76)이 다 보이게 그림 칸의 가장 작은 높이 */
+[data-research-card] .pic {
+  min-height: 92px;
 }
 
 .body {

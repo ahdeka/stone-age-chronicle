@@ -155,78 +155,124 @@ const FLOW = String.raw`(() => {
   const st = document.querySelector('[data-cards]');
   const secs = Object.fromEntries([...document.querySelectorAll('section[data-section]')].map((x) => [x.dataset.section, x.dataset.stepState]));
   const go = document.querySelector('[data-go]');
+  const sg = document.querySelector('[data-cards-go]');
   const a = document.activeElement;
-  return { screen, step: st ? st.dataset.cards : null, secs, pressed: st ? st.querySelectorAll('[data-card][aria-pressed=true]').length : 0, go: go ? go.dataset.go : null, focus: a ? (a.dataset.go ? 'go' : a.dataset.card ? 'card:' + a.dataset.card : a.hasAttribute('data-cards-title') ? 'title' : a.tagName) : null, unpicked: !!document.querySelector('[data-unpicked]') };
+  const pressedCard = st ? st.querySelector('[data-card][aria-pressed=true]') : null;
+  return {
+    screen,
+    step: st ? st.dataset.cards : null,
+    secs,
+    pressed: st ? st.querySelectorAll('[data-card][aria-pressed=true]').length : 0,
+    pressedId: pressedCard ? pressedCard.dataset.card : null,
+    go: go ? go.dataset.go : null,
+    stageGo: sg ? sg.dataset.cardsGo : null,
+    stageGoOff: sg ? sg.disabled : null,
+    focus: a ? (a.dataset.go ? 'go' : a.dataset.cardsGo ? 'stagego' : a.dataset.card ? 'card:' + a.dataset.card : a.hasAttribute('data-cards-title') ? 'title' : a.tagName) : null,
+    unpicked: !!document.querySelector('[data-unpicked]'),
+  };
 })()`;
 
 /**
- * 선택 흐름 (S3-C-1-1, --flow): 세 칸이 확인되기 전에는 어떤 길(클릭 · 숫자 · Enter)로도 보내지 않는다,
- * 누르고 있는 키는 무시, 큰 일에서 식량으로 바꾸면 마을 일 확인이 풀림(대신 고르지 않음), 첫 포커스(제목 / 고른 카드).
+ * 선택 흐름 (S3-C-1-1, S3-C-1-2에서 고침, --flow): 세 칸이 확인되기 전에는 어떤 길(클릭 · 숫자 · Enter)로도 보내지 않는다,
+ * 누르고 있는 키는 무시. S3-C-1-2: 카드를 고르면 판에 남는다(다른 숫자 = 바꿈), 판 큰 버튼은 고르기 전 흐림 · 고르면 다음 칸 · 마지막 칸이면 보냄,
+ * "바꾸기"로 연 칸은 "확인"(다 골랐으면 판을 닫음). 큰 일에서 식량으로 바꾸면 마을 일 확인이 풀림(대신 고르지 않음), 첫 포커스(제목).
  */
 async function flowCase(cdp: Cdp, port: number, w: number, h: number): Promise<string[]> {
   const bad: string[] = [];
   const at = `${w}x${h}`;
-  type F = { screen: string | null; step: string | null; secs: Record<string, string>; pressed: number; go: string | null; focus: string | null; unpicked: boolean };
+  type F = { screen: string | null; step: string | null; secs: Record<string, string>; pressed: number; pressedId: string | null; go: string | null; stageGo: string | null; stageGoOff: boolean | null; focus: string | null; unpicked: boolean };
   const get = () => cdp.eval<F>(FLOW);
   const key = async (k: string, repeat = false) => {
     if (repeat) await pressRepeat(cdp, k);
     else await press(cdp, k);
     await sleep(400);
   };
-  const clickGo = async () => {
-    await cdp.eval(`document.querySelector('[data-go]')?.click(); true`);
+  const click = async (sel: string) => {
+    await cdp.eval(`document.querySelector(${JSON.stringify(sel)})?.click(); true`);
     await sleep(400);
   };
+  /** 고를 수 있는 카드 번호 (n번째, 0부터) */
+  const pickable = (n: number) => cdp.eval<number>(`(() => { const all = [...document.querySelectorAll('[data-cards] [data-card]')]; const ok = all.map((c, i) => [c, i]).filter(([c]) => !c.hasAttribute('aria-disabled') && c.getAttribute('data-row') !== 'reindeer_big_hunt'); return ok.length ? ok[Math.min(${n}, ok.length - 1)][1] : -1; })()`);
   await setup(cdp, port, w, h, 'preset=year2_spring&seed=probe-a', true);
   let f = await get();
   if (f.screen !== 'command' || f.step) bad.push(`${at}: 처음 명령 화면이 아니거나 카드 판이 열려 있음 ${JSON.stringify(f)}`);
-  // Enter 넷: 첫 번째는 다음 할 단계를 열고, 그다음은 제목에 포커스라 아무것도 하지 않는다
+  // Enter 넷: 첫 번째는 다음 할 단계를 열고(제목에 포커스), 그다음은 판 큰 버튼(흐림)이라 아무것도 하지 않는다
+  const first = f.go;
   for (let i = 0; i < 4; i++) await key('Enter');
   f = await get();
-  if (f.screen !== 'command' || !f.step || f.focus !== 'title' || f.pressed) bad.push(`${at}: Enter 연타 뒤 ${JSON.stringify(f)}`);
-  // 큰 버튼 누르기 셋
-  for (let i = 0; i < 3; i++) await clickGo();
+  if (f.screen !== 'command' || f.step !== first || f.focus !== 'title' || f.pressed || f.stageGoOff !== true) bad.push(`${at}: Enter 연타 뒤 ${JSON.stringify(f)}`);
+  // 요약판 큰 버튼 셋 · 판 큰 버튼 셋 (흐림)
+  for (let i = 0; i < 3; i++) await click('[data-go]');
+  for (let i = 0; i < 3; i++) await click('[data-cards-go]');
   f = await get();
-  if (f.screen !== 'command') bad.push(`${at}: 고르기 전 큰 버튼으로 보내짐`);
+  if (f.screen !== 'command' || f.pressed) bad.push(`${at}: 고르기 전 큰 버튼으로 보내지거나 골라짐 ${JSON.stringify(f)}`);
   // 누르고 있는 숫자 키
   await key('1', true);
   f = await get();
   if (f.pressed) bad.push(`${at}: 누르고 있는 숫자 키로 골라짐`);
-  // 칸마다 숫자 하나: 마지막 칸 전까지 큰 버튼 · Enter로 보내지지 않는다
-  for (let guard = 0; guard < 6; guard++) {
+  // 칸마다: 숫자 하나 → 판에 남음 · 판 큰 버튼에 포커스, 다른 숫자 → 바뀜, 마지막 칸 전에는 Enter = 다음 칸(보내지 않음)
+  for (let guard = 0; guard < 10; guard++) { // 여는 Enter 1 + 칸마다 숫자 · Enter 2 × 3 = 7
     f = await get();
     if (!f.step) break;
-    const first = await cdp.eval<number>(`[...document.querySelectorAll('[data-cards] [data-card]')].findIndex((c) => !c.hasAttribute('aria-disabled'))`);
-    await key(String(first + 1));
+    const step = f.step;
+    const a = await pickable(0);
+    const b = await pickable(1);
+    await key(String(a + 1));
     f = await get();
-    if (f.go !== 'send') {
-      await clickGo();
-      await key('Enter');
-      const g = await get();
-      if (g.screen !== 'command') bad.push(`${at}: ${JSON.stringify(f.secs)}에서 보내짐`);
+    if (f.step !== step || f.pressed !== 1 || f.focus !== 'stagego' || f.stageGoOff) bad.push(`${at}: ${step} 숫자로 고른 뒤 ${JSON.stringify(f)}`);
+    if (b !== a) {
+      const before = f.pressedId;
+      await key(String(b + 1));
+      f = await get();
+      if (f.step !== step || f.pressed !== 1 || f.pressedId === before) bad.push(`${at}: ${step} 다른 숫자로 바꾸지 못함 ${JSON.stringify(f)}`);
     }
+    if (f.stageGo === 'send') break;
+    await click('[data-go]');
+    if ((await get()).screen !== 'command') bad.push(`${at}: ${step}에서 요약판 큰 버튼으로 보내짐`);
+    await key('Enter');
+    f = await get();
+    if (f.screen !== 'command' || f.step === step || f.focus !== 'title') bad.push(`${at}: ${step}에서 Enter 뒤 다음 칸이 아님 ${JSON.stringify(f)}`);
   }
   f = await get();
-  if (f.step || f.go !== 'send' || f.focus !== 'go') bad.push(`${at}: 다 고른 뒤 판이 닫히고 큰 버튼에 포커스가 아님 ${JSON.stringify(f)}`);
-  // 누르고 있는 Enter는 보내지 않는다, 한 번 누르면 보낸다
+  if (f.stageGo !== 'send' || f.stageGoOff) bad.push(`${at}: 마지막 칸 판 큰 버튼이 보내기가 아님 ${JSON.stringify(f)}`);
+  // 누르고 있는 Enter는 보내지 않는다
   await key('Enter', true);
   if ((await get()).screen !== 'command') bad.push(`${at}: 누르고 있는 Enter로 보내짐`);
+  // "바꾸기": 식량 칸 줄을 누르면 판 큰 버튼은 "확인", 누르면(다 골랐으므로) 판이 닫히고 요약판 큰 버튼에 포커스
+  await click('section[data-section=food] > button');
+  f = await get();
+  if (f.step !== 'food' || f.stageGo !== 'confirm' || f.focus !== 'stagego') bad.push(`${at}: 바꾸기로 연 식량 칸 ${JSON.stringify(f)}`);
+  await key('Enter');
+  f = await get();
+  if (f.step || f.go !== 'send' || f.focus !== 'go' || f.screen !== 'command') bad.push(`${at}: 확인 뒤 판이 닫히고 큰 버튼에 포커스가 아님 ${JSON.stringify(f)}`);
+  // 한 번 누르면 보낸다
   await key('Enter');
   await sleep(600);
   if ((await get()).screen === 'command') bad.push(`${at}: 다 고른 뒤 Enter로 보내지지 않음`);
+  // 마지막 칸에서 판 큰 버튼으로 바로 보내기 (다음 판)
+  await setup(cdp, port, w, h, 'preset=year2_spring&seed=probe-b', true);
+  for (let guard = 0; guard < 10; guard++) { // 여는 Enter 1 + 칸마다 숫자 · Enter 2 × 3 = 7
+    f = await get();
+    if (f.screen !== 'command') break;
+    if (!f.step) await key('Enter');
+    else if (f.stageGoOff) await key(String((await pickable(0)) + 1));
+    else await key('Enter');
+  }
+  await sleep(600);
+  if ((await get()).screen === 'command') bad.push(`${at}: 판 큰 버튼(마지막 칸)으로 보내지지 않음`);
   // 큰 일에서 식량으로 (늦가을 시작, 대사냥): 마을 일 확인이 풀리고 까닭 줄, 마을 일 카드는 눌려 있지 않음
   await setup(cdp, port, w, h, 'preset=grey_river_autumn&seed=probe-a&cards=food', true);
-  await cdp.eval(`document.querySelector('[data-cards] [data-row=reindeer_big_hunt]')?.click(); true`);
-  await sleep(500);
+  await click('[data-cards] [data-row=reindeer_big_hunt]');
   f = await get();
-  if (f.secs['village'] !== 'skipped') bad.push(`${at}: 큰 일을 골라도 마을 일이 건너뛰어지지 않음 ${JSON.stringify(f.secs)}`);
-  await cdp.eval(`document.querySelector('section[data-section=food] > button')?.click(); true`);
+  if (f.secs['village'] !== 'skipped' || f.step !== 'food' || f.stageGo !== 'send') bad.push(`${at}: 큰 일을 고른 뒤 ${JSON.stringify(f)}`);
+  const nonBig = await pickable(0);
+  await cdp.eval(`document.querySelectorAll('[data-cards] [data-card]')[${nonBig}]?.click(); true`);
   await sleep(400);
-  await cdp.eval(`(() => { const c = [...document.querySelectorAll('[data-cards] [data-card]')].find((x) => x.getAttribute('data-row') !== 'reindeer_big_hunt' && !x.hasAttribute('aria-disabled')); c?.click(); return true; })()`);
-  await sleep(500);
   f = await get();
-  if (f.secs['village'] !== 'todo' || !f.unpicked) bad.push(`${at}: 큰 일에서 식량으로 바꾼 뒤 마을 일 ${f.secs['village']} · 까닭 줄 ${f.unpicked}`);
-  if (f.step === 'village' && f.pressed) bad.push(`${at}: 마을 일이 저절로 골라짐`);
+  if (f.secs['village'] !== 'todo' || !f.unpicked || f.stageGo !== 'village') bad.push(`${at}: 큰 일에서 식량으로 바꾼 뒤 마을 일 ${f.secs['village']} · 까닭 줄 ${f.unpicked} · 판 큰 버튼 ${f.stageGo}`);
+  await key('Enter');
+  f = await get();
+  if (f.step !== 'village' || f.pressed) bad.push(`${at}: 마을 일이 저절로 골라졌거나 칸이 아님 ${JSON.stringify(f)}`);
   if (f.step === 'village' && f.focus !== 'title') bad.push(`${at}: 마을 일 칸 첫 포커스 ${f.focus}`);
   console.log(`  [흐름 ${at}] ${bad.filter((b) => b.startsWith(at)).length ? '문제 있음' : '통과'}`);
   return bad;
@@ -316,6 +362,8 @@ interface RunResult {
   removedArticles: number;
   maxStrips: number;
   measures: Measure[];
+  /** 흐름에서 찾은 문제 (S3-C-1-2 서막 등) */
+  problems: string[];
   error?: string;
 }
 
@@ -341,7 +389,7 @@ async function setup(cdp: Cdp, port: number, w: number, h: number, query: string
 }
 
 async function playCase(cdp: Cdp, port: number, c: Case, w: number, h: number, opts: { raw?: boolean; turns?: number } = {}): Promise<RunResult> {
-  const res: RunResult = { name: c.name, size: `${w}x${h}`, reached: [], keys: 0, phases: [], removedPast: [], changedPast: 0, removedArticles: 0, maxStrips: 0, measures: [] };
+  const res: RunResult = { name: c.name, size: `${w}x${h}`, reached: [], keys: 0, phases: [], removedPast: [], changedPast: 0, removedArticles: 0, maxStrips: 0, measures: [], problems: [] };
   const turns = opts.turns ?? 1;
   await setup(cdp, port, w, h, c.query, false, opts.raw);
   await cdp.eval(PAGE_PROBE);
@@ -383,13 +431,23 @@ async function playCase(cdp: Cdp, port: number, c: Case, w: number, h: number, o
         continue;
       }
       if (s.screen === 'intro') {
-        if (!s.btns.includes('첫 달을 시작한다')) {
+        // S3-C-1-2: 시작 버튼 자리는 처음부터 있다(보이지 않음) — 끝은 data-intro-done으로 본다
+        const done = await cdp.eval<{ done: boolean; lines: number; goShown: boolean; focusGo: boolean }>(
+          `(() => { const g = document.querySelector('[data-intro-go]'); const b = g && g.querySelector('button'); return { done: !!document.querySelector('[data-intro-done]'), lines: document.querySelectorAll('[data-intro-line]').length, goShown: !!g && getComputedStyle(g).visibility !== 'hidden', focusGo: !!b && document.activeElement === b }; })()`,
+        );
+        if (!done.done) {
           await sleep(1200);
           await once('서막 글');
           await key('Enter'); // 건너뛰기
-          await sleep(1500); // 부족 이름 · 버튼이 나타나는 움직임
+          await sleep(1200); // 버튼이 나타나는 움직임
+          // 누르고 있는 Enter로는 시작하지 않는다
+          await pressRepeat(cdp, 'Enter');
+          await sleep(400);
+          const after = await cdp.eval<{ screen: string | null }>(`({ screen: document.querySelector('[data-screen]')?.dataset.screen ?? null })`);
+          if (after.screen !== 'intro') res.problems.push('서막: 누르고 있는 Enter로 시작됨');
           continue;
         }
+        if (done.lines !== 4 || !done.goShown || !done.focusGo) res.problems.push(`서막 끝: 네 줄 ${done.lines} · 버튼 보임 ${done.goShown} · 버튼 포커스 ${done.focusGo}`);
         await once('서막 끝');
         await key('Enter'); // 첫 달을 시작한다 (처음 포커스)
         await sleep(500);
@@ -640,6 +698,7 @@ async function main() {
           for (const m of r.measures) console.log('  ', summary(m));
           const why: string[] = [];
           if (r.error) why.push(r.error);
+          why.push(...r.problems);
           if (r.reached.filter((x) => x === '다음 턴').length < c.turns) why.push(`다음 턴 ${r.reached.filter((x) => x === '다음 턴').length}/${c.turns}`);
           if (c.raw && !(r.reached.includes('title') && r.reached.includes('intro'))) why.push('타이틀 · 서막을 지나지 않음');
           if (!c.raw && !r.reached.includes('year')) why.push('넘어가기 화면을 지나지 않음');

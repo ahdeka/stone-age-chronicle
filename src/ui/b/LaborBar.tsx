@@ -64,7 +64,8 @@ export function LaborBar({ view, className }: { view: LaborView; className?: str
         tr.t('ui.labor.spare', { n: labor.village }),
       ]
     : [tr.t('ui.labor.unset', { n: total })];
-  const apart = [...(ailing > 0 ? [tr.t('ui.labor.ailing', { n: ailing })] : []), ...(helpers > 0 ? [tr.t('ui.labor.helpers', { n: helpers })] : [])];
+  // 막대 밖 사람 (S3-C-1-2): 일 못 하는 아픈 · 다친 어른과 마을 일을 돕는 족장 · 노인을 말로 나눠 다음 줄에
+  const apart = [...(ailing > 0 ? [{ k: 'ailing', text: tr.t('ui.labor.ailing', { n: ailing }) }] : []), ...(helpers > 0 ? [{ k: 'helpers', text: tr.t('ui.labor.helpers', { n: helpers }) }] : [])];
   return (
     <div className={cx(l.wrap, className)} role="group" aria-label={tr.t('ui.labor.aria', { n: total })} data-labor={labor ? (jobUnset ? 'food' : 'set') : 'unset'}>
       <div className={l.bar} aria-hidden="true">
@@ -74,8 +75,17 @@ export function LaborBar({ view, className }: { view: LaborView; className?: str
       <p className={l.text}>
         {words.join(' · ')}
         {jobUnset && <span className={l.todo}> · {tr.t('ui.labor.jobUnset')}</span>}
-        {apart.length > 0 && <span className={l.apart}> · {tr.t('ui.labor.apart', { list: apart.join(' · ') })}</span>}
       </p>
+      {apart.length > 0 && (
+        <p className={l.apart}>
+          {apart.map((a, i) => (
+            <span key={a.k} className={a.k === 'ailing' ? l.apartAiling : undefined} data-apart={a.k}>
+              {i > 0 && ' · '}
+              {a.text}
+            </span>
+          ))}
+        </p>
+      )}
     </div>
   );
 }

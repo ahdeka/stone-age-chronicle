@@ -59,5 +59,14 @@
 }
 
 .apart {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  line-height: 1.4;
   color: var(--text-muted);
+}
+
+/* 막대 끝 빗금 칸과 같은 사람: 경고 글색 */
+.apartAiling {
+  color: var(--warn-text);
 }

@@ -44,6 +44,17 @@ export function devFill(): number | null {
   return Number.isFinite(n) && n > 0 ? Math.min(2000, Math.floor(n)) : null;
 }
 
+/** ?bondfill=N: 정산판 관계 줄 끝에 N자 시험 글 (접힘 · 펼치기 측정, S3-C-1-2) */
+export function devBondFill(): number | null {
+  const n = Number(param('bondfill'));
+  return Number.isFinite(n) && n > 0 ? Math.min(600, Math.floor(n)) : null;
+}
+
+/** ?bondopen=1: 정산판 관계 줄을 펼친 채 연다 (넘칠 때만 펼침 칸이 보인다) */
+export function devBondOpen(): boolean {
+  return param('bondopen') === '1';
+}
+
 /** ?turns=N: 먼저 끝까지 보낼 턴 수 */
 export function devTurns(): number {
   const n = Number(param('turns'));

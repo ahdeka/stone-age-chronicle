@@ -1,4 +1,4 @@
-// 화면의 시간표: 흐른 시간(ms)을 재고, "빨리 보기"(끝으로 건너뛰기)와 "다시 보기"를 제공한다.
+// 화면의 시간표: 흐른 시간(ms)을 재고, "빨리 보기"(끝으로 건너뛰기)를 제공한다. ("다시 보기"는 S3-C-1-2에서 서막과 함께 뺐다)
 // 타이핑과 순차 등장은 모두 이 시간에서 계산한다 (시안의 elapsed 방식).
 // 움직임을 줄였으면 처음부터 끝 상태로 보여 준다 (그래도 실제 흐른 시간 run은 잰다 — 자동 진행용).
 //
@@ -15,7 +15,6 @@ export interface Clock {
   run: number;
   /** 끝까지 건너뛴다 */
   skip: () => void;
-  replay: () => void;
   done: boolean;
 }
 
@@ -39,8 +38,6 @@ export function useClock(end: number, key: unknown, opts: ClockOpts = {}): Clock
   // 잰 시간은 어느 열쇠의 것인지 함께 둔다: 열쇠가 바뀐 첫 그림에서 앞 열쇠의 시간을 쓰면
   // 새 글이 한 번 통째로 보였다가 사라진다 (진행 화면에서 순이 바뀔 때의 깜빡임, 5차 피드백)
   const [t, setT] = useState({ key, run: 0, jump: 0 });
-  // 다시 보기를 누르면 늘려서 시간 재기를 새로 시작한다
-  const [gen, setGen] = useState(0);
   const endRef = useRef(end);
   endRef.current = end;
   const keyRef = useRef(key);
@@ -66,23 +63,16 @@ export function useClock(end: number, key: unknown, opts: ClockOpts = {}): Clock
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [key, gen, hold, end, tail, stopAtEnd]);
+  }, [key, hold, end, tail, stopAtEnd]);
 
   const skip = useCallback(() => {
     jump.current = Math.max(jump.current, endRef.current - run.current + 1);
     setT({ key: keyRef.current, run: run.current, jump: jump.current });
   }, []);
 
-  const replay = useCallback(() => {
-    run.current = 0;
-    jump.current = 0;
-    setT({ key: keyRef.current, run: 0, jump: 0 });
-    setGen((g) => g + 1);
-  }, []);
-
   const cur = Object.is(t.key, key) ? t : { run: 0, jump: 0 };
   const e = reduced ? end + 1 : cur.run + cur.jump;
-  return { elapsed: e, run: cur.run, skip, replay, done: e >= end };
+  return { elapsed: e, run: cur.run, skip, done: e >= end };
 }
 
 export interface TypedLine {
