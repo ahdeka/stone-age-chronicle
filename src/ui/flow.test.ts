@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { autoAdvanceDue, canPause, progressAction, screenKey, type AutoAdvanceInput } from './flow';
+import { autoAdvanceDue, autoWait, canPause, progressAction, resultWaitFraction, screenKey, type AutoAdvanceInput } from './flow';
+import { AUTO_DELAY_MS, PROGRESS_SPEED_MUL, RESULT_WAIT_MUL } from './timing';
 
 const base: AutoAdvanceInput = { auto: true, paused: false, hasNext: true, deciding: false, run: 0, end: 4000, delay: 1500 };
 
@@ -10,7 +11,7 @@ describe('자동 진행', () => {
     expect(autoAdvanceDue({ ...base, run: 5500 })).toBe(true);
   });
 
-  it('결정 팝업과 이달의 결과(다음 보고 없음)에서는 멈춘다', () => {
+  it('결정 팝업에서는 멈추고, 다음이 정산판도 아니고 다음 순도 없으면 넘어가지 않는다', () => {
     expect(autoAdvanceDue({ ...base, run: 9999, deciding: true })).toBe(false);
     expect(autoAdvanceDue({ ...base, run: 9999, hasNext: false })).toBe(false);
   });
@@ -25,6 +26,39 @@ describe('자동 진행', () => {
     expect(canPause(false, true, false)).toBe(false);
     expect(canPause(true, false, false)).toBe(false);
     expect(canPause(true, true, true)).toBe(false);
+  });
+});
+
+// S3-C-4 (2026-12-10 사용자): 마지막 단계(하순 · 끝자락) 끝도 저절로 정산판으로, 기다리는 시간 = 순 사이 쉬는 시간 × 2
+describe('정산판으로 저절로 넘어감', () => {
+  const last: AutoAdvanceInput = { ...base, hasNext: false, toResult: true };
+  it('기다리는 시간은 순 사이 쉬는 시간 × 2 (경계)', () => {
+    expect(RESULT_WAIT_MUL).toBe(2);
+    expect(autoWait(1500, true)).toBe(3000);
+    expect(autoWait(1500, false)).toBe(1500);
+    expect(autoAdvanceDue({ ...last, run: 3999 })).toBe(false);
+    expect(autoAdvanceDue({ ...last, run: 5500 })).toBe(false); // 순 사이였다면 넘어갔을 때
+    expect(autoAdvanceDue({ ...last, run: 6999 })).toBe(false);
+    expect(autoAdvanceDue({ ...last, run: 7000 })).toBe(true);
+  });
+  it('한 순씩 넘기기 · 일시정지 · 결정 대기면 넘어가지 않는다', () => {
+    expect(autoAdvanceDue({ ...last, run: 99999, auto: false })).toBe(false);
+    expect(autoAdvanceDue({ ...last, run: 99999, paused: true })).toBe(false);
+    expect(autoAdvanceDue({ ...last, run: 99999, deciding: true })).toBe(false);
+  });
+  it('일시정지 버튼이 마지막 단계 끝에서도 보인다 (결정 대기 · 한 순씩이면 없음)', () => {
+    expect(canPause(true, false, false, true)).toBe(true);
+    expect(canPause(true, false, true, true)).toBe(false);
+    expect(canPause(false, false, false, true)).toBe(false);
+  });
+  it('막대 비율: 글이 끝나기 전 0, 기다림의 절반에 0.5, 끝 뒤 1', () => {
+    expect(resultWaitFraction(3000, 4000, 1500)).toBe(0);
+    expect(resultWaitFraction(5500, 4000, 1500)).toBe(0.5);
+    expect(resultWaitFraction(9000, 4000, 1500)).toBe(1);
+  });
+  it('속도 셋 × 쉬는 시간 셋의 실제 기다림(ms)', () => {
+    const table = Object.fromEntries((['slow', 'normal', 'fast'] as const).map((sp) => [sp, (['short', 'normal', 'long'] as const).map((d) => Math.round(autoWait(AUTO_DELAY_MS[d] * PROGRESS_SPEED_MUL[sp], true)))]));
+    expect(table).toEqual({ slow: [1600, 3000, 6000], normal: [960, 1800, 3600], fast: [480, 900, 1800] });
   });
 });
 

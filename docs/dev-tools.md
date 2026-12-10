@@ -3,7 +3,7 @@
 
 ## 측정 도구
 - 화면 캡처 · 측정: `npx tsx tools/probe/capture.ts --cdp [--measure] [--motion] [--font 1|2|3] <이름>=<주소인자> … --out docs/design/ui-b/review` (세 기준 크기 1366×650 · 1536×695 · 1920×950, 도구 안에서 개발 서버를 열고 닫음). 사용법은 파일 머리 주석.
-- 키보드 · 진행 측정: `npx tsx tools/probe/progress-probe.ts` (기본 43경우), `--flow` (카드 판 흐름), `--tour` (서막부터 키보드만으로 몇 턴), `--tree` (발전 나무), `--shots <폴더>`. 사용법은 파일 머리 주석.
+- 키보드 · 진행 측정: `npx tsx tools/probe/progress-probe.ts` (기본 43경우), `--flow` (카드 판 흐름), `--tour` (서막부터 키보드만으로 몇 턴), `--tree` (발전 나무), `--wait` (S3-C-4: 진행 화면에서 기다리기만 해서 정산판까지 — 저절로 넘어감 · 걸린 시간 · 화면마다 키 수), `--shots <폴더>`. 사용법은 파일 머리 주석.
 - 함정은 메모리 "측정 도구 함정"과 `docs/archive/claude-md-2026-12-09.md`의 단계별 기록에 있다.
 
 ## 개발용 주소 인자 (원문)

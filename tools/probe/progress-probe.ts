@@ -18,6 +18,10 @@
 // --tour (S3-B-g-2): 키보드만으로 한 바퀴 — ① 타이틀(Enter = 새로 시작) → 서막(재고, Enter = 건너뛰기, 재고, Enter = 첫 달) →
 //   1년차 3월 → 4월(첫 갈래 사건) → 5월 → 6월 명령 화면(C-1-1: 5월까지 보냄), ② ?turns=10으로 1년차 1월 → 2월 → 2월 정산판 → 넘어가기 화면 → 2년차 봄 → 여름 명령 화면.
 //   화면마다(타이틀 · 서막 둘 · 명령 · 진행 단계 · 사건 · 정산판 · 넘어가기) 페이지 스크롤 · 잘림 · 화면 밖 · 가장 작은 글자를 잰다.
+// --wait (S3-C-4): 기다리기만 하는 턴 — 설정 "한 순씩 넘기기" 끔(속도 보통 · 쉬는 시간 보통), 명령은 키보드로 보내고 진행 화면에서는 아무 키도 누르지 않는다.
+//   마지막 단계 끝에 "결과 보기"가 나타난 뒤 저절로 정산판이 열리는지 · 걸린 시간(기대 = 순 사이 쉬는 시간 × 2 = 1800ms),
+//   막대가 반쯤 찼을 때 재고(--shots면 <앞자리>-<경우>-end-<폭>.png), 화면마다 누른 키 수(명령 · 진행 · 사건 · 정산판).
+//   사건 없는 보통 턴을 찾으려고 후보 시드를 차례로 보고, 사건이 없던 첫 경우를 쓴다.
 // 그리고 300자 시험 글(?fill=300) × 초입 · 한가운데 · 끝자락을 움직임 줄이기로 세워 1366×650에서 지금 단계가 이야기 칸 안에 다 보이는지.
 
 import { spawn } from 'node:child_process';
@@ -49,6 +53,10 @@ const tour = args.includes('--tour');
 const flowOnly = args.includes('--flow');
 /** 땅 위 정보창 키보드만 본다 (S3-C-2-2) */
 const landOnly = args.includes('--land');
+/** 기다리기만 해서 정산판까지 (S3-C-4) */
+const waitOnly = args.includes('--wait');
+/** --wait 후보: 봄 시작 시드 몇 개 (사건 없는 턴을 찾는다) */
+const WAIT_CASES: Case[] = ['probe-w1', 'probe-w2', 'probe-w3', 'probe-w4', 'probe-w5', 'probe-w6'].map((seed) => ({ name: `wait-${seed}`, query: `seed=${seed}` }));
 
 /** 한 바퀴 경우: raw = ?go=1 없이 타이틀부터, turns = 다음 턴 명령 화면에 몇 번 닿을 때까지 */
 const TOUR: (Case & { raw?: boolean; turns: number })[] = [
@@ -369,6 +377,8 @@ interface RunResult {
   /** 흐름에서 찾은 문제 (S3-C-1-2 서막 등) */
   problems: string[];
   error?: string;
+  /** --wait (S3-C-4): 화면마다 누른 키 · "결과 보기"가 나타난 뒤 정산판까지 ms · 사건 수 */
+  wait?: { keysBy: Record<string, number>; toBoardMs?: number; events: number };
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -376,12 +386,12 @@ type Measure = any;
 
 const SETTINGS = { speed: 'normal', reduceMotion: false, fontScale: 1, stepByStep: true, autoDelay: 'normal' };
 
-async function setup(cdp: Cdp, port: number, w: number, h: number, query: string, reduced: boolean, raw = false) {
+async function setup(cdp: Cdp, port: number, w: number, h: number, query: string, reduced: boolean, raw = false, settings: object = SETTINGS) {
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
   await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: reduced ? 'reduce' : 'no-preference' }] });
   await cdp.send('Page.navigate', { url: `http://localhost:${port}/` });
   await sleep(400);
-  await cdp.eval(`localStorage.clear(); localStorage.setItem('sac.settings', ${JSON.stringify(JSON.stringify(SETTINGS))}); true`);
+  await cdp.eval(`localStorage.clear(); localStorage.setItem('sac.settings', ${JSON.stringify(JSON.stringify(settings))}); true`);
   await cdp.send('Page.navigate', { url: `http://localhost:${port}/?${raw ? '' : 'go=1&'}probe=1&${query}` });
   // 그림 · 글꼴이 들어올 때까지
   for (let i = 0; i < 100; i++) {
@@ -392,13 +402,16 @@ async function setup(cdp: Cdp, port: number, w: number, h: number, query: string
   await sleep(300);
 }
 
-async function playCase(cdp: Cdp, port: number, c: Case, w: number, h: number, opts: { raw?: boolean; turns?: number } = {}): Promise<RunResult> {
+async function playCase(cdp: Cdp, port: number, c: Case, w: number, h: number, opts: { raw?: boolean; turns?: number; wait?: boolean } = {}): Promise<RunResult> {
   const res: RunResult = { name: c.name, size: `${w}x${h}`, reached: [], keys: 0, phases: [], removedPast: [], changedPast: 0, removedArticles: 0, maxStrips: 0, measures: [], problems: [] };
   const turns = opts.turns ?? 1;
-  await setup(cdp, port, w, h, c.query, false, opts.raw);
+  await setup(cdp, port, w, h, c.query, false, opts.raw, opts.wait ? { ...SETTINGS, stepByStep: false } : SETTINGS);
   await cdp.eval(PAGE_PROBE);
+  const wait = opts.wait ? { keysBy: {} as Record<string, number>, events: 0, endAt: 0, toBoardMs: undefined as number | undefined } : undefined;
+  let where = '';
   const key = async (k: string) => {
     res.keys++;
+    if (wait) wait.keysBy[where] = (wait.keysBy[where] ?? 0) + 1;
     await press(cdp, k);
     await sleep(120);
   };
@@ -427,6 +440,9 @@ async function playCase(cdp: Cdp, port: number, c: Case, w: number, h: number, o
     while (Date.now() - started < 60_000 + turns * 90_000) {
       const s = await cdp.eval<{ dialog: boolean; screen: string | null; open: string | null; btns: string[]; windowDone: boolean; focus: string }>(STATUS);
       if (s.screen && res.reached[res.reached.length - 1] !== (s.dialog ? `${s.screen}+결정` : s.screen)) res.reached.push(s.dialog ? `${s.screen}+결정` : s.screen);
+      where = s.dialog ? '사건' : s.screen === 'command' ? '명령' : s.screen === 'progress' ? '진행' : s.screen === 'result' ? '정산판' : (s.screen ?? '');
+      // --wait: 정산판이 저절로 열린 시각
+      if (wait && s.screen === 'result' && wait.endAt && wait.toBoardMs === undefined) wait.toBoardMs = Date.now() - wait.endAt;
       // 한 바퀴 (S3-B-g-2): 타이틀 · 서막 · 넘어가기
       if (s.screen === 'title') {
         await once('타이틀');
@@ -499,6 +515,7 @@ async function playCase(cdp: Cdp, port: number, c: Case, w: number, h: number, o
         );
         if (ev.event && res.reached[res.reached.length - 1] !== `사건 ${ev.title}`) {
           res.reached.push(`사건 ${ev.title}`);
+          if (wait) wait.events++;
           await sleep(400); // 줄임 단계 · 글꼴
           res.measures.push({ at: `사건 ${ev.title}`, ...(await cdp.eval<Measure>('window.__measure()')) });
           if (shots) {
@@ -551,6 +568,25 @@ async function playCase(cdp: Cdp, port: number, c: Case, w: number, h: number, o
         await sleep(250);
         continue;
       }
+      if (s.screen === 'progress' && wait) {
+        // 키를 누르지 않고 기다린다. "결과 보기"가 나타나면 시각을 적고, 막대가 반쯤 찼을 때(900ms) 한 번 재고 찍는다
+        if (!wait.endAt && (await cdp.eval<boolean>(`!!document.querySelector('[data-progress-result]')`))) {
+          wait.endAt = Date.now();
+          await sleep(900);
+          const meter = await cdp.eval<string | null>(`(() => { const f = document.querySelector('[data-meter] > span'); return f ? f.style.transform : null; })()`);
+          res.measures.push({ at: `진행 끝 막대 ${meter ?? '-'}`, ...(await cdp.eval<Measure>('window.__measure()')) });
+          if (shots) {
+            mkdirSync(shots, { recursive: true });
+            const shot = await cdp.send<{ data: string }>('Page.captureScreenshot', { format: 'png' });
+            const file = join(shots, `${prefix}-${c.name}-end-${w}.png`);
+            writeFileSync(file, Buffer.from(shot.data, 'base64'));
+            console.log('찍음', file);
+          }
+          continue;
+        }
+        await sleep(50);
+        continue;
+      }
       if (s.screen === 'progress') {
         const pst = await cdp.eval<{ phases: { slot: string }[] }>('window.__pst');
         const idx = pst.phases.length - 1;
@@ -582,6 +618,7 @@ async function playCase(cdp: Cdp, port: number, c: Case, w: number, h: number, o
   }
   const pst = await cdp.eval<Omit<RunResult, 'name' | 'size' | 'reached' | 'keys' | 'measures'>>('window.__pst').catch(() => undefined);
   if (pst) Object.assign(res, { phases: pst.phases, removedPast: pst.removedPast, changedPast: pst.changedPast, removedArticles: pst.removedArticles, maxStrips: pst.maxStrips });
+  if (wait) res.wait = { keysBy: wait.keysBy, events: wait.events, ...(wait.toBoardMs !== undefined ? { toBoardMs: wait.toBoardMs } : {}) };
   return res;
 }
 
@@ -814,7 +851,40 @@ async function main() {
     if (landOnly) {
       for (const [w, h] of sizes) bad.push(...(await landCase(cdp, port, w, h)));
     }
-    for (const c of CASES.filter((x) => !treeOnly && !tour && !flowOnly && !landOnly && (!only || x.name.includes(only)))) {
+    if (waitOnly) {
+      // 사건 없는 보통 턴: 후보 시드를 첫 크기에서 차례로 보고, 사건이 없던 첫 시드를 세 크기 모두에
+      let pick: Case | undefined;
+      for (const c of WAIT_CASES) {
+        const [w, h] = sizes[0]!;
+        const r = await playCase(cdp, port, c, w, h, { wait: true });
+        console.log(`  후보 ${c.name}: 사건 ${r.wait?.events ?? '-'}`);
+        if (r.wait && r.wait.events === 0 && r.reached.includes('result')) {
+          pick = c;
+          break;
+        }
+      }
+      if (!pick) bad.push('--wait: 사건 없는 턴을 찾지 못함');
+      for (const [w, h] of pick ? sizes : []) {
+        const r = await playCase(cdp, port, pick!, w, h, { wait: true });
+        const k = r.wait!.keysBy;
+        console.log(`\n[${r.name} ${r.size}] 지나간 화면 ${r.reached.join(' > ')} · 키 ${r.keys}번 (${Object.entries(k).map(([a, n]) => `${a} ${n}`).join(' · ')}) · "결과 보기" 뒤 정산판까지 ${r.wait!.toBoardMs ?? '-'}ms${r.error ? ` · 오류 ${r.error}` : ''}`);
+        for (const m of r.measures) console.log('  ', summary(m));
+        const why: string[] = [];
+        if (!r.reached.includes('result')) why.push('정산판까지 못 감');
+        else if (r.reached[r.reached.length - 1] !== '다음 턴') why.push('정산판에서 다음 턴으로 못 감');
+        if (k['진행']) why.push(`진행 화면에서 키 ${k['진행']}번`);
+        if ((k['정산판'] ?? 0) !== 1) why.push(`정산판 키 ${k['정산판'] ?? 0}번`);
+        if (r.wait!.toBoardMs === undefined || r.wait!.toBoardMs < 1500 || r.wait!.toBoardMs > 2600) why.push(`정산판까지 ${r.wait!.toBoardMs}ms (기대 약 1800)`);
+        for (const m of r.measures) {
+          if (m.scroll.x || m.scroll.y) why.push(`${m.at} 페이지 스크롤`);
+          if (m.clipped.length) why.push(`${m.at} 잘림 ${m.clipped.join(' / ')}`);
+          if (m.outside.length) why.push(`${m.at} 화면 밖 ${m.outside.join(' / ')}`);
+          if (m.minFont < 13) why.push(`${m.at} 글자 ${m.minFont}px`);
+        }
+        if (why.length) bad.push(`${r.name} ${r.size}: ${why.join(' · ')}`);
+      }
+    }
+    for (const c of CASES.filter((x) => !treeOnly && !tour && !flowOnly && !landOnly && !waitOnly && (!only || x.name.includes(only)))) {
       for (const [w, h] of sizes) {
         const r = await playCase(cdp, port, c, w, h);
         const ratios = r.phases.map((p) => `${p.slot} ${p.maxRatio.toFixed(2)}`).join(' · ');
@@ -845,7 +915,7 @@ async function main() {
         if (why.length) bad.push(`${r.name} ${r.size}: ${why.join(' · ')}`);
       }
     }
-    if (!treeOnly && !tour && !flowOnly && !landOnly && (!only || only.startsWith('fill'))) {
+    if (!treeOnly && !tour && !flowOnly && !landOnly && !waitOnly && (!only || only.startsWith('fill'))) {
       console.log('\n[300자 시험 글 · 1366×650 · 움직임 줄이기]');
       for (const c of FILL_CASES.filter((x) => !only || x.name.includes(only))) {
         const m = await fillCase(cdp, port, c);

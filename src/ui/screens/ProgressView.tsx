@@ -20,7 +20,7 @@ import { LAYOUT, progressVars } from '../b/layout';
 import { BigButton, Panel } from '../b/parts';
 import { reportEvent, StageStrip, stripCrop, type StripSlot } from '../b/StageStrip';
 import { devFill, devStage, fillText } from '../dev/stage';
-import { autoAdvanceDue, canPause, progressAction } from '../flow';
+import { autoAdvanceDue, autoWait, canPause, progressAction, resultWaitFraction } from '../flow';
 import { alertWhat, groupAlerts, kg, personText, phaseHead } from '../format';
 import { typedLines, typeSchedule, useClock } from '../hooks/useClock';
 import { useInView } from '../hooks/useInView';
@@ -48,6 +48,8 @@ interface Props {
 
 /** 바닥에서 이만큼 안쪽이면 "바닥에 있다"(새 글을 따라간다)고 본다 */
 const FOLLOW_SLACK_PX = 40;
+/** 휠 · 터치 · 끌기 · 키 뒤 이 시간(ms) 안의 위로 스크롤만 사용자의 다시 읽기로 센다 (S3-C-4 일시정지) */
+const USER_SCROLL_MS = 800;
 /** 단계 띠 그림 높이: 보통 · 낮은 화면(높이 760 아래) · 더 낮은 화면(680 아래, 1366×650) */
 export const STRIP_H = { normal: 108, tight: 72, short: 56 } as const;
 
@@ -97,23 +99,24 @@ export function ProgressView({ def, state, index, onNext, send, paused = false, 
   const auto = !settings.stepByStep && !hold;
   const hasNext = !!nextReport && isPhase(nextReport);
   const toResult = !model && (!nextReport || nextReport.slot === 'settlement');
-  const pausable = canPause(auto, hasNext, !!model);
+  // 마지막 단계 끝도 저절로 정산판으로 (S3-C-4): 같은 규칙, 기다리는 시간만 × RESULT_WAIT_MUL
+  const pausable = canPause(auto, hasNext, !!model, toResult);
   const delay = AUTO_DELAY_MS[settings.autoDelay] * pm;
   const clock = useClock(end, key, {
     hold: !inView || (paused && pausable),
     // 결정을 기다리는 동안 시간이 쌓이면 결정 뒤 이어지는 글이 한꺼번에 나와 버린다
     stopAtEnd: !!model,
-    tail: pausable ? delay : 0,
+    tail: pausable ? autoWait(delay, toResult && !hasNext) : 0,
   });
   // 단계가 바뀌어도 화면은 그대로 남으므로, 자동 넘김 표시는 단계마다 새로
   const advanced = useRef<string | null>(null);
   useEffect(() => {
     if (advanced.current === key) return;
-    if (autoAdvanceDue({ auto, paused, hasNext, deciding: !!model, run: clock.run, end, delay })) {
+    if (autoAdvanceDue({ auto, paused, hasNext, toResult, deciding: !!model, run: clock.run, end, delay })) {
       advanced.current = key;
       onNext();
     }
-  }, [auto, paused, hasNext, model, clock.run, end, delay, onNext, key]);
+  }, [auto, paused, hasNext, toResult, model, clock.run, end, delay, onNext, key]);
   const typed = typedLines(texts, sched, clock.elapsed, perChar);
 
   // 결정 띠가 뜬 뒤 잠시 있다가 결정 창을 연다 (결정을 기다리는 곳이라 늘 자동으로 연다, DecisionGate)
@@ -177,9 +180,19 @@ export function ProgressView({ def, state, index, onNext, send, paused = false, 
     if (follow.current) toBottom(true);
     else setNewBelow(true);
   });
+  // 사용자가 이야기 칸을 위로 올려 다시 읽으면 이 턴의 자동 넘어감을 일시정지로 (S3-C-4, 일시정지 버튼과 같은 상태).
+  // 사용자의 손이 닿은 직후(휠 · 터치 · 끌기 · 키)의 위로 스크롤만 센다 — 따라가기 · 맨 위로 올리기 · 접힘으로 줄어든 높이는 세지 않는다
+  const userIntent = useRef(0);
+  const lastTop = useRef(0);
+  const markIntent = () => {
+    userIntent.current = performance.now();
+  };
   const onScroll = () => {
     const el = storyRef.current;
     if (!el) return;
+    const up = el.scrollTop < lastTop.current - 1;
+    lastTop.current = el.scrollTop;
+    if (up && pausable && !paused && setPaused && performance.now() - userIntent.current < USER_SCROLL_MS) setPaused(true);
     const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < FOLLOW_SLACK_PX;
     if (atBottom) {
       follow.current = true;
@@ -195,6 +208,7 @@ export function ProgressView({ def, state, index, onNext, send, paused = false, 
     if (e.deltaY < 0) {
       programmatic.current = 0;
       follow.current = false;
+      markIntent();
     }
   };
 
@@ -271,7 +285,15 @@ export function ProgressView({ def, state, index, onNext, send, paused = false, 
             <p className={p.endLine} role="status">
               {tr.t(seasonTurn ? 'ui.progress.end.season' : 'ui.progress.end.month')}
             </p>
-            <BigButton title={tr.t('ui.progress.result')} onClick={act} autoFocus icon="flame" data-progress-result="" />
+            <BigButton
+              title={tr.t('ui.progress.result')}
+              onClick={act}
+              autoFocus
+              icon="flame"
+              data-progress-result=""
+              // 저절로 넘어가기까지 남은 시간 (S3-C-4): 막대가 차오름, 움직임 줄이기면 막대 대신 짧은 글. 일시정지면 막대가 멈춤
+              {...(pausable ? (reduced ? (paused ? {} : { sub: tr.t('ui.progress.autoSoon') }) : { meter: resultWaitFraction(clock.run, end, delay), meterPaused: paused }) : {})}
+            />
           </div>
         );
       case 'nextPhase':
@@ -361,7 +383,7 @@ export function ProgressView({ def, state, index, onNext, send, paused = false, 
           <h1 className={p.title}>{title}</h1>
           <span className={p.planLine}>{planLine}</span>
         </header>
-        <div ref={storyRef} className={p.scroll} aria-live="polite" onClick={clock.skip} onScroll={onScroll} onWheel={onWheel} data-fit="story">
+        <div ref={storyRef} className={p.scroll} aria-live="polite" onClick={clock.skip} onScroll={onScroll} onWheel={onWheel} onPointerDown={markIntent} onTouchMove={markIntent} onKeyDown={markIntent} data-fit="story">
           {items}
 
           {/* 화면 읽기용 지금 단계 전문: 타이핑 전에도 있다. 칸 밖으로 빠져 있어 자리를 차지하지 않는다 */}

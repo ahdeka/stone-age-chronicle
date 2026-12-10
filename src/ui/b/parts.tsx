@@ -81,7 +81,32 @@ export function HintText({ hint, className }: { hint: Hint; className?: string }
 
 /** 큰 황토 버튼 (안쪽 테두리 둘). icon은 왼쪽 원. 누르고 있는 Enter · Space(repeat)로는 다시 누르지 않는다 (S3-C-1-1) */
 /** compact: 카드 판 아래 줄의 작은 판 (S3-C-1-2) */
-export function BigButton({ title, sub, onClick, disabled = false, icon = 'flame', autoFocus, buttonRef, compact = false, ...data }: { title: string; sub?: string; onClick?: () => void; disabled?: boolean; icon?: string; autoFocus?: boolean; buttonRef?: Ref<HTMLButtonElement>; compact?: boolean } & Record<`data-${string}`, string>) {
+export function BigButton({
+  title,
+  sub,
+  onClick,
+  disabled = false,
+  icon = 'flame',
+  autoFocus,
+  buttonRef,
+  compact = false,
+  meter,
+  meterPaused = false,
+  ...data
+}: {
+  title: string;
+  sub?: string;
+  onClick?: () => void;
+  disabled?: boolean;
+  icon?: string;
+  autoFocus?: boolean;
+  buttonRef?: Ref<HTMLButtonElement>;
+  compact?: boolean;
+  /** 버튼 아래 가장자리의 차오르는 막대 0~1 (진행 화면 "결과 보기" — 저절로 넘어가기까지, S3-C-4). 없으면 막대 없음 */
+  meter?: number;
+  /** 막대가 멈춤 (일시정지) */
+  meterPaused?: boolean;
+} & Record<`data-${string}`, string>) {
   return (
     <button
       ref={buttonRef}
@@ -100,6 +125,11 @@ export function BigButton({ title, sub, onClick, disabled = false, icon = 'flame
         <span className={b.bigTitle}>{title}</span>
         {sub && <span className={b.bigSub}>{sub}</span>}
       </span>
+      {meter !== undefined && (
+        <span className={b.bigMeter} aria-hidden="true" data-meter={meterPaused ? 'paused' : 'run'}>
+          <span className={b.bigMeterFill} style={{ transform: `scaleX(${Math.max(0, Math.min(1, meter))})` }} />
+        </span>
+      )}
     </button>
   );
 }

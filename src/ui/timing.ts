@@ -42,5 +42,8 @@ export const INTRO_TIMING = {
   tail: 600,
 } as const;
 
+/** 마지막 단계 글이 끝난 뒤 정산판으로 저절로 넘어가기까지: 순 사이 쉬는 시간의 몇 배 (S3-C-4, 2026-12-10 사용자) */
+export const RESULT_WAIT_MUL = 2;
+
 /** 서술이 다 나온 뒤 다음 순으로 저절로 넘어가기까지 쉬는 시간(ms, 진행 화면 배율을 곱하기 전) */
 export const AUTO_DELAY_MS: Record<AutoDelay, number> = { short: 800, normal: 1500, long: 3000 };

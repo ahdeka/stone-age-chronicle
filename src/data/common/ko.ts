@@ -404,6 +404,7 @@ export const commonKo: Record<string, string> = {
   'ui.plan.project': '공사 {done}/{months}달',
   'ui.progress.decideAuto': '결정이 필요하다 · 곧 결정 창이 열린다',
   'ui.progress.result': '결과 보기',
+  'ui.progress.autoSoon': '곧 결과로 넘어간다',
   'ui.progress.end.month': '이번 달이 끝났다',
   'ui.progress.end.season': '이번 계절이 끝났다',
   'ui.progress.nextPhase': '이어서 보기',

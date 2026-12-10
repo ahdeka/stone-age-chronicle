@@ -23,6 +23,7 @@ import { MotionProvider } from './motion';
 import { EndingScreen } from './screens/EndingScreen';
 import { EventView } from './screens/EventView';
 import { EVENT_WEIGHT } from './b/eventWeight';
+import { BigButton } from './b/parts';
 import { IntroScreen } from './screens/IntroScreen';
 import { ProgressView } from './screens/ProgressView';
 import { LEDGER_NAME, SettlementBoard, ledgerNameWidth, nextTurnText } from './screens/SettlementBoard';
@@ -770,6 +771,37 @@ describe('화면', () => {
     // 자동 진행(기본): 다음 순이 있는 화면에만 일시정지가 있다
     expect(html(<ProgressView def={ch1} state={end} index={1} onNext={noop} send={noop} setPaused={noop} />)).toContain('일시정지');
     expect(html(<ProgressView def={ch1} state={end} index={1} onNext={noop} send={noop} paused setPaused={noop} />)).toContain('다시 진행');
+    // S3-C-4: 마지막 단계 끝 — 저절로 정산판으로 넘어가므로 일시정지가 있고, "결과 보기" 버튼 속에 남은 시간(움직임 줄이기면 짧은 글).
+    // 서버 렌더에서 글이 끝난 상태를 보려고 설정(움직임 줄이기 = 글이 처음부터 다 보임)을 잠시 넣는다
+    const store: Record<string, string> = {};
+    const g = globalThis as { localStorage?: unknown };
+    g.localStorage = { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => void (store[k] = v), removeItem: (k: string) => void delete store[k] };
+    try {
+      const lastPhase = last - 1;
+      store['sac.settings'] = JSON.stringify({ reduceMotion: true });
+      const atEnd = html(<ProgressView def={ch1} state={end} index={lastPhase} onNext={noop} send={noop} setPaused={noop} />);
+      expect(atEnd).toContain('data-progress-result');
+      expect(atEnd).toContain('일시정지');
+      expect(atEnd).toContain('곧 결과로 넘어간다');
+      expect(atEnd).not.toContain('data-meter');
+      // 일시정지면 "곧 넘어간다" 글이 없고 "다시 진행"
+      const pausedEnd = html(<ProgressView def={ch1} state={end} index={lastPhase} onNext={noop} send={noop} paused setPaused={noop} />);
+      expect(pausedEnd).toContain('다시 진행');
+      expect(pausedEnd).not.toContain('곧 결과로 넘어간다');
+      // 한 순씩 넘기기면 저절로 넘어가지 않는다: 일시정지 · 남은 시간 없음, "결과 보기"는 그대로
+      store['sac.settings'] = JSON.stringify({ reduceMotion: true, stepByStep: true });
+      const manual = html(<ProgressView def={ch1} state={end} index={lastPhase} onNext={noop} send={noop} setPaused={noop} />);
+      expect(manual).toContain('data-progress-result');
+      expect(manual).not.toContain('일시정지');
+      expect(manual).not.toContain('곧 결과로 넘어간다');
+    } finally {
+      delete g.localStorage;
+    }
+    // 막대 (움직임을 켠 때): 차오른 만큼 scaleX, 일시정지면 멈춤 표시
+    const bar = html(<BigButton title="결과 보기" meter={0.5} />);
+    expect(bar).toMatch(/data-meter="run"[^>]*><span[^>]*style="transform:scaleX\(0\.5\)"/);
+    expect(html(<BigButton title="결과 보기" meter={0.5} meterPaused />)).toContain('data-meter="paused"');
+    expect(html(<BigButton title="결과 보기" />)).not.toContain('data-meter');
   });
 
   it('사건 화면 머리 한 줄 요약 (팝업 칩 대신): 식량 며칠 · 장작 · 사람, 계절 턴 한가운데는 단계 시작 값', () => {
