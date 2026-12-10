@@ -2,8 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { chapters, commonStrings } from '../data/registry';
 import { createTranslator } from '../i18n';
-import { ch1, newGame } from '../test/fixtures';
-import { availableOptions, reduce, type Line, type PhaseReport } from '../engine';
+import { ch1, newGame, run } from '../test/fixtures';
+import { availableOptions, createGame, deserialize, reduce, serialize, type Line, type PhaseReport } from '../engine';
 import { chosenText, eventLead, firstSentence, foldRows, paragraphs, recapOf, seasonProgressLines, techSummary } from './story';
 import { lineText } from './format';
 
@@ -96,6 +96,26 @@ describe('글 만들기', () => {
     };
     expect(recapOf(tr, ch1, s, r)!.text).toBe(tr.t(`event.${ev}.title`));
     expect(chosenText(tr, ch1, s, { key: 'event.chief_succession.opt.tir' })).toBe('');
+  });
+
+  it('줄에 남은 사건 변수(v18)로 고른 뒤 · 불러온 뒤에도 사건 직전 글과 고른 것을 채운다 (S2-e-0)', () => {
+    const s0 = createGame(ch1, { seed: 'story-saved-words', presetId: 'chief_succession' });
+    const out = run(ch1, s0, { type: 'chooseOption', uid: s0.work.decision!.uid, optionId: 'tir' });
+    // 세이브 왕복 + 다른 시드 열쇠: 같은 턴 기억(remembered)이 걸리지 않는 상태 = 턴 중간에 불러온 판
+    const loaded = deserialize(serialize(out), ch1);
+    expect(loaded.ok).toBe(true);
+    if (!loaded.ok) return;
+    const s = { ...loaded.state, seed: 'story-saved-words-reloaded' };
+    const lines = s.work.reports.flatMap((r) => r.lines).filter((l) => l.group === 'event');
+    const ps = paragraphs(tr, ch1, s, lines);
+    const lead = ps.find((p) => p.lead)!;
+    expect(lead.text).not.toBe('');
+    expect(lead.text).not.toMatch(/[{⟨]/);
+    const choseLine = lines.find((l) => l.key === 'line.chose')!;
+    const chose = chosenText(tr, ch1, s, choseLine.params!['option']!, choseLine.ev);
+    expect(chose).toContain('티르');
+    // 줄에 값이 없으면(옛 세이브) 지금처럼 빈 글
+    expect(chosenText(tr, ch1, s, choseLine.params!['option']!)).toBe('');
   });
 
   it('한 줄 회고: 사건이 있으면 사건 직전 문장과 고른 것', () => {

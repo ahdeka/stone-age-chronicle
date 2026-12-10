@@ -127,10 +127,19 @@ export type LineParamValue = string | number | Label;
 /** 서술 줄이 속한 무리. 화면은 같은 무리의 연속된 줄을 한 문단으로 묶는다 */
 export type LineGroup = 'crew' | 'growth' | 'village' | 'event' | 'people' | 'info';
 
+/** 사건 문장의 변수 (세이브 v18, S2-e-0): 사건을 열 때 · 고를 때의 본문 키(변형이 맞으면 변형 키)와 변수
+ *  (묶인 인물 actor_* · 자리 seat_* · deaths_*). 고른 뒤 묶인 인물이 상태에서 지워져도 글을 다시 그릴 수 있게 줄에 남긴다 */
+export interface EventWordsRec {
+  text: string;
+  params: Record<string, LineParamValue>;
+}
+
 export interface Line {
   key: string;
   params?: Record<string, LineParamValue>;
   group?: LineGroup;
+  /** 사건 제목 줄(event.<id>.title)과 고른 것 줄(line.chose)에만: 그 사건의 변수 (v18. 옛 세이브의 줄에는 없다) */
+  ev?: EventWordsRec;
 }
 
 export interface LedgerLine {

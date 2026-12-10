@@ -201,7 +201,7 @@ describe('세이브 v17', () => {
     const s = chiefDiedThisTurn();
     const back = deserialize(serialize(s), ch1);
     expect(back.ok && back.state).toEqual(s);
-    expect(SAVE_VERSION).toBe(17);
+    expect(back.ok && back.state.saveVersion).toBe(SAVE_VERSION);
   });
 
   it('v16 → v17: 산 족장이 있으면 기본 자리. 죽은 족장(isChief)이 있고 산 족장이 없으면 옛 족장으로 돌리고 자리를 비운다', () => {

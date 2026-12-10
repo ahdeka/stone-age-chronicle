@@ -16,5 +16,6 @@
  *  14: S2-d-1 — 줄기 상태(arcs: 다음 단계 · 기다린 턴 · 열린 턴 · 밀린 철 수 · 지나간 단계 · 어떻게 끝났나), 사건 결정의 줄기(work.decision.arc)
  *  15: S2-d-2 — 미리 알림(bonds.omens: 알림을 받은 턴), 다 먹은 턴 이어짐(fedStreak), 애도로 회복할 자리(mourn)
  *  16: S2-d-3 — 떠난 사람(people.*.departed: 떠난 턴 · 달 · 순 · 줄기 · 까닭 · 따라간 사람 · 비운 자리)
- *  17: S2-d-4 — 족장의 자리(chiefSeat: 앉은 달 · 미리 알림 · 빈 자리), 옛 족장(people.*.chiefUntil) */
-export const SAVE_VERSION = 17;
+ *  17: S2-d-4 — 족장의 자리(chiefSeat: 앉은 달 · 미리 알림 · 빈 자리), 옛 족장(people.*.chiefUntil)
+ *  18: S2-e-0 — 사건 제목 줄 · 고른 것 줄의 사건 변수(Line.ev: 본문 키 · actor_* · seat_*). 선택 필드라 옛 줄은 그대로(화면은 기억으로) */
+export const SAVE_VERSION = 18;

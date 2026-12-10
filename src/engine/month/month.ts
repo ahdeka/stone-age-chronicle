@@ -8,7 +8,7 @@
 //
 // "계속" 버튼은 엔진 명령이 아니다. 화면이 work.reports를 하나씩 보여 줄 뿐이다.
 
-import type { ChapterDefinition, EventSlot, FoodLot, GameState, Id, LedgerLine, Line, LineGroup, MonthWork, Phase, PhaseReport, PlanEntry, PolicyStep, SceneSpec, TurnInfo } from '../types';
+import type { ChapterDefinition, EventDef, EventSlot, EventWordsRec, FoodLot, GameState, Id, LedgerLine, Line, LineGroup, MonthWork, Phase, PhaseReport, PlanEntry, PolicyStep, SceneSpec, TurnInfo } from '../types';
 import { isSeasonTurn, turnAt } from './turn';
 import { ensureGoals, settleGoals } from '../goals/progress';
 import { ensureNeighbors } from '../world/neighbors';
@@ -35,7 +35,7 @@ import { previewPlan } from '../policy/plan';
 import { findEvent, findPlace, findPolicy, monthDef, nextUid } from '../core/lookup';
 import { buildAdvice } from '../advice/advice';
 import { buildBriefing, resolveSceneSpec } from './briefing';
-import { bindActors, briefingEventIds, markUsed, optionStatuses, personEventIds, pickEvent, villageEventIds } from '../events/events';
+import { bindActors, briefingEventIds, eventText, markUsed, optionStatuses, personEventIds, pickEvent, villageEventIds } from '../events/events';
 import { runActivity } from '../outcome/activity';
 import { band, laborUnits, present, population, isPresent } from '../people/people';
 import { personLabel, pushPeopleLine } from '../people/names';
@@ -207,6 +207,12 @@ function openBriefingEvents(def: ChapterDefinition, state: GameState): void {
 
 // ── 사건 ──
 
+/** 사건 문장의 변수 (줄에 남길 모양) */
+function eventWordsRec(def: ChapterDefinition, state: GameState, ev: EventDef, actors: Record<string, Id>): EventWordsRec {
+  const t = eventText(def, state, ev, actors);
+  return { text: t.key, params: t.params };
+}
+
 function openEvent(def: ChapterDefinition, state: GameState, eventId: Id, slot: EventSlot, actors: Record<string, Id>, arc?: Id): void {
   const ev = findEvent(def, eventId);
   markUsed(state, ev);
@@ -214,7 +220,8 @@ function openEvent(def: ChapterDefinition, state: GameState, eventId: Id, slot: 
   state.work.notable = true;
   if (slot !== 'briefing') state.work.lastEventPhase = state.work.phasesDone;
   state.work.decision = { uid: nextUid(state, 'd'), kind: 'event', eventId, slot, actors, ...(arc ? { arc } : {}) };
-  currentReport(state).lines.push({ key: `event.${ev.id}.title`, group: 'event' });
+  // 사건 변수를 줄에 남긴다 (S2-e-0, 세이브 v18): 고른 뒤 묶인 인물이 지워져도 사건 직전 글을 다시 그린다
+  currentReport(state).lines.push({ key: `event.${ev.id}.title`, group: 'event', ev: eventWordsRec(def, state, ev, actors) });
   state.step = 'decision';
 }
 
@@ -415,11 +422,13 @@ export function chooseOption(def: ChapterDefinition, state: GameState, uid: Id, 
   const st = optionStatuses(def, state, ev, d.actors).find((s) => s.option.id === optionId);
   if (!st) return 'error.unknownOption';
   if (!st.available) return 'error.optionLocked';
+  // 고른 것 줄의 사건 변수: 효과(떠남 · 죽음 · 계승)가 사람을 바꾸기 전에 (S2-e-0)
+  const words = eventWordsRec(def, state, ev, d.actors);
   delete state.work.decision;
   // 관계 셈 (§C6.2): 고른 선택지 한 항목 (태그 · 고를 때의 위험 단서)
   countChoice(def, state, [{ ...(st.option.tags ? { tags: st.option.tags } : {}), hint: st.hint }]);
   const ctx = runCtx(def, state, d.actors, `event.${ev.id}`, 'event');
-  currentReport(state).lines.push({ key: 'line.chose', params: { option: { key: `event.${ev.id}.opt.${optionId}` } }, group: 'event' });
+  currentReport(state).lines.push({ key: 'line.chose', params: { option: { key: `event.${ev.id}.opt.${optionId}` } }, group: 'event', ev: words });
   if (st.option.narrative) applyNarrative(ctx, st.option.narrative);
   applyEffects(ctx, st.option.effects);
   if (st.option.activity) runActivity(ctx, st.option.activity);

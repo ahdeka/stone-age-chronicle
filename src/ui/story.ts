@@ -3,7 +3,7 @@
 // - 한 줄 회고: 순마다 첫 문장 하나 (중순 사건은 사건 이름과 고른 것)
 // - 장부 행의 이름과 순서
 
-import { eventText, findEvent, findPolicy, type ChapterDefinition, type GameState, type LedgerLine, type Line, type LineParamValue, type PhaseReport, type PolicyTemplate } from '../engine';
+import { eventText, findEvent, findPolicy, type ChapterDefinition, type EventWordsRec, type GameState, type LedgerLine, type Line, type LineParamValue, type PhaseReport, type PolicyTemplate } from '../engine';
 import { PLACEHOLDER, type Params, type Translator } from '../i18n';
 import { lineText } from './format';
 
@@ -22,9 +22,9 @@ export interface EventWords {
 
 /**
  * 고른 뒤의 사건 변수 (S3-B-e-2): 결정이 열린 동안에는 엔진 상태(work.decision.actors)에서 바로 얻지만,
- * 고르고 나면 묶인 인물이 상태에서 지워진다. 같은 판 · 같은 턴의 진행 · 결과 화면이 사건 직전 글과 고른 것을
- * 다시 그릴 수 있게, 열린 동안 얻은 값을 기억한다(최근 턴만). 기억이 없으면(턴 중간에 불러옴) 변수를 못 채운
- * 문장은 그리지 않는다(eventLead · chosenText). 엔진 동작에는 영향이 없다.
+ * 고르고 나면 묶인 인물이 상태에서 지워진다. S2-e-0(세이브 v18)부터 엔진이 사건 제목 줄 · 고른 것 줄에 변수를 남긴다(Line.ev) —
+ * 줄에 있으면 그것을 쓴다. 기억(최근 턴만)은 줄에 값이 없는 옛 세이브(v17까지)를 위해 남긴다. 둘 다 없으면(옛 세이브를
+ * 턴 중간에 불러옴) 변수를 못 채운 문장은 그리지 않는다(eventLead · chosenText). 엔진 동작에는 영향이 없다.
  */
 const remembered = new Map<string, EventWords>();
 const REMEMBER_MAX = 8;
@@ -36,8 +36,8 @@ function labelParams(tr: Translator, params: Record<string, LineParamValue>): Pa
   return out;
 }
 
-/** 사건 문장의 변수: 열린 결정이면 엔진에서(그리고 기억), 아니면 같은 턴에 기억해 둔 값 */
-export function eventWords(tr: Translator, def: ChapterDefinition, s: GameState, eventId: string): EventWords | undefined {
+/** 사건 문장의 변수: 열린 결정이면 엔진에서(그리고 기억), 아니면 줄에 남은 값(saved, v18), 없으면 같은 턴에 기억해 둔 값 */
+export function eventWords(tr: Translator, def: ChapterDefinition, s: GameState, eventId: string, saved?: EventWordsRec): EventWords | undefined {
   const d = s.work.decision;
   const key = wordsKey(s, eventId);
   if (d?.kind === 'event' && d.eventId === eventId) {
@@ -48,6 +48,7 @@ export function eventWords(tr: Translator, def: ChapterDefinition, s: GameState,
     while (remembered.size > REMEMBER_MAX) remembered.delete(remembered.keys().next().value!);
     return w;
   }
+  if (saved) return { params: labelParams(tr, saved.params), textKey: saved.text };
   return remembered.get(key);
 }
 
@@ -69,10 +70,10 @@ export function eventLead(tr: Translator, eventId: string, words?: EventWords): 
 const eventIdOf = (l: Line) => (l.group === 'event' && l.key.startsWith('event.') && l.key.endsWith('.title') ? l.key.slice('event.'.length, -'.title'.length) : undefined);
 
 /** "고른 것" 줄의 선택지 글: 사건 선택지면 그 사건의 변수로 채운다 (계승 "{actor_tir:을} 세운다"). 못 채우면 사건 제목 없이 빈 글 */
-export function chosenText(tr: Translator, def: ChapterDefinition, s: GameState, option: LineParamValue): string {
+export function chosenText(tr: Translator, def: ChapterDefinition, s: GameState, option: LineParamValue, saved?: EventWordsRec): string {
   if (typeof option !== 'object' || option === null || !('key' in option)) return typeof option === 'object' && option !== null ? tr.label(option) : String(option);
   const m = /^event\.(.+)\.opt\.[^.]+$/.exec(option.key);
-  const words = m ? eventWords(tr, def, s, m[1]!) : undefined;
+  const words = m ? eventWords(tr, def, s, m[1]!, saved) : undefined;
   const text = words ? tr.t(option.key, { ...words.params, ...labelParams(tr, option.params ?? {}) }) : tr.label(option);
   return hasHole(text) ? '' : text;
 }
@@ -104,12 +105,12 @@ export function paragraphs(tr: Translator, def: ChapterDefinition, state: GameSt
     const ev = eventIdOf(l);
     if (ev) {
       // 사건 제목 줄 → 사건 직전 문장 문단 (이름표는 사건 제목). 그 뒤 사건 줄은 새 문단으로
-      out.push({ label: tr.t(l.key), text: eventLead(tr, ev, eventWords(tr, def, state, ev)), lead: true, group: 'event-lead' });
+      out.push({ label: tr.t(l.key), text: eventLead(tr, ev, eventWords(tr, def, state, ev, l.ev)), lead: true, group: 'event-lead' });
       cur = undefined;
       continue;
     }
     // 고른 것: 사건 선택지 글을 사건 변수로 채운다 (못 채우면 줄을 뺀다)
-    const chose = l.key === 'line.chose' && l.params?.['option'] !== undefined ? chosenText(tr, def, state, l.params['option']) : undefined;
+    const chose = l.key === 'line.chose' && l.params?.['option'] !== undefined ? chosenText(tr, def, state, l.params['option'], l.ev) : undefined;
     if (chose === '') continue;
     if (!cur || cur.group !== l.group) {
       const label =
@@ -197,7 +198,7 @@ export function recapOf(tr: Translator, def: ChapterDefinition, state: GameState
   const lead = paras.find((p) => p.lead);
   const first = lead ?? paras[0];
   const option = chose?.params?.['option'];
-  const chosen = option === undefined ? '' : chosenText(tr, def, state, option);
+  const chosen = option === undefined ? '' : chosenText(tr, def, state, option, chose?.ev);
   return {
     slot: r.slot,
     // 사건 직전 문장을 채우지 못했으면(변수 없음) 사건 제목
@@ -222,7 +223,7 @@ export function openingRecaps(tr: Translator, def: ChapterDefinition, state: Gam
       const option = l.params?.['option'];
       const paras = paragraphs(tr, def, state, part);
       const lead = paras.find((p) => p.lead);
-      const chose = option === undefined ? '' : chosenText(tr, def, state, option);
+      const chose = option === undefined ? '' : chosenText(tr, def, state, option, l.ev);
       const text = lead?.label ?? (paras[0] ? firstSentence(paras[0].text) : '');
       if (text || chose) out.push({ text, ...(chose ? { chose } : {}) });
     });
@@ -236,9 +237,10 @@ export function openingRecaps(tr: Translator, def: ChapterDefinition, state: Gam
  */
 export function phaseRecap(tr: Translator, def: ChapterDefinition, state: GameState, paras: readonly Para[], lines: readonly Line[]): string {
   const lead = paras.find((p) => p.lead);
-  const option = lines.find((l) => l.key === 'line.chose')?.params?.['option'];
+  const choseLine = lines.find((l) => l.key === 'line.chose');
+  const option = choseLine?.params?.['option'];
   if (lead?.label) {
-    const chose = option === undefined ? '' : chosenText(tr, def, state, option);
+    const chose = option === undefined ? '' : chosenText(tr, def, state, option, choseLine?.ev);
     if (!chose) return lead.label;
     return tr.t('ui.progress.recap.event', { event: lead.label, chose });
   }

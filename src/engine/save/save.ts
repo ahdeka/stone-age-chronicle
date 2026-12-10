@@ -213,6 +213,8 @@ export const migrations: Record<number, Migration> = {
   /** v15 → v16 (S2-d-3): 떠난 사람(Person.departed). v15까지 떠난 사람이 없었으므로 모양은 그대로다 (필드는 있을 때만) */
   15: (st) => st,
   16: (st) => migrateChiefSeat(st),
+  /** v17 → v18 (S2-e-0): 사건 줄의 변수(Line.ev)는 새 줄에만 붙는다. 옛 줄은 값 없이 그대로 (화면은 같은 턴 기억 → 없으면 빈 글) */
+  17: (st) => st,
 };
 
 // ── v16 → v17 족장의 자리 (S2-d-4) ──
