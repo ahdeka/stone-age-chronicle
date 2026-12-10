@@ -7,7 +7,8 @@ import { TIERS } from '../types';
 import { allTrue, type Actors } from '../conditions/evaluate';
 import { nextFloat } from '../rng/rng';
 import { stat } from '../stats/stats';
-import { isPresent } from '../people/people';
+import { band, isPresent, present } from '../people/people';
+import { neighborPower } from '../world/neighbors';
 
 export interface ActCtx {
   crew: Person[];
@@ -39,6 +40,11 @@ export function termValue(def: ChapterDefinition, state: GameState, t: PowerTerm
     }
     case 'const':
       return t.value;
+    case 'adults':
+      // 일할 수 있는 성인 (S2-e §2.4): 있는 사람 중 성인 구간, 아프거나 다치지 않은 사람. 족장도 든다
+      return present(state).filter((p) => band(def, state, p) === 'adult' && p.ailments.length === 0).length * t.weight;
+    case 'neighbor':
+      return neighborPower(def, state, t.id) * t.weight;
   }
 }
 

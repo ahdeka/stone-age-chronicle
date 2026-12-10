@@ -14,6 +14,18 @@
 - **sim**: sure 100 · random 100(28턴) 결과가 §0.1과 같다(결말 · 과제 점 모두). sure는 이번에 33초(아까 114초) — 기계 상태 몫.
 - 문서: `later.md`(너울 일행 5-C → S4b, 신석기 상한, 분열 메모), DESIGN §C7 표의 옛 이웃 이름 → 호칭.
 
+## e-1a 진행 기록 (2026-12-10, 엔진 뼈대 — 결과를 바꾸지 않음)
+- **사건 범위 `neighbor`** (`EventDef.neighbor`로 어느 이웃의 사건인지): 계절 턴 한가운데에서 `pickArcEvent`가 rank가 `balance.arcs.rank.neighbor`(3)보다 낮은 줄기 앞에서 한 번 고른다(`neighborEventIds`). 이웃 사건이 이기면 뒤 줄기는 밀리고(pushed +1) `work.arcsPushed`에 적는다. 1년차 달 턴에는 나오지 않는다.
+- **이웃 상태**: `NeighborState.contact`(효과 `neighbor` · 그 이웃의 사건이 열린 턴) · `power`(정해 둔 숨은 힘, 선택). `GameState.neighborVisit`(넘침 · 마지막 이웃 사건 턴). 이웃 사건이 열리면 넘침을 쓰고 방문 턴 · 오간 턴을 적는다(`markNeighborVisit`).
+- **넘침 판정** (`month.ts judgeOverflow`, 턴 정산 · 줄기 열림 뒤): 계절 턴 · 2년차 이후 · 끝 저장분 30일치 이상 · 다음 턴이 지난 이웃 사건에서 4턴째 이상. 그 밖에는 꺼진다.
+- **조건**: `neighbor`에 `stage` · `since`(지금 턴 − contact, 오간 적 없으면 끝없이), 새 `overflow`. **힘 항목**: `adults`(있는 성인 중 아프거나 다치지 않은 사람, 족장 포함) · `neighbor`(`neighborPower`: 시드 `${seed}:neighbor:${id}`에서 따로 뽑음, `state.rng`를 건드리지 않음).
+- **밸런스** `ch1Balance.neighbors`: 넘침(30일치 · 2년차 · 4턴), 힘(늪가 12~18), 넘침 없이 오는 달(갈대호수 19 · 늪가 31), 재회 4턴(넘침이면 2턴). 콘텐츠는 `ch1Balance`를 가져와 조건에 쓴다(e-2 · e-3).
+- **세이브 v19**: `18: migrateNeighborVisit` — 넘침 꺼짐, 만난 이웃의 contact = 불러온 턴, 깃발 `opportunity.fireside_skipped` 지움. 옛 변환 시험 둘(`v10` · `goals`)은 contact를 불러온 턴으로 보게 고침.
+- **검증기**: `neighborIssues` — 이번 범위 이웃마다 빠진 것(만나지 않은 때 오는 사건 · 만났지만 사이 없음에서 오는 사건 · 동맹 · 산하 · 복종으로 바꾸는 선택 · 넘침 없이도 오는 사건)을 경고 하나로, 이웃을 적지 않은 이웃 사건은 오류. 너울 일행(`later: 'S4b'`)은 정보. 지금 경고 2(갈대호수 · 늪가, 콘텐츠 전이라 예정된 것).
+- **sim**: 이웃 지표(이웃마다 만남 · 끝 사이 · 판당 이웃 사건 · 넘침으로 온 것, 판당 밀어 낸 줄기, 넘침이 처음 선 턴, 확장 ③ 길 · 달). sure · random 100판(28턴)이 e-0과 **한 줄도 다르지 않다**(글 · `sim-report.json` 모두, 새 지표만 더해짐). 넘침이 처음 선 판: sure 94%(첫 턴 p50 3년차 여름) · random 26%(2년차 여름).
+- **시험**: `src/engine/world/neighbors.test.ts` 11개(넘침 · 쿨다운 · 1년차 · 모자람, rank 3 자리 넷, 조건 · 효과 contact, 힘 항목 둘, v18 → v19 왕복), 검증기 2개. 전체 558개 통과. replay 시험은 그대로 통과.
+- **test:sweep**: 통과, 363초(전원 연결, 기준 440초 안).
+
 ---
 
 ## 0. 근거

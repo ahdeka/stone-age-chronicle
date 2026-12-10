@@ -22,7 +22,11 @@ export type PowerTerm =
   | { src: 'stat'; id: StatKey; weight: number }
   | { src: 'when'; when: Condition[]; value: number }
   | { src: 'leader'; skill?: Id; trait?: Id; weight: number }
-  | { src: 'const'; value: number };
+  | { src: 'const'; value: number }
+  /** 일할 수 있는 성인 수 (S2-e, §B5.4 힘 계산): 있는 사람(떠나지 않음) 중 성인, 아프거나 다치지 않은 사람마다 weight */
+  | { src: 'adults'; weight: number }
+  /** 이웃의 숨은 힘 × weight (S2-e, 상대 힘은 weight −1로) */
+  | { src: 'neighbor'; id: Id; weight: number };
 
 /** 숨은 변수: knownWhen이 거짓이면 위험 단서가 '결과를 알 수 없다'가 된다 */
 export interface HiddenVar {
@@ -160,8 +164,11 @@ export interface EventDef {
   /** policy: 방침의 eventWindow pool로만 / village: 어느 방침이든 마을 소식으로 / scheduled: 예약으로만
    *  / briefing: 월초에 조건이 맞으면 나온다 (예약 사건이 없을 때. 예: 애도)
    *  / person: 계절 턴 한가운데의 인물 사건 창 (철 사건: 줄기 사건이 없을 때, DESIGN.md §C6.3)
-   *  / arc: 줄기의 사건 단계로만 (S2-d. 주인공은 actor 'hero') */
-  scope: 'policy' | 'village' | 'scheduled' | 'briefing' | 'person' | 'arc';
+   *  / arc: 줄기의 사건 단계로만 (S2-d. 주인공은 actor 'hero')
+   *  / neighbor: 계절 턴 한가운데의 이웃 사건 (S2-e). 줄기 우선순위의 neighbor 자리에서 겨룬다. neighbor 필드 필수 */
+  scope: 'policy' | 'village' | 'scheduled' | 'briefing' | 'person' | 'arc' | 'neighbor';
+  /** 이웃 사건의 이웃 (scope 'neighbor'): 열리면 그 이웃과 오간 턴(contact)과 방문 쿨다운이 적힌다 */
+  neighbor?: Id;
   slots: EventSlot[];
   when: Condition[];
   weight: number;

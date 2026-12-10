@@ -246,6 +246,21 @@ export interface GameRecord {
   arcs: ArcRecord;
   /** 족장 (S2-d-4) */
   chief: ChiefRecord;
+  /** 이웃 (S2-e) */
+  neighbors: NeighborRecord;
+}
+
+/** 이웃 기록 (S2-e §2.7 · §6.1.1): 이웃마다 이웃 사건 수 · 넘침으로 온 방문 수 · 끝 사이 · 만남, 이웃 사건이 밀어 낸 줄기 수,
+ *  넘침 판정이 처음 선 턴, 확장 ③이 켜진 달 · 길 */
+export interface NeighborRecord {
+  events: Record<string, number>;
+  overflowVisits: Record<string, number>;
+  standing: Record<string, string>;
+  met: Record<string, boolean>;
+  arcsPushed: number;
+  firstOverflowTurn: number | null;
+  expansion3Month: number | null;
+  expansionPath: string | null;
 }
 
 /** 족장 기록 (S2-d-4): 족장 죽음(까닭 · 턴 · 알림 두 번 뒤였나), 새로 준 알림, 계승(누구를 세웠나: child · named · eldest) */
@@ -441,6 +456,7 @@ export function playGame(
     },
     arcs: { opened: {}, stagesShown: 0, passed: 0, reconciled: 0, y1Scenes: 0, y1SceneTurn: {}, reach: {}, closedBy: {}, departTurn: {}, departedEnd: 0 },
     chief: { deaths: [], omensGiven: 0, successions: [] },
+    neighbors: { events: {}, overflowVisits: {}, standing: {}, met: {}, arcsPushed: 0, firstOverflowTurn: null, expansion3Month: null, expansionPath: null },
   };
   let winterNo = 0;
   let inWinter = false;
@@ -472,6 +488,7 @@ export function playGame(
       since: s.bonds[x.id]?.seatedSince ?? 1,
       omens: [...(s.bonds[x.id]?.omens ?? [])],
     }));
+    const overflowBefore = s.neighborVisit.overflow;
     for (let guard = 0; guard < 50 && (s.step === 'policy' || s.step === 'decision'); guard++) {
       if (s.step === 'decision') {
         const d = s.work.decision!;
@@ -606,6 +623,15 @@ export function playGame(
         rec.chief.successions.push(!now ? '?' : prev && now.parents.includes(prev) ? 'child' : now.named !== undefined ? now.id : 'eldest');
       }
     }
+    // 이웃 (S2-e): 이번 턴에 열린 이웃 사건 · 그때 넘침이었나, 밀어 낸 줄기, 넘침 판정
+    for (const e of s.work.events) {
+      const ev = def.content.events.find((x) => x.id === e);
+      if (ev?.scope !== 'neighbor' || !ev.neighbor) continue;
+      rec.neighbors.events[ev.neighbor] = (rec.neighbors.events[ev.neighbor] ?? 0) + 1;
+      if (overflowBefore) rec.neighbors.overflowVisits[ev.neighbor] = (rec.neighbors.overflowVisits[ev.neighbor] ?? 0) + 1;
+    }
+    rec.neighbors.arcsPushed += s.work.arcsPushed?.length ?? 0;
+    if (s.neighborVisit.overflow) rec.neighbors.firstOverflowTurn ??= s.turn;
     // 떠난 사람 (S2-d-3): 줄기마다 처음 떠난 턴
     for (const p of departedPeople(s)) if (p.departed!.arc) rec.arcs.departTurn[p.departed!.arc] ??= s.turn;
     onTurnEnd?.(s);
@@ -613,7 +639,41 @@ export function playGame(
   rec.arcs.departedEnd = departedPeople(s).length;
   rec.ending = s.ending?.id ?? (population(s) === 0 ? 'extinct?' : 'running');
   for (const x of def.seats) rec.bonds.end[x.id] = s.bonds[x.id]?.level ?? 'empty';
+  for (const n of def.neighbors) {
+    rec.neighbors.standing[n.id] = s.neighbors[n.id]?.standing ?? 'none';
+    rec.neighbors.met[n.id] = s.neighbors[n.id]?.met ?? false;
+  }
+  const ex = s.goals?.['expansion'];
+  if (ex && ex.points >= 3) {
+    rec.neighbors.expansion3Month = ex.at[2] ?? null;
+    rec.neighbors.expansionPath = ex.path ?? null;
+  }
   return rec;
+}
+
+/** 이웃 요약 (S2-e §2.7 · §6.1.1): 이웃마다 만난 판 · 끝 사이 분포 · 판당 이웃 사건(넘침으로 온 것), 판당 밀어 낸 줄기,
+ *  넘침 판정이 처음 선 턴 p50(선 판 비율), 확장 ③ 길 분포 · 켜진 달 p50 */
+export function neighborSummary(def: ChapterDefinition, recs: GameRecord[]) {
+  const n = Math.max(1, recs.length);
+  const firsts = recs.map((r) => r.neighbors.firstOverflowTurn).filter((x): x is number => x !== null);
+  const ex3 = recs.map((r) => r.neighbors.expansion3Month).filter((x): x is number => x !== null);
+  const paths: Record<string, number> = {};
+  for (const r of recs) if (r.neighbors.expansionPath) paths[r.neighbors.expansionPath] = (paths[r.neighbors.expansionPath] ?? 0) + 1;
+  return {
+    per: Object.fromEntries(def.neighbors.map((x) => {
+      const standing: Record<string, number> = {};
+      for (const r of recs) standing[r.neighbors.standing[x.id] ?? 'none'] = (standing[r.neighbors.standing[x.id] ?? 'none'] ?? 0) + 1;
+      return [x.id, {
+        met: recs.filter((r) => r.neighbors.met[x.id]).length / n,
+        standing,
+        eventsPerGame: recs.reduce((a, r) => a + (r.neighbors.events[x.id] ?? 0), 0) / n,
+        overflowPerGame: recs.reduce((a, r) => a + (r.neighbors.overflowVisits[x.id] ?? 0), 0) / n,
+      }];
+    })),
+    arcsPushedPerGame: recs.reduce((a, r) => a + r.neighbors.arcsPushed, 0) / n,
+    firstOverflow: { rate: firsts.length / n, turnP50: firsts.length ? pct(firsts, 0.5) : null },
+    expansion3: { rate: ex3.length / n, monthP50: ex3.length ? pct(ex3, 0.5) : null, paths },
+  };
 }
 
 const pct = (xs: number[], p: number) => {
@@ -759,6 +819,7 @@ export function summarize(def: ChapterDefinition, recs: GameRecord[]) {
     bonds: bondSummary(def, recs),
     arcs: arcSummary(def, recs),
     chief: chiefSummary(recs),
+    neighbors: neighborSummary(def, recs),
   };
 }
 

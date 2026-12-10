@@ -246,6 +246,8 @@ export interface MonthWork {
   planIndex: number;
   /** 마지막으로 중간 사건이 열린 순 (phasesDone 값). 한 순에 사건 하나 */
   lastEventPhase?: number;
+  /** 이번 턴 한가운데에서 밀린 줄기와 이긴 사건 (S2-e, sim 지표 '이웃 사건이 밀어낸 줄기'). by = 이긴 사건 id, 자리가 없었으면 '' */
+  arcsPushed?: { arc: Id; by: Id }[];
   /** 이번 달 순별 날씨 */
   weather: [Id, Id, Id];
   /** 끝난 순 수 (0~3) */
@@ -441,6 +443,17 @@ export interface NeighborState {
   grudge: number;
   /** 은혜: 주고 나눈 것 (1년차 갈대호수와 오간 일) */
   favor: number;
+  /** 마지막으로 오간 턴 (세이브 v19, S2-e): 효과 neighbor가 무엇이든 바꾸거나 그 이웃의 사건이 열린 턴. 없으면 오간 적 없음 */
+  contact?: number;
+  /** 숨은 힘을 정해 둔 값 (개발용 프리셋 · 시험). 없으면 시드에서 뽑는다 (world/neighbors.ts neighborPower) */
+  power?: number;
+}
+
+/** 이웃 방문 (세이브 v19, S2-e, DESIGN.md §C7): 넘침 표시와 마지막 이웃 사건 턴 */
+export interface NeighborVisit {
+  /** 지난 계절 턴 끝에 넘침 판정이 맞았다 (다음 턴 하나에만 뜻이 있다) */
+  overflow: boolean;
+  lastTurn?: number;
 }
 
 /** 세 과제의 진척 점 (DESIGN.md §C5.1, 세이브 v11) */
@@ -498,6 +511,8 @@ export interface GameState {
   bonds: Record<Id, BondState>;
   /** 이웃 집단마다 상태 (세이브 v11, 장 정의의 neighbors) */
   neighbors: Record<Id, NeighborState>;
+  /** 이웃 방문 (세이브 v19) */
+  neighborVisit: NeighborVisit;
   /** 세 과제의 진척 점 (세이브 v11, 장 정의의 goals) */
   goals: Record<Id, GoalState>;
   clues: { id: Id; until?: number }[];

@@ -17,5 +17,6 @@
  *  15: S2-d-2 — 미리 알림(bonds.omens: 알림을 받은 턴), 다 먹은 턴 이어짐(fedStreak), 애도로 회복할 자리(mourn)
  *  16: S2-d-3 — 떠난 사람(people.*.departed: 떠난 턴 · 달 · 순 · 줄기 · 까닭 · 따라간 사람 · 비운 자리)
  *  17: S2-d-4 — 족장의 자리(chiefSeat: 앉은 달 · 미리 알림 · 빈 자리), 옛 족장(people.*.chiefUntil)
- *  18: S2-e-0 — 사건 제목 줄 · 고른 것 줄의 사건 변수(Line.ev: 본문 키 · actor_* · seat_*). 선택 필드라 옛 줄은 그대로(화면은 기억으로) */
-export const SAVE_VERSION = 18;
+ *  18: S2-e-0 — 사건 제목 줄 · 고른 것 줄의 사건 변수(Line.ev: 본문 키 · actor_* · seat_*). 선택 필드라 옛 줄은 그대로(화면은 기억으로)
+ *  19: S2-e-1 — 이웃 방문(neighborVisit: 넘침 · 마지막 이웃 사건 턴), 이웃의 마지막으로 오간 턴(contact) · 숨은 힘(power, 선택), 깃발 opportunity.fireside_skipped 지움 */
+export const SAVE_VERSION = 19;

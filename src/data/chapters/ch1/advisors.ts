@@ -167,7 +167,7 @@ export const ch1BondTags: { id: string; note: string }[] = [
 ];
 
 /** 이웃 셋 (DESIGN.md §C7): 갈대호수(강 아래, 같은 말) · 늪가(북동쪽 늪, 다른 말) · 너울 일행(남쪽 떠돌이) */
-export const ch1Neighbors: NeighborDef[] = [{ id: 'reed_lake', place: 'reed_lake' }, { id: 'marsh_folk' }, { id: 'drifters' }];
+export const ch1Neighbors: NeighborDef[] = [{ id: 'reed_lake', place: 'reed_lake' }, { id: 'marsh_folk' }, { id: 'drifters', later: 'S4b' }];
 
 export const ch1Stances: StanceDef[] = [
   { id: 'bold', categories: { hunt: 3, food: 2, explore: 1.5, shelter: 1, hold: -2 }, hints: { risky: 2, unknown: 1, fair: 0.5, sure: -1 } },

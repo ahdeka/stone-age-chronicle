@@ -11,7 +11,7 @@
 import type { ChapterDefinition, EventDef, EventSlot, EventWordsRec, FoodLot, GameState, Id, LedgerLine, Line, LineGroup, MonthWork, Phase, PhaseReport, PlanEntry, PolicyStep, SceneSpec, TurnInfo } from '../types';
 import { isSeasonTurn, turnAt } from './turn';
 import { ensureGoals, settleGoals } from '../goals/progress';
-import { ensureNeighbors } from '../world/neighbors';
+import { ensureNeighbors, markNeighborVisit } from '../world/neighbors';
 import { bondMonthEnd, countChoice, countPushTaken, ensureBonds, policyItem, researchItem, settleBonds, settleOmens, type BondItem } from '../people/bonds';
 import { dropUnavailableTarget, ensureTech, payCellCost, settleResearch } from '../tech/tech';
 import { arcEventChosen, openArcs, pickArcEvent, runArcScenes, runArcTurnEnd } from '../people/arcs';
@@ -32,10 +32,10 @@ import {
 import { chiefCandidates } from '../people/chief';
 import { currentEntry, currentHaul, currentPlace, planCrew } from '../policy/current';
 import { previewPlan } from '../policy/plan';
-import { findEvent, findPlace, findPolicy, monthDef, nextUid } from '../core/lookup';
+import { calendarDate, findEvent, findPlace, findPolicy, monthDef, nextUid } from '../core/lookup';
 import { buildAdvice } from '../advice/advice';
 import { buildBriefing, resolveSceneSpec } from './briefing';
-import { bindActors, briefingEventIds, eventText, markUsed, optionStatuses, personEventIds, pickEvent, villageEventIds } from '../events/events';
+import { bindActors, briefingEventIds, eventText, markUsed, neighborEventIds, optionStatuses, personEventIds, pickEvent, villageEventIds } from '../events/events';
 import { runActivity } from '../outcome/activity';
 import { band, laborUnits, present, population, isPresent } from '../people/people';
 import { personLabel, pushPeopleLine } from '../people/names';
@@ -216,6 +216,8 @@ function eventWordsRec(def: ChapterDefinition, state: GameState, ev: EventDef, a
 function openEvent(def: ChapterDefinition, state: GameState, eventId: Id, slot: EventSlot, actors: Record<string, Id>, arc?: Id): void {
   const ev = findEvent(def, eventId);
   markUsed(state, ev);
+  // 이웃 사건 (S2-e §2.3): 넘침을 쓰고 방문 턴 · 그 이웃과 오간 턴을 적는다
+  if (ev.scope === 'neighbor') markNeighborVisit(state, ev.neighbor);
   state.work.events.push(ev.id);
   state.work.notable = true;
   if (slot !== 'briefing') state.work.lastEventPhase = state.work.phasesDone;
@@ -528,17 +530,28 @@ function runSeason(def: ChapterDefinition, state: GameState): void {
       if (runPlanSteps(def, state, phase)) return;
       w.stageSteps = true;
     }
-    // 한가운데: 사건 자리 하나 (§C6.3): 줄기 사건이 우선순위로 먼저, 없으면 철 사건(인물 사건 scope 'person')
+    // 한가운데: 사건 자리 하나 (§C6.3): 줄기 사건이 우선순위로 먼저(rank 3 자리에 이웃 사건 scope 'neighbor', S2-e), 없으면 철 사건(인물 사건 scope 'person')
     if (phase === 'mid' && !w.villageChecked) {
       w.villageChecked = true;
       const room = eventRoom(def, state);
-      const arcPick = pickArcEvent(def, state, room, currentReport(state).lines, (id, base) => bindActors(def, state, findEvent(def, id), base));
+      const base = (): Record<string, Id> => runCtx(def, state).actors as Record<string, Id>;
+      const arcPick = pickArcEvent(
+        def,
+        state,
+        room,
+        currentReport(state).lines,
+        (id, b) => bindActors(def, state, findEvent(def, id), b),
+        () => {
+          const p = pickEvent(def, state, 'mid', neighborEventIds(def), base());
+          return p ? { event: p.event.id, actors: p.actors } : undefined;
+        },
+      );
       if (arcPick) {
         openEvent(def, state, arcPick.event, 'mid', arcPick.actors, arcPick.arc);
         return;
       }
       if (room) {
-        const picked = pickEvent(def, state, 'mid', personEventIds(def), runCtx(def, state).actors as Record<string, Id>);
+        const picked = pickEvent(def, state, 'mid', personEventIds(def), base());
         if (picked) {
           openEvent(def, state, picked.event.id, 'mid', picked.actors);
           return;
@@ -629,6 +642,18 @@ function monthEnd(def: ChapterDefinition, state: GameState, maxHunger: number): 
   bondMonthEnd(def, state, firewoodDays(def, state));
 }
 
+/** 넘침 판정 (S2-e §2.3, 턴 정산): 계절 턴 끝 저장분이 넉넉하고(minDays일치 이상) fromYear년차 이후이며
+ *  지난 이웃 사건에서 cooldownTurns턴이 지났으면(다음 턴 기준) 다음 턴에 넘침. 그 밖에는 꺼진다 */
+function judgeOverflow(def: ChapterDefinition, state: GameState): void {
+  const b = def.balance.neighbors.overflow;
+  const last = state.neighborVisit.lastTurn;
+  state.neighborVisit.overflow =
+    state.work.turn.kind === 'season' &&
+    calendarDate(def, state).year >= b.fromYear &&
+    foodDays(def, state) >= b.minDays &&
+    (last === undefined || state.turn + 1 - last >= b.cooldownTurns);
+}
+
 function settle(def: ChapterDefinition, state: GameState): void {
   const w = state.work;
   const ctx = runCtx(def, state, {}, 'settlement', 'info');
@@ -673,6 +698,8 @@ function settle(def: ChapterDefinition, state: GameState): void {
   for (const c of def.turnCounters ?? []) if (allTrue(def, state, c.when)) state.counters[c.id] = (state.counters[c.id] ?? 0) + 1;
   // 줄기 열림 (§C6.3): 판정이 바꾼 관계로. 화면에는 보이지 않는다 (첫 단계가 다음 턴부터 나온다)
   openArcs(def, state);
+  // 넘침 판정 (S2-e §2.3): 다음 턴 하나에만 뜻이 있다
+  judgeOverflow(def, state);
 
   // 결속이 낮은 채 넘긴 턴 (분열 판정): 달 턴 1, 계절 턴 1.5 — 결말 계수 3 = 석 달 또는 철 둘 (§B6.4)
   const low = state.cohesion < def.balance.cohesion.lowThreshold;

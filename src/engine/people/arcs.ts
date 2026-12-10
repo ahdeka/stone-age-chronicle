@@ -155,19 +155,39 @@ export function readyArcEvents(def: ChapterDefinition, state: GameState): StoryA
     .sort((a, b) => rank[a.kind] - rank[b.kind]);
 }
 
+/** 한가운데 자리를 고른 결과: 줄기 사건(arc 있음) 또는 이웃 사건(arc 없음, S2-e) */
+export interface MidPick {
+  arc?: Id;
+  event: Id;
+  actors: Record<string, Id>;
+}
+
 /** 한가운데 자리를 고른다: 이긴 줄기의 사건 (주인공을 hero로 묶음). 진 줄기는 밀리고, pushLimit를 넘으면 장면 변형으로 지나간다.
- *  room = 이번 철에 사건을 더 열 수 있는가 (없으면 때가 된 줄기는 모두 밀린다). bind = 사건 인물 묶기 */
+ *  room = 이번 철에 사건을 더 열 수 있는가 (없으면 때가 된 줄기는 모두 밀린다). bind = 사건 인물 묶기.
+ *  neighbor = 이웃 사건 고르기 (S2-e §2.1): 계절 턴에 rank가 balance.arcs.rank.neighbor보다 높은(수가 작은) 줄기 다음, 낮은 줄기 앞에서
+ *  한 번 부른다. 이웃 사건이 이기면 뒤의 줄기는 밀리고 work.arcsPushed에 적는다 */
 export function pickArcEvent(
   def: ChapterDefinition,
   state: GameState,
   room: boolean,
   lines: Line[],
   bind: (eventId: Id, base: Record<string, Id>) => Record<string, Id> | undefined,
-): { arc: Id; event: Id; actors: Record<string, Id> } | undefined {
-  let won: { arc: Id; event: Id; actors: Record<string, Id> } | undefined;
+  neighbor?: () => { event: Id; actors: Record<string, Id> } | undefined,
+): MidPick | undefined {
+  const rank = def.balance.arcs.rank;
+  const season = state.work.turn.kind === 'season';
+  let won: MidPick | undefined;
+  let neighborTried = false;
+  const tryNeighbor = (): void => {
+    neighborTried = true;
+    if (!room || won || !season || !neighbor) return;
+    const n = neighbor();
+    if (n) won = n;
+  };
   for (const arc of readyArcEvents(def, state)) {
     const st = state.arcs[arc.id]!;
     const stage = findStage(arc, st.stage);
+    if (!neighborTried && rank[arc.kind] > rank.neighbor) tryNeighbor();
     if (room && !won) {
       const hero = heroOf(state, arc);
       const actors = bind(stage.event!, hero ? { hero } : {});
@@ -177,6 +197,7 @@ export function pickArcEvent(
       }
     }
     st.pushed += 1;
+    if (won && won.arc === undefined) (state.work.arcsPushed ??= []).push({ arc: arc.id, by: won.event });
     if (st.pushed > def.balance.arcs.pushLimit && stage.passed) {
       pushScene(lines, stage.passed.text, sceneParams(def, state, arc, stage));
       applyEffects(ctxOf(def, state, arc), stage.passed.effects);
@@ -184,6 +205,7 @@ export function pickArcEvent(
       advance(state, arc, st, 'passed', [...(stage.flags ?? []), ...(stage.passed.flags ?? [])], stage.passed.next);
     }
   }
+  if (!neighborTried) tryNeighbor();
   return won;
 }
 

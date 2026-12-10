@@ -104,6 +104,18 @@ export const ch1Balance: ChapterBalance = {
     // 연대기 후보: 관계 판정(직접 push)보다 약하고 지식(60)보다 낮게 — 그 턴에 큰 일이 없을 때만 남는다
     chronicleImportance: 40,
   },
+  /** 이웃 (S2-e §2.3 · §2.4 · §2.5) */
+  neighbors: {
+    // 넘침: 계절 끝 식량이 minDays일치 이상, fromYear년차부터, 이웃 사건이 열린 뒤 cooldownTurns턴은 다시 켜지지 않음
+    overflow: { minDays: 30, fromYear: 2, cooldownTurns: 4 },
+    // 숨은 힘: 시드에서 이웃마다 따로 뽑는다(state.rng를 건드리지 않음)
+    power: { marsh_folk: [12, 18] },
+    // 아직 못 만난 이웃이 넘침 없이 오는 달(게임 달, 1 = 1년차 3월)
+    unmetByMonth: { reed_lake: 19, marsh_folk: 31 },
+    // 다시 찾아오는 간격(턴): 보통 · 넘침일 때
+    reunionTurns: 4,
+    reunionOverflowTurns: 2,
+  },
   stats: {
     'firewood.burnMul': 1,
     'yield.wood': 1,

@@ -118,6 +118,10 @@ console.log('  열림 조건 닿음 (자리.단계):', Object.entries(as.reach).
 const cs = report.chief;
 console.log(`
 족장 (S2-d-4) — 죽음 ${cs.deaths} (죽은 판 ${f(cs.gamesWithDeath)}, 첫 턴 p50 ${turnLabel(cs.firstDeathTurnP50)}) · 까닭 ${Object.entries(cs.causes).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(' · ') || '없음'} · 알림 두 번 뒤 ${cs.omened}/${cs.deaths} · 알림 준 수 ${cs.omensGiven} · 계승 ${cs.successions} (${Object.entries(cs.picks).map(([k, v]) => `${k} ${v}`).join(' · ') || '-'}) · 이을 사람 없음 결말 ${f(cs.leaderless)}`);
+const ns = report.neighbors;
+console.log(`
+이웃 (S2-e) — 넘침이 처음 선 판 ${f(ns.firstOverflow.rate)} (첫 턴 p50 ${turnLabel(ns.firstOverflow.turnP50)}) · 판당 밀어 낸 줄기 ${ns.arcsPushedPerGame.toFixed(2)} · 확장 ③ ${f(ns.expansion3.rate)} (달 p50 ${ns.expansion3.monthP50 ?? '-'}, 길 ${Object.entries(ns.expansion3.paths).map(([k, v]) => `${k} ${v}`).join(' · ') || '-'})`);
+for (const [id, v] of Object.entries(ns.per)) console.log(`  ${id.padEnd(12)} 만남 ${f(v.met)} · 끝 사이 ${Object.entries(v.standing).map(([k, x]) => `${k} ${x}`).join(' · ')} · 판당 이웃 사건 ${v.eventsPerGame.toFixed(2)} (넘침으로 ${v.overflowPerGame.toFixed(2)})`);
 console.log('자세한 결과: sim-report.json');
 
 if (atMonth !== undefined) {

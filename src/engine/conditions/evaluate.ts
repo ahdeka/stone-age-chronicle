@@ -165,8 +165,13 @@ export function evaluate(def: ChapterDefinition, state: GameState, c: Condition,
       if (c.standing && !c.standing.includes(n.standing)) return false;
       if (c.favor && !inRange(n.favor, c.favor)) return false;
       if (c.grudge && !inRange(n.grudge, c.grudge)) return false;
+      if (c.stage && !c.stage.includes(n.stage)) return false;
+      // since: 마지막으로 오간 턴(contact)에서 지난 턴 수, 오간 적 없으면 끝없이 오래
+      if (c.since && !inRange(n.contact === undefined ? Infinity : state.turn - n.contact, c.since)) return false;
       return true;
     }
+    case 'overflow':
+      return state.neighborVisit?.overflow ?? false;
     case 'goal':
       return inRange(state.goals[c.id]?.points ?? 0, c);
     case 'bond': {

@@ -121,6 +121,11 @@ export function markUsed(state: GameState, ev: EventDef): void {
   if (ev.once && !state.usedOnce.includes(ev.id)) state.usedOnce.push(ev.id);
 }
 
+/** 계절 턴 한가운데의 이웃 사건 (scope 'neighbor', S2-e §2.1): 줄기 rank 3 자리에서 고른다 */
+export function neighborEventIds(def: ChapterDefinition): Id[] {
+  return def.content.events.filter((e) => e.scope === 'neighbor').map((e) => e.id);
+}
+
 /** 계절 턴 한가운데의 인물 사건 (scope 'person', DESIGN.md §B5.1) */
 export function personEventIds(def: ChapterDefinition): Id[] {
   return def.content.events.filter((e) => e.scope === 'person').map((e) => e.id);

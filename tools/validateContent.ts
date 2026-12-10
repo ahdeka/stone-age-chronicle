@@ -2,7 +2,7 @@
 
 import { chapters, commonStrings } from '../src/data/registry';
 import { SCENE_IDS } from '../src/assets/sceneIds';
-import { trialContent, unusedBondTags, validate } from './lib/validate';
+import { laterNeighbors, trialContent, unusedBondTags, validate } from './lib/validate';
 
 let errors = 0;
 let warns = 0;
@@ -18,6 +18,13 @@ for (const [id, entry] of Object.entries(chapters)) {
   if (trials.length > 0) {
     console.log(`\n정보 [${id}] S4a · S4b에서 바꿀 시험용 콘텐츠 ${trials.length}개:`);
     for (const t of trials) console.log(`  info  ${t.kind}.${t.id}: ${t.note}`);
+  }
+  // 정보: 이웃 사건을 나중 단계에 넣을 이웃 (다시 찾아오는 사건 검사를 하지 않음)
+  const later = laterNeighbors(entry.definition);
+  if (later.length > 0) {
+    console.log(`
+정보 [${id}] 이웃 사건을 나중에 넣을 이웃 ${later.length}개:`);
+    for (const n of later) console.log(`  info  neighbor.${n.id}: ${n.note}`);
   }
   // 정보: 쓰는 곳이 없는 관계 태그 (좋아함 · 싫어함에만 있고 아직 어떤 선택에도 붙지 않음)
   const tags = unusedBondTags(entry.definition);

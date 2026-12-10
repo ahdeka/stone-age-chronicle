@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { chapters, commonStrings } from '../../src/data/registry';
 import { ch1, tweakDef } from '../../src/test/fixtures';
 import { SCENE_IDS } from '../../src/assets/sceneIds';
-import { deadYieldMods, notationIssues, seasonWordIssues, SYMBOL_LEVEL, symbolIssues, uncoveredSeasons, validate } from './validate';
+import { deadYieldMods, laterNeighbors, neighborIssues, notationIssues, seasonWordIssues, SYMBOL_LEVEL, symbolIssues, uncoveredSeasons, validate } from './validate';
 
 const strings = { ...commonStrings.ko, ...chapters['ch1']!.strings.ko };
 const msgs = (def: Parameters<typeof validate>[0], s = strings) => validate(def, s).map((i) => `${i.level}:${i.where}:${i.msg}`);
@@ -242,5 +242,37 @@ describe('서술이 빈 순', () => {
     const ch = chapters['ch1']!.definition;
     const village = ch.content.narratives.find((x) => x.id === ch.hooks.villageNarrative)!;
     expect(uncoveredSeasons(village, [...new Set(ch.calendar.months.map((m) => m.season))])).toEqual([]);
+  });
+});
+
+describe('이웃: 다시 찾아오는 길 (S2-e 결정 5, s2-e.md §2.6)', () => {
+  it('콘텐츠가 없는 지금: 갈대호수 · 늪가에 경고 하나씩, 너울 일행은 나중(S4b) 정보', () => {
+    const w = neighborIssues(ch1);
+    expect(w.map((i) => `${i.level}:${i.where}`)).toEqual(['warn:neighbor.reed_lake', 'warn:neighbor.marsh_folk']);
+    expect(w[0]!.msg).toContain('만나지 않은 때 오는 사건');
+    expect(laterNeighbors(ch1)).toEqual([{ id: 'drifters', note: 'S4b' }]);
+  });
+
+  it('만나지 않음 · 사이 없음에서 오는 사건과 동맹으로 바꾸는 선택이 있으면 경고 없음, 넘침에만 오면 경고, 이웃을 적지 않으면 오류', () => {
+    const base = ch1.content.events.find((e) => e.id === 'season_fireside')!;
+    const ev = (id: string, when: import('../../src/engine').Condition[], ally = false) => ({
+      ...structuredClone(base),
+      id,
+      scope: 'neighbor' as const,
+      neighbor: 'reed_lake',
+      when,
+      options: [{ id: 'ok', hint: 'sure' as const, effects: ally ? [{ type: 'neighbor' as const, id: 'reed_lake', standing: 'ally' as const }] : [] }],
+    });
+    const meet = ev('t_meet', [{ type: 'neighbor', id: 'reed_lake', met: false }]);
+    const again = ev('t_again', [{ type: 'neighbor', id: 'reed_lake', met: true, standing: ['none'], since: { min: 4 } }], true);
+    const ok = tweakDef((d) => d.content.events.push(meet, again));
+    expect(neighborIssues(ok).filter((i) => i.where === 'neighbor.reed_lake')).toEqual([]);
+    const onlyOverflow = tweakDef((d) => d.content.events.push({ ...meet, when: [...meet.when, { type: 'overflow' }] }, { ...again, when: [...again.when, { type: 'overflow' }] }));
+    expect(neighborIssues(onlyOverflow).find((i) => i.where === 'neighbor.reed_lake')!.msg).toContain('넘침 없이도');
+    // 만난 뒤만 오는 사건 둘 → 만나지 않은 때가 빠진다
+    const noMeet = tweakDef((d) => d.content.events.push(again));
+    expect(neighborIssues(noMeet).find((i) => i.where === 'neighbor.reed_lake')!.msg).toContain('만나지 않은 때');
+    const noId = tweakDef((d) => d.content.events.push({ ...meet, neighbor: undefined }));
+    expect(neighborIssues(noId).some((i) => i.level === 'error' && i.where === 'event.t_meet')).toBe(true);
   });
 });

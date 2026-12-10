@@ -95,6 +95,7 @@ export function createGame(def: ChapterDefinition, opts: NewGameOptions): GameSt
     arcs: {},
     bonds: {},
     neighbors: {},
+    neighborVisit: { overflow: false },
     goals: {},
     clues: [],
     caches: [],

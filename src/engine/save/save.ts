@@ -215,7 +215,21 @@ export const migrations: Record<number, Migration> = {
   16: (st) => migrateChiefSeat(st),
   /** v17 → v18 (S2-e-0): 사건 줄의 변수(Line.ev)는 새 줄에만 붙는다. 옛 줄은 값 없이 그대로 (화면은 같은 턴 기억 → 없으면 빈 글) */
   17: (st) => st,
+  // v18 → v19 (S2-e-1): 이웃 방문(neighborVisit), 만난 이웃의 마지막으로 오간 턴 = 지금 턴, 쓰지 않던 깃발 지움
+  18: (st) => migrateNeighborVisit(st),
 };
+
+// ── v18 → v19 이웃 방문 (S2-e-1) ──
+
+/** 넘침은 꺼진 채로 시작. 만난 이웃은 불러온 턴부터 센다(옛 판에서 곧바로 재회가 쏟아지지 않게, s2-e.md §2.2) */
+function migrateNeighborVisit(st: Rec): Rec {
+  st['neighborVisit'] = { overflow: false };
+  const turn = st['turn'] as number;
+  for (const n of Object.values((st['neighbors'] ?? {}) as Record<string, Rec>)) if (n['met']) n['contact'] = turn;
+  const flags = st['flags'] as Rec | undefined;
+  if (flags) delete flags['opportunity.fireside_skipped'];
+  return st;
+}
 
 // ── v16 → v17 족장의 자리 (S2-d-4) ──
 

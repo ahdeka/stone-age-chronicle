@@ -207,7 +207,7 @@ describe('세이브 v10 → v11 (이웃 깃발)', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.state.saveVersion).toBe(SAVE_VERSION);
-    expect(r.state.neighbors['reed_lake']).toEqual({ met: true, stage: 'none', standing: 'none', favor: 3, grudge: 3 });
+    expect(r.state.neighbors['reed_lake']).toEqual({ met: true, stage: 'none', standing: 'none', favor: 3, grudge: 3, contact: r.state.turn });
     expect(r.state.neighbors['drifters']).toEqual({ met: false, stage: 'none', standing: 'none', favor: 0, grudge: 0 });
     for (const k of ['reed_lake_met', 'turned_away_reed_lake', 'reed_lake_grudge', 'winter_fed_full']) expect(r.state.flags[k]).toBeUndefined();
     expect(r.state.counters['reed_lake_relation']).toBeUndefined();

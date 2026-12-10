@@ -66,8 +66,11 @@ export type Condition =
   | { type: 'tech'; id: Id; status?: ('locked' | 'open' | 'active' | 'done')[]; minProgress?: number; next?: boolean }
   /** 연구 목표 (§C3): none = 아직 없음, rest = 쉰다, cell = 칸을 목표로 (target이 있으면 그 칸) */
   | { type: 'research'; state: ('none' | 'rest' | 'cell')[]; target?: Id }
-  /** 이웃 집단 (DESIGN.md §C7, S2-b): 만났는가 · 사이(standing) · 은혜(favor) · 원한(grudge) */
-  | { type: 'neighbor'; id: Id; met?: boolean; standing?: NeighborStanding[]; favor?: NumRange; grudge?: NumRange }
+  /** 이웃 집단 (DESIGN.md §C7, S2-b): 만났는가 · 사이(standing) · 은혜(favor) · 원한(grudge).
+   *  S2-e: stage = 이웃 줄기의 단계(NeighborState.stage), since = 마지막으로 오간 뒤 지난 턴 수(오간 적이 없으면 아주 큰 값) */
+  | { type: 'neighbor'; id: Id; met?: boolean; standing?: NeighborStanding[]; favor?: NumRange; grudge?: NumRange; stage?: Id[]; since?: NumRange }
+  /** 넘침 (S2-e, DESIGN.md §C7): 지난 계절 턴 끝 저장분이 넉넉했고 이웃 방문 쿨다운이 지났다 (GameState.neighborVisit.overflow) */
+  | { type: 'overflow' }
   /** 조언자 관계 (§C6.2): 그 자리의 단계, since = 그 단계에 머문 판정 수, warnings = 경고를 무시한 횟수 (어른 자리),
    *  omens = 남은 미리 알림 수 (S2-d-2). 자리가 비었으면 거짓 */
   | { type: 'bond'; seat: Id; level?: BondLevel[]; since?: NumRange; warnings?: NumRange; omens?: NumRange }

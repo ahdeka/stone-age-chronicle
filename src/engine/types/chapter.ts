@@ -318,6 +318,8 @@ export interface EraGoalDef {
 export interface NeighborDef {
   id: Id;
   place?: Id;
+  /** 아직 줄기가 없는 이웃: 넣을 단계 (검증기의 '다시 찾아오는 사건' 검사를 정보로만, S2-e: 너울 일행 = S4b) */
+  later?: string;
 }
 
 /** 줄기의 종류 (DESIGN.md §C6.3): 우선순위가 종류에서 나온다 (balance.arcs.rank). warning = 죽음이 걸린 단계 · 경고 세기 */
@@ -613,6 +615,16 @@ export interface ChapterBalance {
     monthTurnFirstSceneOnly: boolean;
     /** 장면 단계 연대기 후보의 중요도 */
     chronicleImportance: number;
+  };
+  /** 이웃 (DESIGN.md §C7, S2-e). overflow: 넘침 판정 — 계절 턴 끝 저장분 minDays일치 이상 · fromYear년차부터 · 지난 방문에서 cooldownTurns 턴 지남.
+   *  power: 이웃의 숨은 힘 범위 [최소, 최대] (시드에서 따로 뽑는다, 게임 난수와 무관).
+   *  unmetByMonth: 만나지 않은 이웃이 넘침 없이도 오는 게임 달. reunionTurns · reunionOverflowTurns: 막힌 이웃이 다시 오는 데 걸리는 턴 */
+  neighbors: {
+    overflow: { minDays: number; fromYear: number; cooldownTurns: number };
+    power: Record<Id, [number, number]>;
+    unmetByMonth: Record<Id, number>;
+    reunionTurns: number;
+    reunionOverflowTurns: number;
   };
   /** 기록용 연대기 기본 중요도 */
   /** goalImportance: 과제 점이 켜진 턴 (그 턴에 더 큰 일이 없으면 연대기 줄) */

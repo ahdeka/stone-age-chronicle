@@ -15,6 +15,61 @@ export function unusedBondTags(def: ChapterDefinition): { id: string; note: stri
   return (def.bondTags ?? []).filter((t) => !used.has(t.id));
 }
 
+/** 이웃 사건이 아직 없는 이웃 (later 표시, S2-e: 너울 일행 = S4b). 검증기의 오류 · 경고가 아니라 정보 목록이다 */
+export function laterNeighbors(def: ChapterDefinition): { id: string; note: string }[] {
+  return def.neighbors.filter((n) => n.later).map((n) => ({ id: n.id, note: n.later! }));
+}
+
+/** 확장 ③에 닿는 사이 (DESIGN.md §C5.1) */
+const TOP_STANDINGS = ['ally', 'vassal', 'subject'];
+
+/** 값 안의 효과 neighbor를 모두 찾는다 (선택지 · 판정 결과 · 줄기 단계 어디에 있든) */
+function neighborEffects(x: unknown, out: Extract<Effect, { type: 'neighbor' }>[] = []): Extract<Effect, { type: 'neighbor' }>[] {
+  if (Array.isArray(x)) for (const v of x) neighborEffects(v, out);
+  else if (x && typeof x === 'object') {
+    const r = x as Record<string, unknown>;
+    if (r['type'] === 'neighbor' && typeof r['id'] === 'string') out.push(r as Extract<Effect, { type: 'neighbor' }>);
+    for (const v of Object.values(r)) neighborEffects(v, out);
+  }
+  return out;
+}
+
+/** 사건의 when이 이 이웃의 상태에서 맞을 수 있는가 (정적: 그 이웃을 가리키는 조건 neighbor만 대어 본다, 맨 위 · all 안) */
+function whenFitsNeighbor(cs: readonly Condition[], id: Id, st: { met: boolean; standing: string; stage?: string; contact?: number }): boolean {
+  return cs.every((c) => {
+    if (c.type === 'all') return whenFitsNeighbor(c.of, id, st);
+    if (c.type !== 'neighbor' || c.id !== id) return true;
+    if (c.met !== undefined && c.met !== st.met) return false;
+    if (c.standing && !c.standing.includes(st.standing as never)) return false;
+    if (c.stage && st.stage !== undefined && !c.stage.includes(st.stage)) return false;
+    if (c.since && st.contact === undefined && c.since.max !== undefined) return false;
+    return true;
+  });
+}
+
+const needsOverflow = (cs: readonly Condition[]): boolean => cs.some((c) => c.type === 'overflow' || (c.type === 'all' && needsOverflow(c.of)));
+
+/** 이웃마다 다시 열리는 사건 (S2-e 결정 5, s2-e.md §2.6): 이번 범위의 이웃(later 없음)마다
+ *  ① 만나지 않은 상태에서 맞을 수 있는 이웃 사건 ② 만났지만 사이 none에서 맞을 수 있는 이웃 사건 ③ 사이를 동맹 · 산하 · 복종으로 바꾸는 효과,
+ *  ④ 넘침 없이도 오는 이웃 사건. 빠진 것을 이웃마다 한 경고로 (e-3 끝에서 오류로) */
+export function neighborIssues(def: ChapterDefinition): Issue[] {
+  const issues: Issue[] = [];
+  const nbEvents = def.content.events.filter((e) => e.scope === 'neighbor');
+  for (const ev of nbEvents) if (!ev.neighbor) issues.push({ level: 'error', where: `event.${ev.id}`, msg: '이웃 사건은 어느 이웃의 사건인지(neighbor)를 적는다' });
+  const fx = neighborEffects([def.content.events, def.content.policies, def.arcs]);
+  for (const n of def.neighbors) {
+    if (n.later) continue;
+    const mine = nbEvents.filter((e) => e.neighbor === n.id);
+    const missing: string[] = [];
+    if (!mine.some((e) => whenFitsNeighbor(e.when, n.id, { met: false, standing: 'none', stage: 'none' }))) missing.push('만나지 않은 때 오는 사건');
+    if (!mine.some((e) => whenFitsNeighbor(e.when, n.id, { met: true, standing: 'none', contact: 0 }))) missing.push('만났지만 사이 없음에서 오는 사건');
+    if (!fx.some((e) => e.id === n.id && e.standing !== undefined && TOP_STANDINGS.includes(e.standing))) missing.push('동맹 · 산하 · 복종으로 바꾸는 선택');
+    if (mine.length > 0 && mine.every((e) => needsOverflow(e.when))) missing.push('넘침 없이도 오는 사건');
+    if (missing.length > 0) issues.push({ level: 'warn', where: `neighbor.${n.id}`, msg: `다시 찾아오는 길이 모자란다 (막다른 길): ${missing.join(' · ')}` });
+  }
+  return issues;
+}
+
 /** S4a에서 본편으로 바꿀 시험용 콘텐츠 (trial 표시): 칸 · 전략 · 사건. 검증기의 오류 · 경고가 아니라 정보 목록이다 */
 export function trialContent(def: ChapterDefinition): { kind: 'tech' | 'policy' | 'event' | 'arc'; id: string; note: string }[] {
   return [
@@ -938,6 +993,7 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
 
   // ── 효과 0인 수확 스탯 (S1 ⚑ 1차: 얼음 낚시가 겨울 수확표에 없는 fish를 올리고 있었다) ──
   for (const d of deadYieldMods(def)) warn(d.where, d.msg);
+  issues.push(...neighborIssues(def));
 
   return issues;
 }
