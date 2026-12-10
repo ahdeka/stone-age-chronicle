@@ -22,6 +22,7 @@ import { I18nProvider } from './i18n';
 import { MotionProvider } from './motion';
 import { EndingScreen } from './screens/EndingScreen';
 import { EventView } from './screens/EventView';
+import { EVENT_WEIGHT } from './b/eventWeight';
 import { IntroScreen } from './screens/IntroScreen';
 import { ProgressView } from './screens/ProgressView';
 import { LEDGER_NAME, SettlementBoard, ledgerNameWidth, nextTurnText } from './screens/SettlementBoard';
@@ -652,6 +653,7 @@ describe('화면', () => {
     const gone = Object.values(mourning.people).find((x) => x.alive && !x.advisor && !x.isChief)!;
     gone.alive = false;
     gone.diedMonth = mourning.month - 1;
+    const weights: Record<string, (string | undefined)[]> = {};
     for (const ev of ch1.content.events) {
       const from = Object.values(ev.actors ?? {}).some((q) => q.alive === false) ? mourning : base;
       const r = reduce(ch1, from, { type: 'debug', debug: { op: 'forceEvent', eventId: ev.id } });
@@ -677,7 +679,25 @@ describe('화면', () => {
         else if (c.cost) expect(h, `${ev.id}.${c.id} 대가`).toContain(c.cost.replace(/&/g, '&amp;'));
       }
       expect(html(<SituationScreen def={ch1} state={r.state} send={noop} />), ev.id).not.toContain('⟨');
+      // 사건 무게 (S3-C-3): 화면 속성 = 표, 작은 일은 아치 하나 이하 · "쪽에 선다" 줄 없음 · 머리 라벨 "일", 큰 위기는 "위기"
+      const w = EVENT_WEIGHT[ev.id]!;
+      expect(h, ev.id).toContain(`data-weight="${w}"`);
+      const arches = [...h.matchAll(/data-arch="([^"]+)"/g)].map((x) => x[1]);
+      weights[ev.id] = arches;
+      if (w === 'small') {
+        expect(arches.length, ev.id).toBeLessThanOrEqual(1);
+        expect(h, ev.id).not.toContain('쪽에 선다');
+        expect(h, ev.id).toMatch(/<\/span>일<span/);
+        // 가운데 사람은 대사가 있는 첫 말하는 사람 — 미는 사람이 아니다
+        const center = m.people?.find((p) => p.line);
+        expect(arches, ev.id).toEqual([center?.personId ?? 'scene']);
+      } else expect(arches.length, ev.id).toBeLessThanOrEqual(2);
+      if (w === 'crisis') expect(h, ev.id).toMatch(/<\/span>위기<span/);
     }
+    // 사용자 검토의 보기 (2026-12-10): 기침하는 노인 = 아샤, 대사 없는 셋 = 장면 그림, 갈림길 × 아치 하나
+    expect(weights['elder_cough']).toEqual(['asha']);
+    for (const id of ['reed_lake_return', 'reed_lake_winter_visit', 'wolves_circle_camp']) expect(weights[id], id).toEqual(['scene']);
+    for (const id of ['herd_vs_wolves', 'blizzard_deer']) expect(weights[id], id).toHaveLength(1);
   }, 30_000); // 전체를 함께 돌리면 5초를 넘김 (2026-12-03, 시험별 한도)
 
   it('진행 화면: 대사냥 한 달의 모든 단계와 결정 팝업, 정산', () => {

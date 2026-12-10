@@ -420,6 +420,8 @@ export const commonKo: Record<string, string> = {
   'ui.event.dialog': '사건 · {title}',
   'ui.event.kicker': '사건',
   'ui.event.kicker.leftover': '남은 고기',
+  'ui.event.kicker.small': '일',
+  'ui.event.kicker.crisis': '위기',
   'ui.event.sum.food': '식량 {days:days}',
   'ui.event.sum.firewood': '장작 {kg}kg',
   'ui.event.sum.people': '사람 {n}명',

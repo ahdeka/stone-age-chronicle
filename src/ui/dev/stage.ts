@@ -17,6 +17,8 @@
 // - ?tab=people|record (S3-B-g-2): 상황 화면의 그 탭을 처음부터 (캡처용).
 // - ?intro=1 (S3-B-g-2): ?go=1 대신 서막부터 (새 판, ?preset · ?seed는 같음).
 // - ?title=1 (S3-B-g-2): ?save=와 함께 쓰면 그 세이브를 "이어 할 판"으로 두고 시작 화면을 연다.
+// - ?force=<사건 id> (S3-C-3): ?turns · ?kill 뒤 첫 턴의 명령 전에 그 사건을 월초 사건으로 띄운다(디버그 forceEvent, 줄기 사건은 그 자리 사람을 주인공으로 묶음).
+//   ?event=1과 함께 쓰면 사건 화면을 바로 연다 — 사건 무게 셋 캡처 · 측정용. ?stage와는 함께 쓰지 않는다.
 // - ?ending=<결말 id> (S3-B-g-2): 판을 그 결말로 끝난 상태로 바꿔 결말 화면을 바로 연다(?save=와 함께 쓰면 그 판의 연대기로). 개발용 상태 고치기.
 
 import { commonStrings, getChapter } from '../../data/registry';
@@ -36,6 +38,25 @@ export function devStage(): Stage | null {
 /** ?event=1: 사건 화면을 바로 연다 */
 export function devEventOpen(): boolean {
   return param('event') === '1';
+}
+
+/** ?force=<사건 id>: 명령 화면 턴이면 그 사건을 월초 사건으로 띄운다 (개발용 디버그 명령). 못 띄우면 그대로 */
+export function devForceEvent(def: ChapterDefinition, s: GameState): GameState {
+  const id = param('force');
+  if (!id || s.step !== 'policy') return s;
+  const r = reduce(def, s, { type: 'debug', debug: { op: 'forceEvent', eventId: id } });
+  if (r.error) {
+    console.warn(`?force=${id}: ${r.error}`);
+    return s;
+  }
+  // 줄기 사건은 엔진이 주인공(hero = 줄기 자리에 앉은 사람)을 묶어 연다 — 강제로 열면 묶이지 않으므로 같은 규칙으로 묶는다 (render.test와 같음)
+  const arc = (def.arcs ?? []).find((a) => a.stages.some((st) => st.event === id));
+  const d = r.state.work.decision;
+  if (arc?.seat && d?.kind === 'event' && !d.actors['hero']) {
+    const hero = Object.values(r.state.people).find((p) => p.alive && !p.departed && p.advisor?.seat === arc.seat);
+    if (hero) d.actors['hero'] = hero.id;
+  }
+  return r.state;
 }
 
 /** ?fill=N: 단계마다 N자 시험 글 (없으면 null) */

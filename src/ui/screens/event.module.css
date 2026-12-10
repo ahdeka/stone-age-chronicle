@@ -35,6 +35,69 @@
   grid-template-columns: var(--arch-w) minmax(0, 600px);
 }
 
+/* ── 사건 무게 (S3-C-3, 계획 s3-c.md §6) ── */
+
+/* 작은 일: 가운데 한 사람 + 좁은 판 (아치 하나 · 장면 그림 + 글 기둥을 함께 화면 가운데로) */
+.stage[data-weight='small'] {
+  grid-template-columns: var(--arch-w) minmax(0, 560px);
+}
+
+/* 큰 위기: 땅 물러남 위 가장자리 붉은 그늘 · 사건 이름 · 머리 라벨 경고 색 */
+.layer[data-weight='crisis']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 160px 24px color-mix(in srgb, var(--warn-border) 70%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--warn-border) 80%, transparent);
+  background: radial-gradient(ellipse at 50% 45%, transparent 55%, color-mix(in srgb, var(--warn-bg) 55%, transparent));
+}
+
+.layer[data-weight='crisis'] .stage {
+  position: relative;
+}
+
+.layer[data-weight='crisis'] .title {
+  color: var(--warn-text);
+}
+
+.layer[data-weight='crisis'] .kicker {
+  color: var(--warn-text);
+}
+
+.layer[data-weight='crisis'] .rule,
+.layer[data-weight='crisis'] .diamond {
+  background: var(--warn-border);
+}
+
+/* 짧은 등장 (처음 열 때 한 번, 움직임 줄이기 · 빠르게면 data-enter 없음 — 전역 규칙도 시간을 0으로) */
+.layer[data-enter='on']::before {
+  animation: crisisShade 360ms ease-out both;
+}
+
+.layer[data-enter='on'] .stage {
+  animation: crisisRise 360ms ease-out both;
+}
+
+@keyframes crisisShade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes crisisRise {
+  from {
+    transform: translateY(12px);
+  }
+  to {
+    transform: none;
+  }
+}
+
 /* ── 아치 ── */
 .arch {
   --seat: var(--bronze);
@@ -213,6 +276,11 @@
   font-weight: 600;
   margin-right: 6px;
   color: var(--text);
+}
+
+/* 1px 이하 넘침은 스크롤로 만들지 않는다 (EventView refit, 넘침 판정 1px 여유) */
+.body[data-snug='1'] {
+  overflow-y: hidden;
 }
 
 /* ── 선택지: 같은 무게 ── */
@@ -440,7 +508,8 @@
 @media (max-width: 900px) {
   .stage,
   .stage[data-cast='one'],
-  .stage[data-cast='none'] {
+  .stage[data-cast='none'],
+  .stage[data-weight='small'] {
     grid-template-columns: minmax(0, 1fr);
     width: 100%;
   }

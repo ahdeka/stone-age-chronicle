@@ -13,7 +13,7 @@ import { IntroScreen } from './screens/IntroScreen';
 import { TitleScreen } from './screens/TitleScreen';
 import { LandGallery, PortraitGallery } from './dev/LandGallery';
 import { measure, measureLater } from './dev/measure';
-import { devEnding, devIntro, devPlayTo, devResearch, devSaveState, devStage, devTitle, devTurns } from './dev/stage';
+import { devEnding, devForceEvent, devIntro, devPlayTo, devResearch, devSaveState, devStage, devTitle, devTurns } from './dev/stage';
 import { autosave, clearAutosave, loadAutosave } from './storage';
 import { applyTheme } from './theme/applyTheme';
 
@@ -36,7 +36,8 @@ function devQuickStart(): GameState | null {
   const stage = devStage();
   const turns = devTurns();
   const r = devResearch(def, s);
-  return devEnding(def, stage || turns ? devPlayTo(def, r, stage, turns) : r);
+  // ?force=<사건 id>: 그 사건을 월초 사건으로 (S3-C-3, 사건 무게 캡처)
+  return devEnding(def, devForceEvent(def, stage || turns ? devPlayTo(def, r, stage, turns) : r));
 }
 
 export function App() {

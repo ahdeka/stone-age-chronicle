@@ -1,7 +1,10 @@
 // 사건 화면의 아치 고르기 (S3-B-e-1, pickArches): 미는 조언자(선택지마다 하나, 데이터 순서) → 말하는 사람으로 채움, 많아야 둘
+// + 사건 무게 표 (S3-C-3)
 import { describe, expect, it } from 'vitest';
 import type { Choice, EventPerson } from '../components/Decision';
 import { pickArches } from './EventView';
+import { EVENT_WEIGHT, eventWeight, smallCenter, type EventWeight } from '../b/eventWeight';
+import { ch1 } from '../../test/fixtures';
 
 const person = (id: string, line?: string): EventPerson => ({ personId: id, portrait: `portrait.${id}`, hurt: false, name: id, title: id, ...(line ? { line } : {}) });
 const choice = (id: string, backers: string[] = []): Choice => ({ id, title: id, backers: backers.map((b) => person(b)) });
@@ -47,5 +50,35 @@ describe('pickArches', () => {
 
   it('말하는 사람이 셋이어도 둘만 선다', () => {
     expect(pickArches([person('a', '1'), person('b', '2'), person('c', '3')], [choice('x')])).toHaveLength(2);
+  });
+});
+
+// 사건 무게 (S3-C-3, docs/plan/s3-c.md §6 — 2026-12-10 사용자 검토 반영 표)
+describe('사건 무게 표', () => {
+  it('장 정의의 모든 사건이 표에 꼭 한 번 (새 사건을 넣으면 무게를 정해야 한다)', () => {
+    const ids = ch1.content.events.map((e) => e.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(Object.keys(EVENT_WEIGHT).sort()).toEqual([...ids].sort());
+  });
+
+  it('작은 일 16 · 갈림길 12 · 큰 위기 6, 큰 위기는 곰 넷 · 큰물 · 장작 없는 밤', () => {
+    const count = (w: EventWeight) => Object.values(EVENT_WEIGHT).filter((x) => x === w).length;
+    expect([count('small'), count('fork'), count('crisis')]).toEqual([16, 12, 6]);
+    const crisis = Object.entries(EVENT_WEIGHT).filter(([, w]) => w === 'crisis').map(([id]) => id).sort();
+    expect(crisis).toEqual(['bear_returns', 'bear_wakes', 'cave_bear_last_sack', 'firewood_night', 'hungry_bear', 'thunder_flood']);
+    // 사용자 검토로 바뀐 다섯
+    expect([EVENT_WEIGHT['ice_breakup'], EVENT_WEIGHT['blizzard_deer'], EVENT_WEIGHT['wolves_circle_camp'], EVENT_WEIGHT['mora_proposal'], EVENT_WEIGHT['reed_lake_autumn']]).toEqual(['small', 'fork', 'small', 'small', 'small']);
+  });
+
+  it('남은 고기 처리는 늘 작은 일, 표에 없는 사건은 갈림길', () => {
+    expect(eventWeight({ kind: 'leftover' })).toBe('small');
+    expect(eventWeight({ kind: 'event', eventId: 'hungry_bear' })).toBe('crisis');
+    expect(eventWeight({ kind: 'event', eventId: 'no_such_event' })).toBe('fork');
+  });
+
+  it('작은 일의 가운데 = 대사가 있는 첫 말하는 사람 (미는 사람은 세우지 않음), 없으면 장면 그림', () => {
+    expect(smallCenter([person('kern'), person('asha', '아샤의 말'), person('rokan', '로칸의 말')])?.personId).toBe('asha');
+    expect(smallCenter([person('kern')])).toBeUndefined();
+    expect(smallCenter([])).toBeUndefined();
   });
 });

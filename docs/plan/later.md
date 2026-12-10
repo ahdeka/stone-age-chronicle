@@ -21,7 +21,12 @@
 - (S3-C §8) 소식 표식 전체 다시 보기 — 짧은 플레이 뒤 (S3-C-2는 새 표식 빛 고리 덤만)
 - (S3-B-g 뒤 화면 점검 목록, 계획 §8.0) 1920×950에서 정산판 · 사건 화면 아래가 빔, 넓은 장부의 "있었던 일" 아래 빈자리 — 지금 그대로 둠 (2026-12-07 사용자)
 - (S4b) 넘어가기 화면의 케른(옛 느티) 1년 회고 문장(DESIGN §C5.4) — 화면 자리는 S3-B-g-2에서 만들었고 지금은 연대기 줄을 그대로 보인다. 결말 화면에 과제를 푼 길(`goalPaths`) 보이기도 결말 변형과 함께 (2026-12-07)
-- 대사 없는 사건 4개(`reed_lake_return` · `wolves_circle_camp` · `reed_lake_autumn` · `reed_lake_winter_visit`)에 말하는 사람 · 대사 채움 — S2-e 또는 S4b (2026-12-04, S3-B-e-1에서 찾음)
+- 대사 없는 사건 4개(`reed_lake_return` · `wolves_circle_camp` · `reed_lake_autumn` · `reed_lake_winter_visit`)에 말하는 사람 · 대사 채움 — S2-e 또는 S4b (2026-12-04, S3-B-e-1에서 찾음). **S3-C-3 메모(2026-12-10 사용자)**: `reed_lake_autumn`은 대사 · 미는 사람이 없어 작은 일로 내렸다 — 대사를 채울 때 갈림길로 올릴지 다시 본다(`src/ui/b/eventWeight.ts`). 넷 모두 지금은 작은 일 + 장면 그림
+- (S4b 사건 콘텐츠, S3-C-3 등급표 검토에서 찾음 2026-12-10 — 콘텐츠라 이번에는 고치지 않음)
+  - `wolf_den_pups`의 `kill_pups`에 `confront` 태그 없음 — 로칸이 말하지만 메달이 없다
+  - `empty_cave_claws` 두 말하는 사람(모라 · 로칸)이 같은 편 — 아샤의 이주 반대 대사를 넣을지 검토
+  - `elder_cough` 앓는 노인이 케른이 아닐 때도 케른의 "나는 신경 쓰지 마십시오" 대사가 나온다
+  - `first_branch` · `trial_village_site` 말하는 사람과 선택지를 이어 "쪽에 선다" 붙이기(태그 · 미는 사람) — S3-C §9-2 사건 무게 데이터(`EventDef.weight`)와 함께
 - 글꼴 서브셋(쓰는 글자만, npm `subset-font` 필요 — 2026-12-03 S3-B에서는 하지 않기로). 지금 woff2 12개 약 3.55MB(S3-B-a: Hahmlet · Noto Serif KR · IBM Plex Sans KR)
 - 래스터 일러스트로 그림 교체, 사운드, 2장
 - 땅 그림의 굴 · 움집 · 마을 야영지 그림(`map.camp.rock_cave` · `pit_house` · `village`, 지금은 천막을 가리킴 — 굴로 옮기면 천막이 굴 위에 그려지고 야영지 이름이 숲 표식과 겹침, S3-B-b 캡처 `b-land-cave-*`)

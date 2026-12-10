@@ -7,6 +7,10 @@
 //   선택지(OptionList): 모두 같은 무게의 버튼, 데이터 순서 그대로. 고른 것만 황토.
 // 넘치면 글자를 줄이지 않는다: 본문 칸이 먼저 줄어 안쪽 스크롤, 그래도 모자라면 버튼 안 대가 문장을 접는다(고른 것만 보임, data-fit).
 // 키보드: 숫자 = 선택지, Enter = 확정, Esc = 앞 글 다시 보기(닫음 — 결정하지 않고 넘어가는 길은 없다).
+// 사건 무게 (S3-C-3, docs/plan/s3-c.md §6, 표 src/ui/b/eventWeight.ts): data-weight = small · fork · crisis.
+//   작은 일 = 가운데 한 사람(대사가 있는 첫 말하는 사람, 없으면 장면 그림) + 좁은 판, "쪽에 선다" 줄 없음, 머리 라벨 "일". 다른 사람의 대사는 본문 아래 인용 줄.
+//   갈림길 = 아치 둘(pickArches) 그대로. 큰 위기 = 갈림길 + 가장자리 붉은 그늘 · 사건 이름 경고 색 · 머리 라벨 "위기" ·
+//   짧은 등장(그늘 360ms · 판 12px 올라옴, 결정마다 처음 열 때 한 번 — 움직임 줄이기 · 빠르게면 없음).
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { calendarDate, type ChapterDefinition, type Command, type GameState } from '../../engine';
@@ -16,6 +20,8 @@ import { PORTRAIT_VIEWBOX } from '../../assets/portraits/portraits';
 import { landStyle } from '../b/LandMap';
 import { planRoute } from '../b/landMarks';
 import { HintText, Medal } from '../b/parts';
+import { eventWeight, smallCenter } from '../b/eventWeight';
+import { useMotion } from '../motion';
 import { StripArt, stripCrop } from '../b/StageStrip';
 import m from '../b/land.module.css';
 import { useT } from '../i18n';
@@ -65,6 +71,8 @@ export function pickArches(people: readonly EventPerson[], choices: readonly Cho
 const FIT_MAX = 2;
 /** 본문 칸이 이만큼(이야기 글 줄 수)보다 작아지면 다음 단계로 줄인다 */
 const MIN_BODY_LINES = 3;
+/** 본문 칸 넘침이 이만큼(px) 이하면 스크롤 대신 숨긴다 (넘침 판정 1px 여유) */
+const SNUG_PX = 1;
 
 interface Props {
   def: ChapterDefinition;
@@ -80,6 +88,7 @@ interface Props {
  */
 export function EventView({ def, state, model, open, setOpen, send }: Props) {
   const tr = useT();
+  const motion = useMotion();
   const [picked, setPicked] = useState<string[]>([]);
   // 결정이 바뀌면(새 사건) 고른 것을 지운다
   useEffect(() => setPicked([]), [model.key]);
@@ -95,6 +104,17 @@ export function EventView({ def, state, model, open, setOpen, send }: Props) {
   useEffect(() => {
     if (open) rootRef.current?.focus();
   }, [open]);
+  // 큰 위기의 짧은 등장은 결정마다 처음 열 때 한 번 (앞 글을 보러 닫았다 다시 열면 바로 다 보인다)
+  //   seen = 등장을 이미 시작한 결정, animKey = 지금 열린 동안 등장 속성을 둘 결정 (다시 그려도 움직임이 끊기지 않게, StrictMode 두 번 그리기에도 같음)
+  const seen = useRef<string | null>(null);
+  const [animKey, setAnimKey] = useState<string | null>(null);
+  const firstOpen = open && (animKey === model.key || seen.current !== model.key);
+  useEffect(() => {
+    if (!open) return setAnimKey(null);
+    if (seen.current === model.key) return;
+    seen.current = model.key;
+    setAnimKey(model.key);
+  }, [open, model.key]);
 
   // 키보드: 1~9 고르기, Enter 확정(버튼 위에서는 그 버튼), Esc 앞 글 다시 보기
   useEffect(() => {
@@ -129,6 +149,10 @@ export function EventView({ def, state, model, open, setOpen, send }: Props) {
       const tooSmall = body.clientHeight < Math.min(body.scrollHeight, lh * MIN_BODY_LINES) - 1;
       if (!tooSmall && col.scrollHeight <= col.clientHeight + 1) break;
     }
+    // 1px 이하 넘침(소수점 높이 반올림 · 마지막 줄의 줄 높이 여백 — 글자는 잘리지 않음)은 안쪽 스크롤로 만들지 않는다 (S3-C-3, 1536 굴 속의 잠든 곰)
+    body.dataset.snug = '';
+    const over = body.scrollHeight - body.clientHeight;
+    body.dataset.snug = over > 0 && over <= SNUG_PX ? '1' : '';
   }, []);
   useLayoutEffect(() => {
     if (open) refit();
@@ -153,15 +177,21 @@ export function EventView({ def, state, model, open, setOpen, send }: Props) {
 
   if (!open) return null;
 
-  const arches = pickArches(model.people ?? [], model.choices);
+  const weight = eventWeight(model);
+  // 작은 일: 가운데 한 사람(미는 선택지 없음 — "쪽에 선다" 줄이 나오지 않는다), 없으면 장면 그림
+  const center = weight === 'small' ? smallCenter(model.people ?? []) : undefined;
+  const arches: Arch[] = weight === 'small' ? (center ? [{ person: center }] : []) : pickArches(model.people ?? [], model.choices);
   const standing = new Set(arches.map((a) => a.person.personId));
   // 아치에 서지 않은 사람의 대사는 본문 아래에 (데이터의 대사를 하나도 빠뜨리지 않는다)
   const rest = (model.people ?? []).filter((p) => p.line && !standing.has(p.personId));
   const cast = arches.length >= 2 ? 'two' : arches.length === 1 ? 'one' : 'none';
+  // 짧은 등장: 큰 위기 · 처음 열 때 · 움직임 줄이기와 빠르게가 아닐 때
+  const enter = weight === 'crisis' && firstOpen && !motion.reduced && motion.settings.speed !== 'fast';
+  const kicker = model.kind === 'leftover' ? 'ui.event.kicker.leftover' : weight === 'small' ? 'ui.event.kicker.small' : weight === 'crisis' ? 'ui.event.kicker.crisis' : 'ui.event.kicker';
 
   return (
-    <div ref={rootRef} className={e.layer} role="dialog" aria-modal="true" aria-label={tr.t('ui.event.dialog', { title: model.title })} tabIndex={-1} data-screen="event" data-cast={cast}>
-      <div className={e.stage} data-cast={cast}>
+    <div ref={rootRef} className={e.layer} role="dialog" aria-modal="true" aria-label={tr.t('ui.event.dialog', { title: model.title })} tabIndex={-1} data-screen="event" data-cast={cast} data-weight={weight} data-enter={enter ? 'on' : undefined}>
+      <div className={e.stage} data-cast={cast} data-weight={weight}>
         {arches[0] ? <ArchView arch={arches[0]} side="left" /> : <SceneArch def={def} state={state} model={model} />}
 
         <div ref={colRef} className={e.col} data-fit="0" data-event-col="">
@@ -169,7 +199,7 @@ export function EventView({ def, state, model, open, setOpen, send }: Props) {
             <div className={e.kicker} aria-hidden="true">
               <span className={e.rule} />
               <span className={e.diamond} />
-              {tr.t(model.kind === 'leftover' ? 'ui.event.kicker.leftover' : 'ui.event.kicker')}
+              {tr.t(kicker)}
               <span className={e.diamond} />
               <span className={e.rule} />
             </div>

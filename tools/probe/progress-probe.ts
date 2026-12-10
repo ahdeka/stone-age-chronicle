@@ -76,6 +76,8 @@ const CASES: Case[] = [
   { name: 'ev-chief', query: 'preset=chief_succession&seed=probe-a' },
   { name: 'ev-branch', query: 'seed=probe-a&turns=1' },
   { name: 'ev-hunt', query: 'preset=grey_river_autumn&seed=probe-a&pick=reindeer_big_hunt' },
+  // 작은 일 (S3-C-3): 봄 시작 3월 명령 화면에 월초 사건으로 띄운 깊어지는 기침(가운데 한 사람 + 인용 줄) — 키보드만으로 지나 정산 · 다음 턴까지
+  { name: 'ev-small', query: 'seed=probe-a&force=elder_cough' },
 ];
 
 /** 300자 시험 글: 1366×650에서 단계마다 */
@@ -596,7 +598,7 @@ function summary(m: Measure): string {
   // 사건 화면 (S3-B-e-2): 아치 · 줄임 · 본문 넘침 · 버튼 보임
   if (m.tree) return `${base} · 나무 줄임 ${m.tree.fit} · 칸 ${m.tree.cellsShown}/${m.tree.cells} · 자세히 넘침 ${m.tree.detailOver} · 판 넘침 ${m.tree.boardOver} · 단추 ${m.tree.setShown ? '보임' : '안 보임'}`;
   if (m.board) return `${base} · 줄임 ${m.board.fit} · 있었던 일 넘침 ${m.board.happenedOver} · 장부 넘침 ${m.board.ledgerOver} · 사람 넘침 ${m.board.peopleOver} · 펼침 ${m.board.open.join('/') || '-'} · 큰 버튼 ${m.board.nextShown ? '보임' : '안 보임'}`;
-  if (m.event) return `${base} · 아치 ${m.event.cast} · 줄임 ${m.event.fit} · 본문 ${m.event.bodyH}px 넘침 ${m.event.bodyOver}px · 버튼 ${m.event.optionsShown}/${m.event.options} · 확정 ${m.event.confirmShown ? '보임' : '안 보임'} · 한 줄 ${m.event.lineEm ?? '-'}em`;
+  if (m.event) return `${base} · 무게 ${m.event.weight ?? '-'} · 아치 ${m.event.cast} · 줄임 ${m.event.fit} · 본문 ${m.event.bodyH}px 넘침 ${m.event.bodyOver}px · 버튼 ${m.event.optionsShown}/${m.event.options} · 확정 ${m.event.confirmShown ? '보임' : '안 보임'} · 한 줄 ${m.event.lineEm ?? '-'}em`;
   // 진행 화면이 아닌 곳 (타이틀 · 서막 · 명령 · 넘어가기, S3-B-g-2): 명령판 줄임 · 상황 글 줄 수만
   if (!m.progress) return `${base}${m.fit !== undefined ? ` · 명령판 줄임 ${m.fit}` : ''}${m.briefLines !== undefined ? ` · 상황 글 ${m.briefLines}줄` : ''}`;
   return `${base} · ${lc} · 숫자 ${pr.digits?.length ?? 0} · 띠 ${pr.strips} · 이야기 넘침 ${pr.storyOver}px`;

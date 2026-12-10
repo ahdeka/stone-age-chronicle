@@ -31,7 +31,7 @@ export interface Measure {
   fit?: string;
   minFont: number;
   small: string[];
-  event?: { cast: string; fit: string; bodyH: number; bodyOver: number; options: number; optionsShown: number; confirmShown: boolean; lineEm?: number };
+  event?: { cast: string; weight?: string; fit: string; bodyH: number; bodyOver: number; options: number; optionsShown: number; confirmShown: boolean; lineEm?: number };
   tree?: { fit: string; cells: number; cellsShown: number; detailOver: number; boardOver: number; setShown: boolean; researchShown: boolean };
   /** overlap: 장부 줄 머리에서 글자(실제 글자 상자, Range)가 옆 칸 글자와 겹친 줄 — "줄 id: 칸-칸" (2026-12-08 후기 5) */
   board?: { fit: string; ledgerFit: number; wide: boolean; happenedOver: number; ledgerOver: number; peopleOver: number; open: string[]; nextShown: boolean; overlap: string[] };
@@ -191,9 +191,11 @@ export function measure(): Measure {
     const p0 = body?.querySelector('p') as HTMLElement | null | undefined;
     out.event = {
       cast: ev.dataset.cast ?? '',
+      weight: ev.dataset.weight ?? '',
       fit: col?.dataset.fit ?? '',
       bodyH: body ? body.clientHeight : 0,
-      bodyOver: body ? Math.max(0, body.scrollHeight - body.clientHeight) : 0,
+      // 숨긴 1px 이하 넘침(data-snug, S3-C-3)은 안쪽 스크롤이 아니다
+      bodyOver: body && getComputedStyle(body).overflowY !== 'hidden' ? Math.max(0, body.scrollHeight - body.clientHeight) : 0,
       options: opts.length,
       optionsShown: opts.filter(inView).length,
       confirmShown: !!confirm && inView(confirm),
