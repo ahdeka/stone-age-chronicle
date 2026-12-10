@@ -6,8 +6,8 @@
 // 화면 크기마다 글자 px는 같고 땅만 커지므로, 세 크기를 모두 재 본다(시험 layout.test.ts가 같은 함수를 쓴다).
 
 import type { GameState } from '../../engine';
-import { CAMP_NAME_DY, REGION_LABELS, campOf, pointOf, type LandMark, type Pt } from './landMarks';
-import { SCREEN_SIZES, campNameWidth, landToScreen, markBoxes, overlaps, regionWidth, safeArea, type Rect } from './layout';
+import { CAMP_NAME_DY, EDGE_PLACES, FLAG_PX, REGION_LABELS, campOf, flagPoint, pointOf, unknownAt, type LandMark, type Pt } from './landMarks';
+import { SCREEN_SIZES, campNameWidth, landToScreen, markBoxes, overlaps, regionWidth, safeArea, tagWidth, type Rect } from './layout';
 
 /** 야영지 그림이 차지하는 곳 (땅 단위, 야영지 자리 기준 왼쪽 · 오른쪽 · 위 · 아래). 표식이 천막 · 굴 위에 앉지 않게 */
 export const CAMP_BOX: Record<string, { l: number; r: number; t: number; b: number }> = {
@@ -43,7 +43,7 @@ export function markRects(m: LandMark, p: Pt, tag: string, w: number, h: number)
   return markBoxes(tag, m.edge).map((r) => shift(r, c));
 }
 
-/** 한 화면 크기에서 늘 있는 것: 야영지 그림 · 야영지 이름 (px) */
+/** 한 화면 크기에서 늘 있는 것: 야영지 그림 · 야영지 이름 · 부족 깃발 (px) */
 export function campRects(state: GameState, campName: string, w: number, h: number): Rect[] {
   const camp = pointOf(state, '$camp');
   const box = CAMP_BOX[state.shelter?.kind ?? 'tent'] ?? CAMP_BOX.tent!;
@@ -54,7 +54,21 @@ export function campRects(state: GameState, campName: string, w: number, h: numb
   return [
     { left: a.x, top: a.y, right: b.x, bottom: b.y },
     { left: n.x - half, right: n.x + half, top: n.y, bottom: n.y + 22 },
+    flagRect(state, w, h),
   ];
+}
+
+/** 부족 깃발 (px): 자리 = 깃대 아래 끝, 위로 마름모 (land.module.css .flag) */
+export function flagRect(state: GameState, w: number, h: number): Rect {
+  const f = landToScreen(w, h, flagPoint(state));
+  return { left: f.x - FLAG_PX.w / 2, right: f.x + FLAG_PX.w / 2, top: f.y - FLAG_PX.h, bottom: f.y };
+}
+
+/** "??" 알약 (px): 장소 자리 가운데, 가장자리면 "?? 쪽"이 자리에서 왼쪽으로 (land.module.css .unknown) */
+export function unknownRect(id: string, text: string, w: number, h: number): Rect {
+  const c = landToScreen(w, h, unknownAt(id));
+  const tw = tagWidth(text);
+  return EDGE_PLACES.has(id) ? { left: c.x - tw, right: c.x, top: c.y - 14, bottom: c.y + 14 } : { left: c.x - tw / 2, right: c.x + tw / 2, top: c.y - 14, bottom: c.y + 14 };
 }
 
 /** 한 화면 크기에서 넓은 땅 이름 상자 (px) */
@@ -72,9 +86,18 @@ function within(area: Rect, r: Rect): boolean {
  * 표식 자리 잡기. tagOf = 표식 글(이름 + 장소), regionText = 땅 이름 글, campName = 야영지 이름.
  * 위험 표식이 먼저 좋은 자리를 갖는다. 맞는 자리가 없으면 처음 자리 그대로(시험이 잡는다).
  */
-export function placeMarks(state: GameState, marks: readonly LandMark[], tagOf: (m: LandMark) => string, regionText: (key: string) => string, campName: string, sizes: Sizes = SCREEN_SIZES): Placed {
+export function placeMarks(
+  state: GameState,
+  marks: readonly LandMark[],
+  tagOf: (m: LandMark) => string,
+  regionText: (key: string) => string,
+  campName: string,
+  sizes: Sizes = SCREEN_SIZES,
+  unknowns: readonly string[] = [],
+): Placed {
   const order = [...marks].sort((a, b) => Number(b.tone === 'danger') - Number(a.tone === 'danger'));
-  const taken: Map<string, Rect[]> = new Map(sizes.map(([w, h]) => [`${w}x${h}`, campRects(state, campName, w, h)]));
+  const unk = (w: number, h: number) => unknowns.map((id) => unknownRect(id, EDGE_PLACES.has(id) ? UNKNOWN_EDGE_TEXT : UNKNOWN_TEXT, w, h));
+  const taken: Map<string, Rect[]> = new Map(sizes.map(([w, h]) => [`${w}x${h}`, [...campRects(state, campName, w, h), ...unk(w, h)]]));
   const out: LandMark[] = [];
   for (const m of order) {
     const tag = tagOf(m);
@@ -111,3 +134,7 @@ export function placeMarks(state: GameState, marks: readonly LandMark[], tagOf: 
   }
   return { marks: placed, hiddenRegions };
 }
+
+/** "??" 글 폭 어림에 쓰는 글 (ko: ui.land.unknown · "{place} 쪽") — 자리 잡기는 언어를 모른다 */
+export const UNKNOWN_TEXT = '??';
+export const UNKNOWN_EDGE_TEXT = '?? 쪽';

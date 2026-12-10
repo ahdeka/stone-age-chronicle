@@ -47,6 +47,8 @@ const treeOnly = args.includes('--tree');
 const tour = args.includes('--tour');
 /** 선택 흐름만 본다 (S3-C-1-1) */
 const flowOnly = args.includes('--flow');
+/** 땅 위 정보창 키보드만 본다 (S3-C-2-2) */
+const landOnly = args.includes('--land');
 
 /** 한 바퀴 경우: raw = ?go=1 없이 타이틀부터, turns = 다음 턴 명령 화면에 몇 번 닿을 때까지 */
 const TOUR: (Case & { raw?: boolean; turns: number })[] = [
@@ -600,6 +602,79 @@ function summary(m: Measure): string {
   return `${base} · ${lc} · 숫자 ${pr.digits?.length ?? 0} · 띠 ${pr.strips} · 이야기 넘침 ${pr.storyOver}px`;
 }
 
+/**
+ * 땅 위 정보창 (S3-C-2-2, 계획 §10 C-2 ⑤): Tab으로 땅 이름 · 부족 깃발 · 표식 · 무리 아이콘에 닿으면 정보창(#land-info)이 뜨고,
+ * Esc로 닫히며(포커스는 그대로), 정보창이 화면 안 · 상단 띠 아래에 있다. 마우스를 깃발에 올려도 뜬다.
+ * 명령 화면(봄 시작: 땅 이름 셋 · 깃발 · 표식 둘)과 진행 화면(1년차 2월 중순: 무리 아이콘).
+ */
+async function landCase(cdp: Cdp, port: number, w: number, h: number): Promise<string[]> {
+  const bad: string[] = [];
+  const at = `${w}x${h}`;
+  const FOCUS = String.raw`(() => {
+    const a = document.activeElement;
+    if (!a || !a.dataset) return null;
+    const kind = a.dataset.flag !== undefined ? 'flag' : a.dataset.mark !== undefined ? 'mark' : a.dataset.region !== undefined ? 'region' : a.dataset.party !== undefined ? 'party' : null;
+    const info = document.getElementById('land-info');
+    const r = info ? info.getBoundingClientRect() : null;
+    return { kind, id: a.dataset.mark || a.dataset.region || a.dataset.flag || a.dataset.party || '', info: info ? info.textContent : null, box: r ? { l: r.left, t: r.top, r: r.right, b: r.bottom } : null, desc: a.getAttribute('aria-describedby') };
+  })()`;
+  const key = async (k: string) => {
+    await press(cdp, k);
+    await sleep(150);
+  };
+  type F = { kind: string | null; id: string; info: string | null; box: { l: number; t: number; r: number; b: number } | null; desc: string | null } | null;
+  const walk = async (want: string[], label: string) => {
+    const seen = new Map<string, string>();
+    let escOk = false;
+    for (let i = 0; i < 45; i++) {
+      await key('Tab');
+      const f = await cdp.eval<F>(FOCUS);
+      if (!f?.kind) continue;
+      if (!f.info) bad.push(`${at} ${label}: ${f.kind} ${f.id}에 포커스했는데 정보창이 없음`);
+      else {
+        if (f.desc !== 'land-info') bad.push(`${at} ${label}: ${f.kind} ${f.id} aria-describedby 없음`);
+        if (f.box && (f.box.l < 0 || f.box.r > w || f.box.t < 54 || f.box.b > h)) bad.push(`${at} ${label}: ${f.kind} ${f.id} 정보창이 화면 밖 · 상단 띠 위 ${JSON.stringify(f.box)}`);
+        if (!seen.has(f.kind)) {
+          seen.set(f.kind, `${f.id}: ${f.info}`);
+          if (shots) {
+            mkdirSync(shots, { recursive: true });
+            const shot = await cdp.send<{ data: string }>('Page.captureScreenshot', { format: 'png' });
+            const file = join(shots, `${prefix}-${label === '명령' ? 'cmd' : 'prog'}-${f.kind}-${w}.png`);
+            writeFileSync(file, Buffer.from(shot.data, 'base64'));
+            console.log('찍음', file);
+          }
+        }
+      }
+      if (f.kind === 'mark' && !escOk) {
+        await key('Escape');
+        const g = await cdp.eval<F>(FOCUS);
+        if (g?.info) bad.push(`${at} ${label}: Esc로 정보창이 안 닫힘`);
+        if (g?.id !== f.id) bad.push(`${at} ${label}: Esc 뒤 포커스가 옮겨감`);
+        escOk = true;
+      }
+    }
+    for (const k of want) if (!seen.has(k)) bad.push(`${at} ${label}: Tab으로 ${k}에 닿지 못함`);
+    for (const [k, v] of seen) console.log(`  [땅 ${at} ${label}] ${k} · ${v}`);
+    if (want.includes('mark') && !escOk) bad.push(`${at} ${label}: Esc를 재지 못함`);
+  };
+  await setup(cdp, port, w, h, 'seed=a', true);
+  await walk(['region', 'flag', 'mark'], '명령');
+  // 마우스를 깃발에 올리면
+  await cdp.eval(`document.activeElement && document.activeElement.blur(); true`);
+  const fb = await cdp.eval<{ x: number; y: number } | null>(`(() => { const f = document.querySelector('[data-flag]'); if (!f) return null; const r = f.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 12 }; })()`);
+  if (fb) {
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: fb.x, y: fb.y });
+    await sleep(200);
+    const info = await cdp.eval<string | null>(`document.getElementById('land-info')?.textContent ?? null`);
+    if (!info) bad.push(`${at}: 깃발에 마우스를 올려도 정보창이 없음`);
+    console.log(`  [땅 ${at} 마우스] 깃발 · ${info}`);
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: h - 5 });
+  } else bad.push(`${at}: 깃발이 없음`);
+  await setup(cdp, port, w, h, 'preset=year1_feb&seed=probe-a&stage=mid', true);
+  await walk(['flag', 'party'], '진행');
+  return bad;
+}
+
 /** 발전 나무 탭 (S3-B-g-1): 키보드 · 링크 · 측정. 문제 글 목록을 돌려준다 */
 async function treeCase(cdp: Cdp, port: number, w: number, h: number): Promise<string[]> {
   const bad: string[] = [];
@@ -721,7 +796,10 @@ async function main() {
     if (flowOnly) {
       for (const [w, h] of sizes) bad.push(...(await flowCase(cdp, port, w, h)));
     }
-    for (const c of CASES.filter((x) => !treeOnly && !tour && !flowOnly && (!only || x.name.includes(only)))) {
+    if (landOnly) {
+      for (const [w, h] of sizes) bad.push(...(await landCase(cdp, port, w, h)));
+    }
+    for (const c of CASES.filter((x) => !treeOnly && !tour && !flowOnly && !landOnly && (!only || x.name.includes(only)))) {
       for (const [w, h] of sizes) {
         const r = await playCase(cdp, port, c, w, h);
         const ratios = r.phases.map((p) => `${p.slot} ${p.maxRatio.toFixed(2)}`).join(' · ');
@@ -752,7 +830,7 @@ async function main() {
         if (why.length) bad.push(`${r.name} ${r.size}: ${why.join(' · ')}`);
       }
     }
-    if (!treeOnly && !tour && !flowOnly && (!only || only.startsWith('fill'))) {
+    if (!treeOnly && !tour && !flowOnly && !landOnly && (!only || only.startsWith('fill'))) {
       console.log('\n[300자 시험 글 · 1366×650 · 움직임 줄이기]');
       for (const c of FILL_CASES.filter((x) => !only || x.name.includes(only))) {
         const m = await fillCase(cdp, port, c);

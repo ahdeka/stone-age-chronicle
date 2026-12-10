@@ -32,8 +32,8 @@ import { Caret } from '../components/bits';
 import { decisionModel, type DecisionModel } from '../components/Decision';
 import { Portrait } from '../components/SceneView';
 import { TopBand } from '../b/TopBand';
-import { LandMap } from '../b/LandMap';
-import { landMarks, routeTarget } from '../b/landMarks';
+import { LandMap, type PartyMark } from '../b/LandMap';
+import { crewIcon, fogStages, landMarks, routeTarget } from '../b/landMarks';
 import { layoutVars } from '../b/layout';
 import { BigButton, Kicker, Medal, Panel, PointDots, Ring } from '../b/parts';
 import { FaceIcon } from '../b/icons';
@@ -88,7 +88,7 @@ export function SituationScreen({ def, state, send, tab: tabProp, onTab }: Props
   const tight = useTight();
 
   const season = monthDef(def, state).season;
-  const marks = useMemo(() => landMarks(state, (brief?.news ?? []).map((n) => n.key)), [state, brief]);
+  const marks = useMemo(() => landMarks(state, (brief?.news ?? []).map((n) => n.key), fogStages(def, state)), [def, state, brief]);
   const seasonTurn = state.work.turn.kind === 'season';
   const isPolicy = state.step === 'policy' && model?.plan;
   // 땅 위 경로: 명령판에서 고른 식량 · 큰 일
@@ -97,10 +97,13 @@ export function SituationScreen({ def, state, send, tab: tabProp, onTab }: Props
   const [cards, setCards] = useState(false);
   const cardsOpen = cards && !!isPolicy && tab === 'situation';
   const route = food ? routeTarget(def, food, state.caches[0]?.place) : null;
+  // 고른 식량의 도착점에 무리 아이콘을 흐리게 — 아직 떠나지 않음 (S3-C-2-2, 계획 §4.2). 야영지 둘레 일은 없음
+  const pendingParty: PartyMark | undefined =
+    food && route && route !== '$camp' ? { text: tr.has(`policy.${food}.crewLabel`) ? tr.t(`policy.${food}.crewLabel`) : tr.t(`policy.${food}.name`), icon: crewIcon(def, food), pending: true } : undefined;
 
   return (
     <div className={c.screen} style={layoutVars()} data-screen="command" {...(tight ? { 'data-tight': '' } : {})} {...(model && !isPolicy && open ? { 'data-event-open': '' } : {})} {...(cardsOpen ? { 'data-cards-open': '' } : {})}>
-      <LandMap state={state} season={season} marks={marks} dim={tab !== 'situation'} quiet route={isPolicy ? route : null} bare={!!model && !isPolicy && open} />
+      <LandMap state={state} season={season} def={def} marks={marks} dim={tab !== 'situation'} quiet route={isPolicy ? route : null} {...(isPolicy && pendingParty && !cardsOpen ? { party: pendingParty } : {})} bare={!!model && !isPolicy && open} />
       <TopBand def={def} state={state} mode="live" tab={{ active: tab, onPick: (id) => setTab(id as SituationTab) }} />
 
       <div className={c.left} inert={cardsOpen}>

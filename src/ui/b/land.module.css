@@ -167,7 +167,17 @@
   /* S3-C-2-1: 땅이 밝아져 0.55 → 0.9 (땅 위 글 명암비 ≥ 4.5, assets/land/palette.test.ts) */
   opacity: 0.9;
   white-space: nowrap;
-  pointer-events: none;
+  /* S3-C-2-2: 올리면 · 포커스하면 정보창 (장소 한 줄 설명) — 단추 모양은 지운다 */
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: help;
+}
+
+button.region:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 3px;
 }
 
 .campName {
@@ -256,19 +266,211 @@ button.mark:focus-visible .disc {
   border-radius: 50% 8px 8px 50%;
 }
 
-/* ── 진행 중 무리 ── */
+/* 새 표식 빛 고리 (S3-C-2-2, 계획 §4.2 덤): 이번 턴에 새로 생긴 표식만 한 번, 600ms. 움직임 줄이기면 없음 */
+@keyframes markGlow {
+  from {
+    box-shadow: 0 0 0 1.5px var(--tone), 0 0 0 0 color-mix(in srgb, var(--tone) 70%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 1.5px var(--tone), 0 0 0 16px color-mix(in srgb, var(--tone) 0%, transparent);
+  }
+}
+
+.glow .disc {
+  animation: markGlow 600ms ease-out 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glow .disc {
+    animation: none;
+  }
+}
+
+/* ── 부족 깃발 (S3-C-2-2, 계획 §4.1): 자리 = 깃대 아래 끝. 황토 마름모(타이틀 문장과 같은 모양) + 거처 아이콘 ── */
+.flag {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 34px;
+  height: 50px;
+  transform: translate(-50%, -100%);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.flagDiamond {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+}
+
+.flagDiamond::before {
+  content: '';
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  width: 24px;
+  height: 24px;
+  transform: rotate(45deg);
+  background: var(--panel);
+  border: 2px solid var(--accent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.flagDiamond svg {
+  position: relative;
+}
+
+.flagPole {
+  width: 2px;
+  flex: 1;
+  background: var(--accent);
+}
+
+.flag:focus-visible {
+  outline: none;
+}
+
+.flag:focus-visible .flagDiamond::before {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+}
+
+/* ── 무리 아이콘 (S3-C-2-2, 계획 §4.2): 자리 = 아래 가운데. 둥근 판 32 + 숫자 배지 ── */
 .party {
   position: absolute;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
+  width: 34px;
+  height: 38px;
   transform: translate(-50%, -100%);
-  padding: 3px 8px;
-  border-radius: 3px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.partyDisc {
+  position: absolute;
+  left: 1px;
+  top: 4px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
   background: var(--accent);
   color: var(--accent-ink);
+  box-shadow: 0 0 0 2px var(--bg-deep);
+}
+
+.partyBadge {
+  position: absolute;
+  left: 22px;
+  top: 0;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border-radius: 10px;
+  background: var(--panel);
+  border: 1px solid var(--accent);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+}
+
+/* 명령 화면: 아직 떠나지 않음 — 흐리게, 판 테두리만 */
+.partyPending .partyDisc {
+  background: var(--panel);
+  color: var(--accent);
+  box-shadow: 0 0 0 1.5px var(--accent);
+  opacity: 0.75;
+}
+
+.party:focus-visible {
+  outline: none;
+}
+
+.party:focus-visible .partyDisc {
+  box-shadow: 0 0 0 3px var(--bg-deep), 0 0 0 5px var(--text);
+}
+
+/* ── 가 보지 않은 곳 (S3-C-2-2, 계획 §5.2): 장소 둘레 흐린 덩이 — 땅 전체를 덮는 덮개는 없다 ── */
+.fog {
+  fill: #18222a;
+  pointer-events: none;
+}
+
+.land[data-season='winter'] .fog {
+  fill: #6e787f;
+}
+
+.fogPlace {
+  transition: opacity calc(800ms * var(--motion-scale, 1)) ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fogPlace {
+    transition: none;
+  }
+}
+
+/* "??" — 계절 땅 · 안개 위에서도 읽히게 표식 글처럼 패널 바탕 */
+.unknown {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 3px 9px 4px;
+  background: var(--panel-glass);
+  border: 1px dashed var(--bronze-line);
+  border-radius: 3px;
+  color: var(--text-muted);
   font-family: var(--font-sans);
   font-size: var(--fs-sm);
-  font-weight: 600;
+  line-height: 1.35;
   white-space: nowrap;
+}
+
+.unknownEdge {
+  transform: translate(-100%, -50%);
+}
+
+/* ── 정보창 (S3-C-2-2, 계획 §4.3): 표식 · 깃발 · 무리 · 땅 이름 위 작은 판. 움직임 없음 ── */
+.info {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: max-content;
+  max-width: 280px;
+  transform: translate(-50%, calc(-100% - var(--info-up)));
+  padding: 6px 10px 7px;
+  background: var(--panel);
+  border: 1px solid var(--bronze-line);
+  border-radius: 3px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 45%);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.info[data-below] {
+  transform: translate(-50%, var(--info-down));
+}
+
+.infoHead {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.infoLine {
+  color: var(--text-muted);
 }

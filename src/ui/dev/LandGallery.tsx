@@ -8,7 +8,7 @@ import { PORTRAIT_VIEWBOX, PortraitArt, type PortraitKind } from '../../assets/p
 import { Portrait } from '../components/SceneView';
 import { useT } from '../i18n';
 import { LandMap, type LandSeason } from '../b/LandMap';
-import { landMarks, routeTarget } from '../b/landMarks';
+import { crewIcon, landMarks, routeTarget } from '../b/landMarks';
 import g from './gallery.module.css';
 
 const SEASONS: LandSeason[] = ['spring', 'summer', 'autumn', 'winter'];
@@ -40,11 +40,12 @@ export function LandGallery({ def }: { def: ChapterDefinition }) {
   const s = SAMPLE[season];
   const marks = landMarks(state, s.news);
   const route = routeTarget(def, s.policy);
-  const party = s.party ? (s.party[1] ? tr.t('ui.land.party.led', { n: s.party[0], leader: s.party[1] }) : tr.t('ui.land.party', { n: s.party[0] })) : undefined;
+  const partyText = s.party ? (s.party[1] ? tr.t('ui.land.party.led', { n: s.party[0], leader: s.party[1] }) : tr.t('ui.land.party', { n: s.party[0] })) : undefined;
+  const party = s.party && partyText ? { text: partyText, n: s.party[0], icon: crewIcon(def, s.policy) } : undefined;
 
   return (
     <div className={g.page}>
-      <LandMap state={state} season={season} marks={marks} route={route} {...(party ? { party } : {})}>
+      <LandMap state={state} season={season} def={def} marks={marks} route={route} {...(party ? { party } : {})}>
         <div className={g.bar}>
           {SEASONS.map((x) => (
             <button key={x} type="button" className={x === season ? g.on : ''} onClick={() => setSeason(x)}>

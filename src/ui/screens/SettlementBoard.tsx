@@ -197,7 +197,7 @@ export function SettlementBoard({ def, state, onNext }: Props) {
 
   return (
     <div className={s.screen} data-screen="result">
-      <LandMap state={state} season={landSeason} quiet dim />
+      <LandMap state={state} season={landSeason} def={def} quiet dim />
       <TopBand def={def} state={state} mode="end" />
 
       <div ref={boardRef} className={s.boardWrap} data-ledger-fit="0" data-people-fit="0" data-board="" {...(wide ? { 'data-wide': '' } : {})}>

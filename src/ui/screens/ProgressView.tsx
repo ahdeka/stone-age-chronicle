@@ -14,8 +14,8 @@ import { calendarDate, monthDef, researchClosed, type ChapterDefinition, type Co
 import { Caret } from '../components/bits';
 import { decisionModel } from '../components/Decision';
 import { TopBand } from '../b/TopBand';
-import { LandMap } from '../b/LandMap';
-import { planRoute } from '../b/landMarks';
+import { LandMap, type PartyMark } from '../b/LandMap';
+import { crewIcon, planRoute } from '../b/landMarks';
 import { LAYOUT, progressVars } from '../b/layout';
 import { Panel } from '../b/parts';
 import { reportEvent, StageStrip, stripCrop, type StripSlot } from '../b/StageStrip';
@@ -204,7 +204,7 @@ export function ProgressView({ def, state, index, onNext, send, paused = false, 
   const route = planRoute(def, state);
   const leader = route?.leaderId ? state.people[route.leaderId] : undefined;
   const crewLabel = route && tr.has(`policy.${route.policyId}.crewLabel`) ? tr.t(`policy.${route.policyId}.crewLabel`) : undefined;
-  const party =
+  const partyText =
     route && route.crew > 0
       ? leader
         ? crewLabel
@@ -212,6 +212,8 @@ export function ProgressView({ def, state, index, onNext, send, paused = false, 
           : tr.t('ui.land.party.led', { n: route.crew, leader: personText(tr, state, leader, def) })
         : tr.t('ui.land.party', { n: route.crew })
       : undefined;
+  // 무리 아이콘 (S3-C-2-2): 범주 아이콘 + 숫자, 글은 정보창 · 화면 읽기에
+  const party: PartyMark | undefined = route && partyText ? { text: partyText, n: route.crew, icon: crewIcon(def, route.policyId) } : undefined;
   const season = monthDef(def, state).season;
   // 단계 띠 그림: 그 단계의 달의 계절, 자르는 자리는 단계마다 (초입 = 야영지 · 한가운데 = 도착지나 사건 장소 · 끝자락 = 둘 다, stripCrop)
   const stripSeason = (r: PhaseReport) => (r.month !== undefined ? calendarDate(def, state, r.month).season : season);
@@ -346,7 +348,7 @@ export function ProgressView({ def, state, index, onNext, send, paused = false, 
 
   return (
     <div className={p.screen} style={progressVars()} data-screen="progress" data-turn={state.work.turn.kind} {...(tight ? { 'data-tight': '' } : {})} {...(model && open ? { 'data-event-open': '' } : {})}>
-      <LandMap state={state} season={season} route={route?.target ?? null} {...(party ? { party } : {})} frame="progress" bare={!!model && open} />
+      <LandMap state={state} season={season} def={def} route={route?.target ?? null} {...(party ? { party } : {})} frame="progress" bare={!!model && open} />
       <TopBand def={def} state={state} mode="start" />
 
       <Panel className={p.story} label={title}>

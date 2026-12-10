@@ -24,11 +24,18 @@ import {
   SCHEDULED_HIDDEN,
   SCHEDULED_MARKS,
   MARK_STACK,
+  CREW_ICON_BY_CATEGORY,
+  FOG_PLACES,
+  FOG_SHAPES,
   campOf,
+  crewIcon,
+  fogStages,
   landMarks,
   pointOf,
   routeTarget,
+  visitedPlaces,
 } from './landMarks';
+import { FACE_ICONS } from './icons';
 
 const def = chapters['ch1']!.definition;
 const ko: Record<string, string> = { ...commonStrings.ko, ...chapters['ch1']!.strings.ko };
@@ -216,7 +223,7 @@ describe('땅 그림 파일 · 매니페스트', () => {
     const s = game();
     const h = renderToString(
       <I18nProvider tables={tables} globals={{ tribe: '잿빛강 사람들' }}>
-        <LandMap state={s} season="winter" marks={landMarks(s, ['news.bear.awake', 'news.reed_lake.known'])} route="north_forest" party="6명 · 로칸" />
+        <LandMap state={s} season="winter" marks={landMarks(s, ['news.bear.awake', 'news.reed_lake.known'])} route="north_forest" party={{ text: '6명 · 로칸', n: 6, icon: 'spear' }} />
       </I18nProvider>,
     );
     expect(h).not.toContain('⟨');
@@ -236,5 +243,162 @@ describe('땅 그림 파일 · 매니페스트', () => {
       </I18nProvider>,
     );
     expect(spring).not.toContain('l-snowdot');
+  });
+});
+
+// ── S3-C-2-2: 안개 세 단계 · 무리 아이콘 · 표식 글 (계획 §4 · §5) ──
+describe('가 보지 않은 곳 (안개 세 단계)', () => {
+  /** 사람 플레이 세이브를 n턴까지 다시 돌린 상태 */
+  function playTo(turn: number): GameState {
+    const loaded = deserialize(readFileSync('docs/playtest/s3b-play-y5winter.json', 'utf8'), def);
+    if (!loaded.ok) throw new Error(loaded.error);
+    const saved = loaded.state;
+    const s = createGame(def, { seed: saved.seed, presetId: saved.presetId, tribeName: saved.tribeName });
+    for (const cmd of saved.commands.list) {
+      if (s.history.length >= turn) break;
+      const err = applyCommand(def, s, cmd);
+      if (err) throw new Error(err);
+    }
+    return s;
+  }
+
+  it('봄 시작: 굴 · 갈대호수 모름, 여울 · 초원 · 숲 · 늪 들어 봄, 강굽이 가 봄', () => {
+    expect(fogStages(def, createGame(def, { seed: 'fog' }))).toEqual({
+      river_bend: 'visited',
+      north_forest: 'heard',
+      north_cave: 'unknown',
+      east_steppe: 'heard',
+      reindeer_ford: 'heard',
+      south_marsh: 'heard',
+      reed_lake: 'unknown',
+    });
+    expect(FOG_PLACES.filter((id) => !EDGE_PLACES.has(id) && id !== 'river_bend').every((id) => FOG_SHAPES[id])).toBe(true);
+  });
+
+  it('세이브(s3b-play-y5winter): 턴 3 뒤 굴 가 봄, 턴 9 뒤 늪 가 봄 · 갈대호수 들어 봄, 끝 상태에도 그대로 (되돌아가지 않음)', () => {
+    const t3 = fogStages(def, playTo(3));
+    expect(t3.north_cave).toBe('visited');
+    const t9 = fogStages(def, playTo(9));
+    expect(t9.south_marsh).toBe('visited');
+    expect(t9.reed_lake).toBe('heard');
+    const loaded = deserialize(readFileSync('docs/playtest/s3b-play-y5winter.json', 'utf8'), def);
+    if (!loaded.ok) throw new Error(loaded.error);
+    const end = fogStages(def, loaded.state);
+    for (const [id, st] of Object.entries(t9)) if (st === 'visited') expect(end[id], id).toBe('visited');
+  });
+
+  it('굴 찾기를 고르고 실패하면(엔진이 discovered를 세우지 않음) 굴은 모름 그대로', () => {
+    const s = createGame(def, { seed: 'fog' });
+    const failed: GameState = { ...s, history: [{ ...(s.history[0] ?? ({} as GameState['history'][number])), policyIds: ['river_gather', 'find_rock_cave'] }] };
+    expect(failed.places.north_cave!.discovered).toBe(false);
+    expect(fogStages(def, failed).north_cave).toBe('unknown');
+  });
+
+  it('묻은 고기를 꺼낸 뒤에도(은닉물 없음) 그 원정지는 가 봄 — history로 읽는다', () => {
+    const s = createGame(def, { seed: 'fog' });
+    const after: GameState = { ...s, caches: [], history: [{ ...(s.history[0] ?? ({} as GameState['history'][number])), policyIds: ['far_hunt', 'village_idle'] }] };
+    expect(visitedPlaces(def, after).has('reindeer_ford')).toBe(true);
+    expect(fogStages(def, after).reindeer_ford).toBe('visited');
+  });
+
+  it('지금 사는 곳은 늘 가 봄 (year2_cave: 프리셋이 굴을 discovered로 두지 않아도)', () => {
+    expect(fogStages(def, createGame(def, { seed: 'x', presetId: 'year2_cave' })).north_cave).toBe('visited');
+  });
+
+  it('장소가 있는 전략(식량 · 큰 일 · 마을 일)은 모두 그 장소를 가 봄으로 연다', () => {
+    const s = createGame(def, { seed: 'fog' });
+    const all: GameState = { ...s, places: Object.fromEntries(Object.entries(s.places).map(([k, v]) => [k, { ...v, discovered: true }])) };
+    for (const p of def.content.policies) {
+      const to = p.place ?? (ROUTE_BY_POLICY[p.id] && !ROUTE_BY_POLICY[p.id]!.startsWith('@') && !ROUTE_BY_POLICY[p.id]!.startsWith('$') ? ROUTE_BY_POLICY[p.id] : null);
+      if (!to) continue;
+      const h: GameState = { ...all, history: [{ ...(s.history[0] ?? ({} as GameState['history'][number])), policyIds: [p.id] }] };
+      expect(visitedPlaces(def, h).has(to), p.id).toBe(true);
+    }
+  });
+
+  it('모르는 곳을 가리키는 표식은 장소 이름 대신 "??" (지금 콘텐츠로는 나오지 않음 — 억지로 넣은 픽스처)', () => {
+    const s = createGame(def, { seed: 'fog' });
+    const marks = landMarks(s, ['news.bear.denning', 'news.reed_lake.known'], fogStages(def, s));
+    expect(marks.map((k) => k.placeKey)).toEqual(['ui.land.unknown', 'ui.land.unknown']);
+    expect(marks.every((k) => !k.aboutKey)).toBe(true);
+    const h = renderToString(
+      <I18nProvider tables={tables} globals={{ tribe: '잿빛강 사람들' }}>
+        <LandMap state={s} season="spring" def={def} marks={marks} />
+      </I18nProvider>,
+    );
+    expect(h).not.toContain('북쪽 숲의 바위굴');
+    expect(h).not.toContain('갈대호수');
+    expect(h).toContain('곰이 굴에 들었다 ??');
+    expect(h).toContain('낯선 사람들 ?? 쪽');
+    // 표식이 가리키는 모르는 곳은 표식 글이 "??"를 대신한다 — 따로 "??" 글은 없다
+    expect(h).not.toContain('data-unknown=');
+    // 표식이 없으면 모르는 곳마다 "??" 글 (굴 · 갈대호수 가장자리 "?? 쪽")
+    const plain = renderToString(
+      <I18nProvider tables={tables} globals={{ tribe: '잿빛강 사람들' }}>
+        <LandMap state={s} season="spring" def={def} />
+      </I18nProvider>,
+    );
+    expect(plain).toContain('data-unknown="north_cave"');
+    expect(plain).toContain('data-unknown="reed_lake"');
+    expect(plain).toContain('?? 쪽');
+    expect(plain).toContain('aria-label="가 보지 않은 곳"');
+  });
+
+  it('장소 한 줄 설명: 땅 위 장소마다 있고 숫자가 없다, 모르는 곳 · 강 표식에는 붙지 않는다', () => {
+    for (const id of FOG_PLACES) {
+      expect(ko[`ui.land.about.${id}`], id).toBeDefined();
+      expect(ko[`ui.land.about.${id}`], id).not.toMatch(/[0-9]/);
+    }
+    const s = game();
+    const [river] = landMarks(s, ['news.thaw'], fogStages(def, s));
+    expect(river!.aboutKey).toBeUndefined();
+    const [birds] = landMarks(s, ['news.birds'], fogStages(def, s));
+    expect(birds!.aboutKey).toBe('ui.land.about.south_marsh');
+  });
+});
+
+describe('무리 아이콘 · 표식 글 (S3-C-2-2)', () => {
+  it('식량 · 큰 일 전략마다 아이콘이 정해진다 (범주 표, 그 밖은 사람) — 모두 면 아이콘에 있다', () => {
+    for (const p of def.content.policies.filter((x) => x.slot === 'food' || x.slot === 'major')) {
+      const icon = crewIcon(def, p.id);
+      expect(FACE_ICONS, p.id).toContain(icon);
+      expect(icon, p.id).toBe(CREW_ICON_BY_CATEGORY[p.category] ?? 'people');
+    }
+    for (const icon of [...Object.values(CREW_ICON_BY_CATEGORY), 'flame', 'cave', 'roof']) expect(FACE_ICONS).toContain(icon);
+  });
+
+  it('표식 글은 이름만 보이고, 이름 + 장소 전문은 aria-label과 title에', () => {
+    const s = game();
+    const h = renderToString(
+      <I18nProvider tables={tables} globals={{ tribe: '잿빛강 사람들' }}>
+        <LandMap state={s} season="spring" def={def} marks={landMarks(s, ['news.thaw', 'news.reindeer.north'], fogStages(def, s))} />
+      </I18nProvider>,
+    );
+    expect(h).toContain('aria-label="물고기 떼 잿빛강"');
+    expect(h).toContain('title="물고기 떼 잿빛강"');
+    expect(h).toContain('aria-label="순록이 북쪽으로 초원의 여울"');
+    // 보이는 글 칸에는 장소가 없다
+    expect(h).not.toMatch(/물고기 떼<\/span> ?<span[^>]*>잿빛강/);
+    // 부족 깃발: 포커스 가능한 단추, 화면 읽기에 부족 · 사람 수 · 사는 곳
+    expect(h).toMatch(/data-flag="tent"[^>]*aria-label="잿빛강 사람들 · \d+명 · /);
+  });
+});
+
+describe('명령 화면의 아직 떠나지 않은 무리 (S3-C-2-2)', () => {
+  const render = (s: GameState, marks: ReturnType<typeof landMarks>) =>
+    renderToString(
+      <I18nProvider tables={tables} globals={{ tribe: '잿빛강 사람들' }}>
+        <LandMap state={s} season="spring" def={def} marks={marks} route="east_steppe" party={{ text: '사냥대', icon: 'spear', pending: true }} />
+      </I18nProvider>,
+    );
+  it('고른 식량의 도착점에 흐린 아이콘(숫자 없음), 화면 읽기에 "아직 떠나지 않았다"', () => {
+    const h = render(game(), []);
+    expect(h).toContain('data-party="spear"');
+    expect(h).toContain('aria-label="사냥대 · 아직 떠나지 않았다"');
+    expect(h).toMatch(/class="[^"]*partyPending/);
+  });
+  it('표식 곁이면 그리지 않는다 (표식이 먼저)', () => {
+    const s = game();
+    expect(render(s, landMarks(s, ['news.reindeer.migrating']))).not.toContain('data-party=');
   });
 });

@@ -69,7 +69,7 @@ export function YearTurnScreen({ def, state, onNext }: Props) {
 
   return (
     <div className={y.screen} data-screen="year">
-      <LandMap state={state} season={monthDef(def, state).season} quiet dim />
+      <LandMap state={state} season={monthDef(def, state).season} def={def} quiet dim />
       <TopBand def={def} state={state} mode="end" />
       <div className={y.wrap}>
         <Panel className={y.board} label={tr.t('ui.year.title')}>

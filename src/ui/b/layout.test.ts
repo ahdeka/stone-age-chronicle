@@ -8,9 +8,10 @@ import { describe, expect, it } from 'vitest';
 import { chapters, commonStrings } from '../../data/registry';
 import { createGame, type GameState } from '../../engine';
 import { createTranslator } from '../../i18n';
-import { CAMP_NAME_DY, EDGE_PLACES, LAND_POINTS, PARTY_DY, PARTY_EDGE_DX, NEWS_MARKS, REGION_LABELS, SCHEDULED_MARKS, landMarks, pointOf, routeTarget, type LandMark } from './landMarks';
+import { CAMP_NAME_DY, CREW_PX, EDGE_PLACES, FLAG_PX, FOG_PLACES, LAND_POINTS, NEWS_MARKS, REGION_LABELS, SCHEDULED_MARKS, campOf, flagPoint, landMarks, pointOf, routeTarget, type LandMark } from './landMarks';
+import { partyPoint } from './LandMap';
 import { SCREEN_SIZES, campNameWidth, edgeFoot, inside, landToScreen, markFoot, overlaps, progressLandBox, progressLandToScreen, progressSafeArea, regionWidth, safeArea, tagWidth, type Foot, type Rect } from './layout';
-import { campRects, markRects, placeMarks, regionRect } from './placeMarks';
+import { UNKNOWN_EDGE_TEXT, UNKNOWN_TEXT, campRects, markRects, placeMarks, regionRect, unknownRect } from './placeMarks';
 
 const def = chapters['ch1']!.definition;
 const tr = createTranslator([commonStrings.ko, chapters['ch1']!.strings.ko], { tribe: '잿빛강 사람들' });
@@ -25,12 +26,16 @@ function at(camp: (typeof CAMPS)[number]): GameState {
   return { ...s, campPlace: camp.place, shelter: { ...s.shelter, kind: camp.shelter, place: camp.place }, caches: [], scheduled: [] };
 }
 
+/** 표식 글: 이름만 (S3-C-2-2 — 장소는 정보창으로) */
 function tagOf(m: LandMark): string {
-  const place = m.edge ? tr.t('ui.land.edge', { place: tr.t(m.placeKey) }) : tr.t(m.placeKey);
-  return `${tr.t(m.label)} ${place}`;
+  return tr.t(m.label);
 }
-const campNameOf = (s: GameState) => tr.t(`ui.land.camp.${s.shelter.kind}`, { place: tr.t(`place.${s.campPlace}`) });
-const place = (s: GameState, keys: string[]) => placeMarks(s, landMarks(s, keys), tagOf, (k) => tr.t(k), campNameOf(s));
+const campNameOf = (s: GameState) => tr.t(`ui.land.camp.${s.shelter.kind}`);
+/** "??": 모를 수 있는 곳 = 봄 시작에 discovered가 아닌 곳(굴 · 갈대호수), 지금 사는 곳 빼고 */
+const START = createGame(def, { seed: 'layout' });
+const unknownsOf = (s: GameState) => FOG_PLACES.filter((id) => !START.places[id]?.discovered && id !== campOf(s));
+const unknownText = (id: string) => (EDGE_PLACES.has(id) ? UNKNOWN_EDGE_TEXT : UNKNOWN_TEXT);
+const place = (s: GameState, keys: string[], unknowns: readonly string[] = []) => placeMarks(s, landMarks(s, keys), tagOf, (k) => tr.t(k), campNameOf(s), undefined, unknowns);
 
 /** 한 화면 크기 · 야영지에서 화면에 올라가는 모든 덩이 (이름, 자리, 차지하는 곳) */
 function pieces(s: GameState): { name: string; x: number; y: number; foot: (w: number, h: number) => Foot }[] {
@@ -54,14 +59,22 @@ function pieces(s: GameState): { name: string; x: number; y: number; foot: (w: n
   const camp = pointOf(s, '$camp');
   const campName = campNameOf(s);
   out.push({ name: `야영지 이름 ${campName}`, x: camp.x, y: camp.y + CAMP_NAME_DY, foot: () => ({ l: campNameWidth(campName) / 2, r: campNameWidth(campName) / 2, t: 0, b: 22 }) });
-  // 경로 끝점 + 무리 글 (도착점 위, 약 "14명 · 로칸")
+  // 부족 깃발 (S3-C-2-2)
+  out.push({ name: '부족 깃발', ...flagPoint(s), foot: () => ({ l: FLAG_PX.w / 2, r: FLAG_PX.w / 2, t: FLAG_PX.h, b: 0 }) });
+  // "??" (S3-C-2-2) — 모든 장소가 모를 수 있다고 보고
+  for (const id of unknownsOf(s)) {
+    const tw = tagWidth(unknownText(id));
+    out.push({ name: `?? ${id}`, x: LAND_POINTS[id]!.x, y: LAND_POINTS[id]!.y, foot: () => (EDGE_PLACES.has(id) ? { l: tw, r: 0, t: 14, b: 14 } : { l: tw / 2, r: tw / 2, t: 14, b: 14 }) });
+  }
+  // 경로 끝점 + 무리 아이콘 (명령 화면에서 아직 떠나지 않은 무리, S3-C-2-2)
   for (const p of def.content.policies.filter((x) => x.slot === 'food' || x.slot === 'major')) {
     for (const cache of Object.keys(LAND_POINTS).filter((k) => !k.startsWith('@'))) {
       const t = routeTarget(def, p.id, cache);
       if (!t || t === '$camp') continue;
       const pt = pointOf(s, t);
       out.push({ name: `경로 끝 ${p.id} ${t}`, x: pt.x, y: pt.y, foot: () => ({ l: 0, r: 0, t: 0, b: 0 }) });
-      out.push({ name: `무리 ${p.id} ${t}`, x: pt.x + (EDGE_PLACES.has(t) ? PARTY_EDGE_DX : 0), y: pt.y + PARTY_DY, foot: () => ({ l: 50, r: 50, t: 26, b: 0 }) });
+      const pp = partyPoint(s, t);
+      out.push({ name: `무리 ${p.id} ${t}`, x: pp.x, y: pp.y, foot: () => ({ l: CREW_PX.l, r: CREW_PX.r, t: CREW_PX.t, b: 0 }) });
     }
   }
   return out;
@@ -99,17 +112,22 @@ function sources(): Source[] {
 
 /** 한 판(표식 몇 개)의 겹침 목록 */
 function collisions(s: GameState, keys: string[]): string[] {
-  const placed = place(s, keys);
+  // LandMap과 같게: 모르는 곳을 가리키는 표식이 있으면 그곳 "??"는 표식 글이 대신한다
+  const unknowns = unknownsOf(s).filter((id) => !landMarks(s, keys).some((k) => k.at === id));
+  const placed = place(s, keys, unknowns);
   const bad: string[] = [];
   for (const [w, h] of SIZES) {
     const rects = placed.marks.map((m) => ({ m, rs: markRects(m, m, tagOf(m), w, h) }));
     const camp = campRects(s, campNameOf(s), w, h);
+    const unk = unknowns.map((id) => ({ id, rect: unknownRect(id, unknownText(id), w, h) }));
     const regions = REGION_LABELS.filter((r) => !placed.hiddenRegions.has(r.key)).map((r) => ({ key: r.key, rect: regionRect(r, tr.t(r.key), w, h) }));
     for (let i = 0; i < rects.length; i++) {
       const a = rects[i]!;
       for (let j = i + 1; j < rects.length; j++) if (a.rs.some((p) => rects[j]!.rs.some((q) => overlaps(p, q)))) bad.push(`${w}: ${a.m.id} 와 ${rects[j]!.m.id}`);
       if (a.rs.some((p) => overlaps(p, camp[0]!))) bad.push(`${w}: ${a.m.id} 와 야영지 그림`);
       if (a.rs.some((p) => overlaps(p, camp[1]!))) bad.push(`${w}: ${a.m.id} 와 야영지 이름`);
+      if (a.rs.some((p) => overlaps(p, camp[2]!))) bad.push(`${w}: ${a.m.id} 와 부족 깃발`);
+      for (const u of unk) if (a.rs.some((p) => overlaps(p, u.rect))) bad.push(`${w}: ${a.m.id} 와 ?? ${u.id}`);
       for (const r of regions) if (a.rs.some((p) => overlaps(p, r.rect))) bad.push(`${w}: ${a.m.id} 와 땅 이름 ${r.key}`);
     }
   }
@@ -163,30 +181,22 @@ describe('상황 화면 안전 영역', () => {
 });
 
 // 진행 화면 (S3-B-d-1): 왼쪽 이야기 패널 · 오른쪽 기둥 사이에 경로 끝 · 무리 글이 들고, 땅 그림이 화면을 빈 곳 없이 덮는다.
-// 무리 글은 가장 긴 경우로 어림: "{무리 이름} 14명 · {긴 이끄는 사람 설명}" (LandMap .party — 글 앞 사람 아이콘 14 + 틈 5)
+// 무리는 아이콘 판 + 숫자 배지 (S3-C-2-2, LandMap .party — CREW_PX). 글은 정보창 · 화면 읽기에
 describe('진행 화면 안전 영역', () => {
-  const LONG_LEADER = '젊은 사냥꾼';
-  const partyWidth = (policyId: string) => {
-    const k = `policy.${policyId}.crewLabel`;
-    const text = tr.has(k) ? tr.t('ui.land.party.crewLed', { label: tr.t(k), n: 14, leader: LONG_LEADER }) : tr.t('ui.land.party.led', { n: 14, leader: LONG_LEADER });
-    return tagWidth(text) + 19;
-  };
-  /** 경로 끝 · 무리 글 (야영지 둘레 일이면 무리 글이 야영지 위 96) */
+  /** 경로 끝 · 무리 아이콘 (야영지 둘레 일이면 야영지 오른쪽 위 — partyPoint) */
   function progressPieces(s: GameState): { name: string; x: number; y: number; foot: Foot }[] {
     const out: { name: string; x: number; y: number; foot: Foot }[] = [];
-    const camp = pointOf(s, '$camp');
+    const foot = { l: CREW_PX.l, r: CREW_PX.r, t: CREW_PX.t, b: 0 };
     for (const p of def.content.policies.filter((x) => x.slot === 'food' || x.slot === 'major')) {
-      const half = partyWidth(p.id) / 2;
       for (const cache of Object.keys(LAND_POINTS).filter((k) => !k.startsWith('@'))) {
         const t = routeTarget(def, p.id, cache);
         if (!t) continue;
-        if (t === '$camp') {
-          out.push({ name: `무리 ${p.id} 야영지`, x: camp.x, y: camp.y - 96, foot: { l: half, r: half, t: 26, b: 0 } });
-          continue;
+        const pp = partyPoint(s, t);
+        if (t !== '$camp') {
+          const pt = pointOf(s, t);
+          out.push({ name: `경로 끝 ${p.id} ${t}`, x: pt.x, y: pt.y, foot: { l: 0, r: 0, t: 0, b: 0 } });
         }
-        const pt = pointOf(s, t);
-        out.push({ name: `경로 끝 ${p.id} ${t}`, x: pt.x, y: pt.y, foot: { l: 0, r: 0, t: 0, b: 0 } });
-        out.push({ name: `무리 ${p.id} ${t}`, x: pt.x +(EDGE_PLACES.has(t) ? PARTY_EDGE_DX : 0), y: pt.y + PARTY_DY, foot: { l: half, r: half, t: 26, b: 0 } });
+        out.push({ name: `무리 ${p.id} ${t}`, x: pp.x, y: pp.y, foot });
       }
     }
     return out;
