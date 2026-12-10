@@ -623,3 +623,41 @@
 .screen[data-event-open] > .right {
   visibility: hidden;
 }
+
+/* 턴 끝 (S3-C-2-3): 끝 한 줄 + 큰 버튼이 기둥 폭을 채우며 서서히 나타난다 (움직임 줄이기면 바로) */
+.foot:has(.end) {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.end {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: endIn calc(700ms * var(--motion-scale, 1)) ease-out both;
+}
+
+.endLine {
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: var(--fs-md);
+  color: var(--text);
+  text-align: center;
+}
+
+@keyframes endIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .end {
+    animation: none;
+  }
+}

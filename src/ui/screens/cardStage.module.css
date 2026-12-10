@@ -262,3 +262,8 @@
     font-size: var(--fs-lg);
   }
 }
+
+/* 개발용 ?ui=<배율>&uicards=1 (S3-C-2-3, §8.1 시험): 줄인 화면에서 카드 판 내용만 100%로 */
+:global(html[data-uicards]) .stage > * {
+  zoom: var(--uicards);
+}

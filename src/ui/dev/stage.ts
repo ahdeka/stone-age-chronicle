@@ -266,3 +266,21 @@ export function devSituationTab(): 'people' | 'record' | null {
   const v = param('tab');
   return v === 'people' || v === 'record' ? v : null;
 }
+
+/** ?fogfrom=<장소>:<단계>[,…] (S3-C-2-3): 상황 화면 안개 기억이 없을 때 "지난번에 보인 단계"로 넣는다 — 걷힘 연출 재기 · 캡처용 */
+export function devFogFrom(): Record<string, string> {
+  const v = param('fogfrom');
+  if (!v) return {};
+  return Object.fromEntries(v.split(',').map((x) => x.split(':') as [string, string]).filter(([a, b]) => a && b));
+}
+
+// - ?ui=0.75 (S3-C-2-3, §8.1 시험): 앱 전체를 그 배율(0.5~1)로 보인다 — 브라우저 확대 75%와 같게.
+//   CSS zoom · rem으로는 미디어 쿼리(낮은 화면 760px · 너비 단계)와 matchMedia(useTight)가 실제 창을 보므로 맞지 않는다.
+//   그래서 창 크기 ÷ 배율의 iframe(같은 주소 + uiframe=1)을 열고 transform으로 줄인다: 안쪽의 뷰포트 · dvh · 미디어 쿼리 · measure가
+//   브라우저 확대와 같다. &uicards=1이면 iframe 안에서 카드 판 내용만 1 ÷ 배율로 키워 100%로 보인다. 설정에는 없다(기본 100%).
+export function devUiScale(): number | null {
+  const v = Number(param('ui'));
+  return Number.isFinite(v) && v >= 0.5 && v < 1 ? v : null;
+}
+export const devUiFrame = (): boolean => param('uiframe') === '1';
+export const devUiCards = (): boolean => param('uicards') === '1';

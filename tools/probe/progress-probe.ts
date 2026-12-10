@@ -672,6 +672,19 @@ async function landCase(cdp: Cdp, port: number, w: number, h: number): Promise<s
   } else bad.push(`${at}: 깃발이 없음`);
   await setup(cdp, port, w, h, 'preset=year1_feb&seed=probe-a&stage=mid', true);
   await walk(['flag', 'party'], '진행');
+  // 안개 걷힘 (S3-C-2-3): 지난번 상황 화면에서 굴이 "모름"이었고 지금은 "가 봄" — 상황 화면이 나타난 뒤 500ms 쉬고 1.5초에 걸쳐 걷히고 빛 고리
+  const COVER = `(() => { const g = document.querySelector('[data-fog] [filter="url(#land-fog-cover)"]') && [...document.querySelectorAll('[data-fog]')].find((x) => x.querySelector('circle')); if (!g) return null; const c = g.querySelector('g'); return { stage: g.dataset.fog, op: Number(getComputedStyle(c).opacity), ring: !!document.querySelector('[data-revealed=north_cave]') }; })()`;
+  await setup(cdp, port, w, h, 'save=s3b-play-y5winter.json&at=4:plan&fogfrom=north_cave:unknown', false);
+  const r0 = await cdp.eval<{ stage: string; op: number; ring: boolean } | null>(COVER);
+  await sleep(2300);
+  const r1 = await cdp.eval<{ stage: string; op: number; ring: boolean } | null>(COVER);
+  console.log(`  [땅 ${at} 걷힘] 처음 ${JSON.stringify(r0)} · 2.3초 뒤 ${JSON.stringify(r1)}`);
+  if (!r0 || !r1) bad.push(`${at}: 걷힘을 재지 못함`);
+  else {
+    if (!(r0.op > 0.2)) bad.push(`${at}: 상황 화면이 나타났을 때 굴이 이미 걷혀 있음 (${r0.op})`);
+    if (r1.stage !== 'visited' || r1.op > 0.02) bad.push(`${at}: 2.3초 뒤에도 안 걷힘 ${JSON.stringify(r1)}`);
+    if (!r1.ring && !r0.ring) bad.push(`${at}: 걷힌 자리 빛 고리 없음`);
+  }
   return bad;
 }
 

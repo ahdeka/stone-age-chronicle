@@ -84,6 +84,8 @@ export interface MarkSpec {
   tone: MarkTone;
   /** 표식 글자 (ui.land.mark.*) */
   label: string;
+  /** 정보창 덧줄 (ui.land.mark.*.note) — S3-C-2-3 */
+  note?: string;
 }
 
 /** 소식 키 → 표식. 장소가 없는 소식은 NEWS_NO_MARK에 (모든 소식 키는 둘 중 하나에 — 시험) */
@@ -95,7 +97,7 @@ export const NEWS_MARKS: Record<string, MarkSpec> = {
   'news.reindeer.north': { at: 'reindeer_ford', icon: 'reindeer', tone: 'info', label: 'ui.land.mark.reindeer_north' },
   'news.thaw': { at: '@river', icon: 'fish', tone: 'info', label: 'ui.land.mark.fish' },
   'news.river_ice': { at: '@river', icon: 'snow', tone: 'info', label: 'ui.land.mark.ice' },
-  'news.reed_lake.known': { at: 'reed_lake', icon: 'stranger', tone: 'info', label: 'ui.land.mark.strangers' },
+  'news.reed_lake.known': { at: 'reed_lake', icon: 'stranger', tone: 'info', label: 'ui.land.mark.strangers', note: 'ui.land.mark.strangers.note' },
   'news.deer.crossing': { at: 'reindeer_ford', icon: 'deer', tone: 'info', label: 'ui.land.mark.deer' },
   'news.birds': { at: 'south_marsh', icon: 'bird', tone: 'info', label: 'ui.land.mark.birds' },
   'news.nuts': { at: 'north_forest', icon: 'nut', tone: 'info', label: 'ui.land.mark.nuts' },
@@ -201,10 +203,28 @@ export function fogStages(def: ChapterDefinition, state: GameState): Record<Id, 
 /** 안개 덩이 (땅 단위 타원, 장소 자리 둘레). 가장자리 장소(갈대호수)는 덩이 없이 "?? 쪽" 글만 */
 export const FOG_SHAPES: Record<Id, { cx: number; cy: number; rx: number; ry: number }[]> = {
   north_forest: [{ cx: 820, cy: 250, rx: 170, ry: 90 }, { cx: 700, cy: 230, rx: 110, ry: 70 }],
-  north_cave: [{ cx: 560, cy: 285, rx: 95, ry: 70 }],
+  // 굴: 바위 · 굴 입구 · 앞 빈터(땅 x 482~626, y 246~350, genLand.ts)를 모두 덮게 (S3-C-2-3)
+  north_cave: [{ cx: 558, cy: 292, rx: 128, ry: 88 }],
   east_steppe: [{ cx: 940, cy: 620, rx: 170, ry: 110 }],
   reindeer_ford: [{ cx: 950, cy: 340, rx: 110, ry: 70 }],
   south_marsh: [{ cx: 600, cy: 730, rx: 150, ry: 85 }],
+};
+
+/** 안개 덮개의 땅 색 (S3-C-2-3): 그 장소 둘레 땅과 같은 계절 색 변수 — 검은 덩이가 아니라 둘레 땅이 이어진 듯 가린다 */
+export const FOG_COVER: Record<Id, string> = {
+  north_forest: 'forest-floor',
+  north_cave: 'forest-floor',
+  east_steppe: 'steppe',
+  reindeer_ford: 'ground',
+  south_marsh: 'marsh',
+};
+
+/** 숲 속 장소의 "모름" 덮개 위 나무 갓 (땅 단위 원, 굴 둘레 — 숲이 이어진 듯, 바위 모양이 보이지 않게) */
+export const FOG_CANOPY: Record<Id, [number, number, number][]> = {
+  north_cave: [
+    [505, 252, 24], [541, 242, 22], [576, 247, 25], [611, 257, 22], [489, 286, 22], [526, 279, 26], [562, 273, 24],
+    [598, 284, 25], [633, 291, 20], [506, 318, 22], [541, 312, 24], [579, 315, 25], [615, 321, 22], [560, 340, 20],
+  ],
 };
 
 /** "??" 글의 자리 (땅 단위): 장소 자리 그대로, 가장자리는 오른쪽 끝 */
@@ -225,6 +245,9 @@ export interface LandMark {
   placeKey: string;
   /** 정보창 한 줄 설명 키 (ui.land.about.<장소>) — 들어 봄 · 가 봄인 장소만, 강 · 모르는 곳은 없음 */
   aboutKey?: string;
+  /** 정보창 덧줄 키와 계절 (S3-C-2-3): 소식 표식의 덧줄, 손님 약속이면 ui.land.mark.guest.note.<사건> + 약속 계절(season.<id>) */
+  noteKey?: string;
+  noteSeason?: string;
   edge: boolean;
 }
 
@@ -261,7 +284,7 @@ export const STACK_FLIP_Y = 500;
  * fog를 주면 모르는 곳의 장소 이름을 "??"로 (지금 콘텐츠로는 나오지 않음, 계획 §5.1)
  */
 export function landMarks(state: GameState, newsKeys: readonly string[], fog?: Readonly<Record<Id, FogStage>>): LandMark[] {
-  const specs: { id: string; spec: MarkSpec }[] = [];
+  const specs: { id: string; spec: MarkSpec; season?: string }[] = [];
   for (const k of newsKeys) {
     const spec = NEWS_MARKS[k];
     if (spec) specs.push({ id: k, spec });
@@ -269,12 +292,15 @@ export function landMarks(state: GameState, newsKeys: readonly string[], fog?: R
   for (const c of state.caches) specs.push({ id: `cache:${c.id}`, spec: { at: c.place, icon: 'bone', tone: 'memory', label: 'ui.land.mark.cache' } });
   for (const s of state.scheduled) {
     const spec = SCHEDULED_MARKS[s.event];
-    if (spec) specs.push({ id: `guest:${s.event}`, spec });
+    // 약속 계절 (예약의 when에 계절 조건이 있을 때만 — 없으면 덧줄을 생략)
+    const season = s.when?.find((c) => c.type === 'season') as { in?: string[] } | undefined;
+    const at = season?.in?.[0];
+    if (spec) specs.push({ id: `guest:${s.event}`, spec: at ? { ...spec, note: `ui.land.mark.guest.note.${s.event}` } : spec, ...(at ? { season: `season.${at}` } : {}) });
   }
   const seen = new Set<string>();
   const perPoint = new Map<string, number>();
   const out: LandMark[] = [];
-  for (const { id, spec } of specs) {
+  for (const { id, spec, season } of specs) {
     if (seen.has(id)) continue;
     seen.add(id);
     const p = pointOf(state, spec.at);
@@ -295,6 +321,8 @@ export function landMarks(state: GameState, newsKeys: readonly string[], fog?: R
       placeKey: unknown ? 'ui.land.unknown' : placeKeyOf(state, spec.at),
       ...(unknown || river || atId.startsWith('@') || !LAND_POINTS[atId] ? {} : { aboutKey: `ui.land.about.${atId}` }),
       edge: EDGE_PLACES.has(atId),
+      ...(spec.note ? { noteKey: spec.note } : {}),
+      ...(season ? { noteSeason: season } : {}),
     });
   }
   return out;

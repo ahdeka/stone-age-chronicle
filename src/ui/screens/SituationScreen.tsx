@@ -103,7 +103,7 @@ export function SituationScreen({ def, state, send, tab: tabProp, onTab }: Props
 
   return (
     <div className={c.screen} style={layoutVars()} data-screen="command" {...(tight ? { 'data-tight': '' } : {})} {...(model && !isPolicy && open ? { 'data-event-open': '' } : {})} {...(cardsOpen ? { 'data-cards-open': '' } : {})}>
-      <LandMap state={state} season={season} def={def} marks={marks} dim={tab !== 'situation'} quiet route={isPolicy ? route : null} {...(isPolicy && pendingParty && !cardsOpen ? { party: pendingParty } : {})} bare={!!model && !isPolicy && open} />
+      <LandMap state={state} season={season} def={def} reveal marks={marks} dim={tab !== 'situation'} quiet route={isPolicy ? route : null} {...(isPolicy && pendingParty && !cardsOpen ? { party: pendingParty } : {})} bare={!!model && !isPolicy && open} />
       <TopBand def={def} state={state} mode="live" tab={{ active: tab, onPick: (id) => setTab(id as SituationTab) }} />
 
       <div className={c.left} inert={cardsOpen}>

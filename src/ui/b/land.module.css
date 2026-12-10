@@ -402,23 +402,58 @@ button.mark:focus-visible .disc {
   box-shadow: 0 0 0 3px var(--bg-deep), 0 0 0 5px var(--text);
 }
 
-/* ── 가 보지 않은 곳 (S3-C-2-2, 계획 §5.2): 장소 둘레 흐린 덩이 — 땅 전체를 덮는 덮개는 없다 ── */
+/* ── 가 보지 않은 곳 (S3-C-2-2 · 2-3, 계획 §5.2): 장소 둘레만 — 땅 전체를 덮는 덮개는 없다.
+   덮개(둘레 땅 색, 가장자리 흐림) + 숲 속이면 나무 갓 + 엷은 안개. 걷힐 때 1.5초 (LandMap FOG_REVEAL_MS) ── */
 .fog {
-  fill: #18222a;
   pointer-events: none;
 }
 
-.land[data-season='winter'] .fog {
-  fill: #6e787f;
+.fogPart {
+  transition: opacity calc(1500ms * var(--motion-scale, 1)) ease-in-out;
 }
 
-.fogPlace {
-  transition: opacity calc(800ms * var(--motion-scale, 1)) ease;
+.fogMist {
+  fill: #b9c0bd;
+}
+
+.land[data-season='winter'] .fogMist {
+  fill: #d6dcdf;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .fogPlace {
+  .fogPart {
     transition: none;
+  }
+}
+
+/* 새로 걷힌 자리의 빛 고리 (상황 화면, 걷힘과 함께 한 번 1.5초) */
+@keyframes revealRing {
+  from {
+    opacity: 0.9;
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.6);
+  }
+}
+
+.revealRing {
+  position: absolute;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 50%, transparent);
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  pointer-events: none;
+  animation: revealRing calc(1500ms * var(--motion-scale, 1)) ease-out 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .revealRing {
+    display: none;
   }
 }
 

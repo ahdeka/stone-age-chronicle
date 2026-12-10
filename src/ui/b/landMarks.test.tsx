@@ -11,6 +11,7 @@ import { LAND_ID_LIST } from '../../assets/sceneIds';
 import { landManifest } from '../../assets/manifest';
 import { LAND_PALETTES, LAND_VARS } from '../../assets/land/palette';
 import { I18nProvider } from '../i18n';
+import { createTranslator } from '../../i18n';
 import { LandMap, landStyle, svgInner } from './LandMap';
 import {
   CAMP_NEAR,
@@ -27,6 +28,8 @@ import {
   CREW_ICON_BY_CATEGORY,
   FOG_PLACES,
   FOG_SHAPES,
+  FOG_COVER,
+  FOG_CANOPY,
   campOf,
   crewIcon,
   fogStages,
@@ -327,9 +330,9 @@ describe('가 보지 않은 곳 (안개 세 단계)', () => {
       </I18nProvider>,
     );
     expect(h).not.toContain('북쪽 숲의 바위굴');
-    expect(h).not.toContain('갈대호수');
+    expect(h).not.toContain('갈대호수 쪽');
     expect(h).toContain('곰이 굴에 들었다 ??');
-    expect(h).toContain('낯선 사람들 ?? 쪽');
+    expect(h).toContain('갈대호수 사람들 ?? 쪽');
     // 표식이 가리키는 모르는 곳은 표식 글이 "??"를 대신한다 — 따로 "??" 글은 없다
     expect(h).not.toContain('data-unknown=');
     // 표식이 없으면 모르는 곳마다 "??" 글 (굴 · 갈대호수 가장자리 "?? 쪽")
@@ -342,6 +345,60 @@ describe('가 보지 않은 곳 (안개 세 단계)', () => {
     expect(plain).toContain('data-unknown="reed_lake"');
     expect(plain).toContain('?? 쪽');
     expect(plain).toContain('aria-label="가 보지 않은 곳"');
+  });
+
+  it('안개 그림 (S3-C-2-3): 모든 안개 장소에 덮는 땅색이 있고, 모르는 곳은 덮개 + 나무 그림자로 지형을 가린다', () => {
+    for (const id of Object.keys(FOG_SHAPES)) {
+      expect(FOG_COVER[id], id).toBeDefined();
+      expect(LAND_VARS, id).toContain(FOG_COVER[id]);
+    }
+    for (const id of Object.keys(FOG_CANOPY)) expect(FOG_SHAPES[id], id).toBeDefined();
+    const s = createGame(def, { seed: 'fog' });
+    const h = renderToString(
+      <I18nProvider tables={tables} globals={{ tribe: '잿빛강 사람들' }}>
+        <LandMap state={s} season="spring" def={def} />
+      </I18nProvider>,
+    );
+    // 장소마다 안개 묶음 하나 (다음 장소 묶음 앞까지)
+    const part = (id: string) => {
+      const a = h.indexOf(`data-fog-place="${id}"`);
+      const b = h.indexOf('data-fog-place=', a + 1);
+      return h.slice(a, b < 0 ? undefined : b);
+    };
+    // 처음: 굴은 모름 — 번진 땅색 덮개와 나무 그림자가 모두 불투명 1
+    expect(h).toContain('data-fog="unknown" data-fog-place="north_cave"');
+    expect(part('north_cave')).toContain('url(#land-fog-cover)');
+    expect(part('north_cave')).toContain('<circle');
+    expect(part('north_cave')).toMatch(/opacity:1/);
+    // 들어 본 곳은 옅게(불투명 1이 없음), 가 본 곳은 모두 0 (걷힘을 위해 그림은 남긴다)
+    const now = fogStages(def, s);
+    for (const id of Object.keys(FOG_SHAPES)) {
+      const st = now[id];
+      expect(h, id).toContain(`data-fog="${st}" data-fog-place="${id}"`);
+      if (st === 'heard') expect(part(id), id).not.toMatch(/opacity:1/);
+      if (st === 'visited') expect(part(id), id).not.toMatch(/opacity:(1|0\.)/);
+    }
+  });
+
+  it('손님 표식 (S3-C-2-3): "손님이 올지도 모른다" + 약속 계절이 있으면 덧줄, 없으면 생략 · 갈대호수 사람들은 "만난 적이 있다"', () => {
+    expect(ko['ui.land.mark.guest']).toBe('손님이 올지도 모른다');
+    for (const ev of Object.keys(SCHEDULED_MARKS)) {
+      expect(ko[`ui.land.mark.guest.note.${ev}`], ev).toContain('{season}');
+      expect(ko[`ui.land.mark.guest.note.${ev}`], ev).not.toMatch(/[0-9]/);
+    }
+    const s = game();
+    const withSeason: GameState = { ...s, scheduled: [{ uid: 'g1', event: 'reed_lake_autumn', from: 3, to: 9, when: [{ type: 'season', in: ['autumn'] }] }] };
+    const [g] = landMarks(withSeason, []);
+    expect(g!.label).toBe('ui.land.mark.guest');
+    expect(g!.noteKey).toBe('ui.land.mark.guest.note.reed_lake_autumn');
+    expect(g!.noteSeason).toBe('season.autumn');
+    const tr = createTranslator(tables);
+    expect(tr.t(g!.noteKey!, { season: tr.t(g!.noteSeason!) })).toBe('갈대호수 사람들이 가을에 가죽을 바꾸러 오겠다고 했다');
+    const [n] = landMarks({ ...s, scheduled: [{ uid: 'g2', event: 'reed_lake_return', from: 3, to: 9 }] }, []);
+    expect(n!.noteKey).toBeUndefined();
+    const [known] = landMarks(s, ['news.reed_lake.known']);
+    expect(tr.t(known!.label)).toBe('갈대호수 사람들');
+    expect(tr.t(known!.noteKey!)).toBe('만난 적이 있다');
   });
 
   it('장소 한 줄 설명: 땅 위 장소마다 있고 숫자가 없다, 모르는 곳 · 강 표식에는 붙지 않는다', () => {

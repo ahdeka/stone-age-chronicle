@@ -17,7 +17,7 @@ import { TopBand } from '../b/TopBand';
 import { LandMap, type PartyMark } from '../b/LandMap';
 import { crewIcon, planRoute } from '../b/landMarks';
 import { LAYOUT, progressVars } from '../b/layout';
-import { Panel } from '../b/parts';
+import { BigButton, Panel } from '../b/parts';
 import { reportEvent, StageStrip, stripCrop, type StripSlot } from '../b/StageStrip';
 import { devFill, devStage, fillText } from '../dev/stage';
 import { autoAdvanceDue, canPause, progressAction } from '../flow';
@@ -264,10 +264,15 @@ export function ProgressView({ def, state, index, onNext, send, paused = false, 
           </button>
         );
       case 'result':
+        // 턴 끝 (S3-C-2-3, 후기 "결과 보기 버튼이 작고 턴이 끝났다는 표시가 없다"): 끝 한 줄 + 상황 화면과 같은 큰 버튼, 서서히 나타남.
+        // 화면 구조는 C-4(진행 화면 정리)에서 다시 정한다
         return (
-          <button type="button" className={`${p.btn} ${p.btnMain}`} onClick={act} autoFocus>
-            {tr.t('ui.progress.result')}
-          </button>
+          <div className={p.end} data-progress-end="">
+            <p className={p.endLine} role="status">
+              {tr.t(seasonTurn ? 'ui.progress.end.season' : 'ui.progress.end.month')}
+            </p>
+            <BigButton title={tr.t('ui.progress.result')} onClick={act} autoFocus icon="flame" data-progress-result="" />
+          </div>
         );
       case 'nextPhase':
         return (
