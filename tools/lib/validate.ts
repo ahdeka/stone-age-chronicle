@@ -2,7 +2,7 @@
 // 오류: 없는 id 참조, 중복 id, 없는 문자열, 고를 수 없는 구조 / 경고: 공짜 선택지, 문장 길이, 변형 부족, 도달 불가
 
 import type { BondRef, ChapterDefinition, Condition, Effect, EventDef, Id, Narrative, PolicyStep, PolicyTemplate, SceneSpec, TechCellDef } from '../../src/engine';
-import { GOAL_TESTS, PHASES } from '../../src/engine';
+import { GOAL_TESTS, PHASES, seasonsAllowed } from '../../src/engine';
 
 /** 이웃과의 사이 (NeighborStanding) */
 const STANDINGS = new Set(['none', 'trade', 'debt', 'adopted', 'ally', 'vassal', 'subject', 'enemy']);
@@ -18,6 +18,23 @@ export function unusedBondTags(def: ChapterDefinition): { id: string; note: stri
 /** 이웃 사건이 아직 없는 이웃 (later 표시, S2-e: 너울 일행 = S4b). 검증기의 오류 · 경고가 아니라 정보 목록이다 */
 export function laterNeighbors(def: ChapterDefinition): { id: string; note: string }[] {
   return def.neighbors.filter((n) => n.later).map((n) => ({ id: n.id, note: n.later! }));
+}
+
+/** once 사건을 두 곳 이상에서 예약한다 (S2-e §2.5: 엔진이 이미 일어났거나 기다리는 같은 사건은 다시 넣지 않는다). 정보 목록 */
+export function onceScheduledMany(def: ChapterDefinition): { id: string; count: number }[] {
+  const count: Record<string, number> = {};
+  const walk = (x: unknown): void => {
+    if (Array.isArray(x)) for (const v of x) walk(v);
+    else if (x && typeof x === 'object') {
+      const r = x as Record<string, unknown>;
+      if (r['type'] === 'schedule' && typeof r['event'] === 'string') count[r['event']] = (count[r['event']] ?? 0) + 1;
+      for (const v of Object.values(r)) walk(v);
+    }
+  };
+  walk([def.content.policies, def.content.events, def.arcs]);
+  return Object.entries(count)
+    .filter(([id, n]) => n > 1 && def.content.events.find((e) => e.id === id)?.once)
+    .map(([id, n]) => ({ id, count: n }));
 }
 
 /** 확장 ③에 닿는 사이 (DESIGN.md §C5.1) */
@@ -335,6 +352,8 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
         need('event', e.event, where);
         scheduledEvents.add(e.event);
         conds(e.when, where);
+        // 계절 · 달 조건이 장 달력에서 한 번도 맞을 수 없으면 손님이 오지 않는다 (S2-e §2.5)
+        if (seasonsAllowed(def, e.when).size === 0) err(where, `예약 조건의 계절 · 달이 장 달력에서 한 번도 맞지 않는다: ${e.event}`);
         return;
       case 'flag':
         if (e.set) flagsSet.add(e.id);
@@ -998,17 +1017,6 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
   return issues;
 }
 
-/** 조건 목록이 허락하는 철 (최상위 'season' · 'monthOfYear' 조건만 본다, 없으면 모든 철) */
-function seasonsAllowed(def: ChapterDefinition, cs: readonly Condition[] | undefined): Set<Id> {
-  let out = new Set<Id>(def.seasons);
-  for (const c of cs ?? []) {
-    let s: Set<Id> | undefined;
-    if (c.type === 'season') s = new Set(c.in);
-    if (c.type === 'monthOfYear') s = new Set(def.calendar.months.filter((m) => c.in.includes(m.id)).map((m) => m.season));
-    if (s) out = new Set([...out].filter((x) => s!.has(x)));
-  }
-  return out;
-}
 
 /**
  * 전략 · 지식 · 시설 · 발전 칸이 올리는 수확 스탯(yield.<수확>) 중, 걸릴 수 있는 철 모두에서 어느 장소의 수확표에도

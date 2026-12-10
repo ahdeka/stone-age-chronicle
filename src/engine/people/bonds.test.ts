@@ -36,6 +36,21 @@ describe('셈', () => {
     expect(itemScore(seat('seed'), { branch: 'home' })).toBe(1);
   });
 
+  it('교역 · 불가의 긴 밤 태그 (S2-e): 갈대호수 찾아가기의 몫은 전략 id에서 태그로 옮겨도 같고, 크게 피우면 케른 +1 · 로칸 −1', () => {
+    // 옮기기 전: 로칸 싫어함 · 아샤 · 모라 좋아함 (전략 id reed_lake_visit), 케른 0
+    for (const hint of ['sure', 'risky'] as const) {
+      const it = policyItem(ch1, 'reed_lake_visit', hint);
+      expect(it.tags).toEqual(['trade']);
+      const want = { elder: hint === 'risky' ? -1 : 0, hunt_leader: -1, seed: 1, artisan: 1 };
+      expect(Object.fromEntries(ch1.seats.map((x) => [x.id, itemScore(x, it)]))).toEqual(want);
+    }
+    const fire = { tags: ['hearth'], hint: 'sure' as const };
+    expect(Object.fromEntries(ch1.seats.map((x) => [x.id, itemScore(x, fire)]))).toEqual({ elder: 1, hunt_leader: -1, seed: 0, artisan: 0 });
+    // 혼인 (e-2에서 쓰는 곳): 케른 · 아샤 +1, 로칸 −1
+    const kin = { tags: ['kin'] };
+    expect(Object.fromEntries(ch1.seats.map((x) => [x.id, itemScore(x, kin)]))).toEqual({ elder: 1, hunt_leader: -1, seed: 1, artisan: 0 });
+  });
+
   it('전략을 고르면 자리마다 셈이 쌓인다 (식량 · 마을 일 각 한 항목)', () => {
     const s = pick(ch1, springGame('bond-count'), 'river_gather');
     // 턴 셈(정산 전) 또는 창 셈(정산 뒤, 1년차는 부호)

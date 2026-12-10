@@ -74,7 +74,7 @@ describe('애도 (월초 사건)', () => {
     expect(t.params['actor_dead']).toBeDefined();
   });
 
-  it('여럿이면 "외 n명" 본문, 장례는 결속 +6과 장작 20kg, 미루면 결속이 그대로', () => {
+  it('여럿이면 "외 n명" 본문, 장례는 결속 +6과 장작 50kg(S2-e §5.2), 미루면 결속이 그대로', () => {
     const s = afterDeaths(3);
     const d = s.work.decision!;
     const t = eventText(ch1, s, findEvent(ch1, 'mourning'), d.kind === 'event' ? d.actors : {});
@@ -83,7 +83,7 @@ describe('애도 (월초 사건)', () => {
     s.cohesion = 30;
     const rite = run(ch1, s, { type: 'chooseOption', uid: d.uid, optionId: 'rite' });
     expect(rite.cohesion).toBe(36);
-    expect(rite.stores.firewood).toBeCloseTo(s.stores.firewood - 20);
+    expect(rite.stores.firewood).toBeCloseTo(s.stores.firewood - 50);
     const work = run(ch1, s, { type: 'chooseOption', uid: d.uid, optionId: 'work_on' });
     expect(work.cohesion).toBe(30);
   });

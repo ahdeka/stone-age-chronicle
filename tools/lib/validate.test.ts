@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { chapters, commonStrings } from '../../src/data/registry';
 import { ch1, tweakDef } from '../../src/test/fixtures';
 import { SCENE_IDS } from '../../src/assets/sceneIds';
-import { deadYieldMods, laterNeighbors, neighborIssues, notationIssues, seasonWordIssues, SYMBOL_LEVEL, symbolIssues, uncoveredSeasons, validate } from './validate';
+import { deadYieldMods, laterNeighbors, neighborIssues, notationIssues, retiredNameIssues, seasonWordIssues, SYMBOL_LEVEL, symbolIssues, uncoveredSeasons, validate } from './validate';
 
 const strings = { ...commonStrings.ko, ...chapters['ch1']!.strings.ko };
 const msgs = (def: Parameters<typeof validate>[0], s = strings) => validate(def, s).map((i) => `${i.level}:${i.where}:${i.msg}`);
@@ -274,5 +274,15 @@ describe('이웃: 다시 찾아오는 길 (S2-e 결정 5, s2-e.md §2.6)', () =>
     expect(neighborIssues(noMeet).find((i) => i.where === 'neighbor.reed_lake')!.msg).toContain('만나지 않은 때');
     const noId = tweakDef((d) => d.content.events.push({ ...meet, neighbor: undefined }));
     expect(neighborIssues(noId).some((i) => i.level === 'error' && i.where === 'event.t_meet')).toBe(true);
+  });
+});
+
+describe('옛 이름 낱말 검사 (S2-e §5.3)', () => {
+  it('갈대 · 왜가리는 자연물 낱말로 쓴다 (조사가 붙어도 오류 아님), 다른 옛 이름 낱말은 그대로 오류', () => {
+    const naming = ch1.naming!;
+    expect(naming.retiredWords).not.toContain('갈대');
+    expect(naming.retiredWords).not.toContain('왜가리');
+    expect(retiredNameIssues('nar.x.1', '갈대가 바람에 눕고 왜가리는 물가에 섰다.', naming)).toEqual([]);
+    expect(retiredNameIssues('nar.x.2', '바위가 창을 들었다.', naming).map((i) => i.level)).toEqual(['error']);
   });
 });

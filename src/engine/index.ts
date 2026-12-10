@@ -5,6 +5,7 @@ export { createGame, cleanTribeName, TRIBE_NAME_MAX, type NewGameOptions } from 
 export { reduce, applyCommand } from './core/reduce';
 export { monthDef, monthIndex, season, findEvent, findPolicy, findPlace, phaseNo, calendarDate } from './core/lookup';
 export type { CalendarDate } from './core/lookup';
+export { seasonsAllowed, scheduleEnd } from './core/calendar';
 export { evaluate, allTrue, failedConditions, foodDays, firewoodDays, workers, matchPerson } from './conditions/evaluate';
 export { getStat, stat, firewoodPerDay, type StatValue } from './stats/stats';
 export { ageYears, band, living, present, isPresent, departedPeople, population, countBand, dailyFoodTotal, laborUnits } from './people/people';

@@ -338,6 +338,7 @@ export const ch1Policies: PolicyTemplate[] = [
     id: 'reed_lake_visit',
     slot: 'village',
     category: 'trade',
+    tags: ['trade'],
     appearsWhen: [{ type: 'neighbor', id: 'reed_lake', met: true }, warm, { type: 'goods', id: 'hide', min: 3 }],
     priority: 33,
     cooldown: 3,

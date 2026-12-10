@@ -24,6 +24,9 @@ export const ch1Seats: SeatDef[] = [
       { tag: 'mourn' },
       { tag: 'share' },
       { tag: 'adopt' },
+      // 혼인 · 핏줄 섞기 · 불가의 긴 밤 (S2-e)
+      { tag: 'kin' },
+      { tag: 'hearth' },
       // [안] 버티기(신중) · 조언 대사가 근거인 것(고기 말리기 · 굴 다지기)
       { category: 'hold' },
       { policy: 'drying_racks' },
@@ -67,7 +70,12 @@ export const ch1Seats: SeatDef[] = [
       { tag: 'teach' },
       { tag: 'sow' },
       { tag: 'break_promise' },
-      { policy: 'reed_lake_visit' },
+      // 교역 · 혼인 (S2-e §3: 전략 id에서 태그 · 범주로 옮김)
+      { tag: 'trade' },
+      { category: 'trade' },
+      { tag: 'kin' },
+      // 불을 크게 피우기 ("장작은 겨울에 쓸 몫", S2-e §5.1)
+      { tag: 'hearth' },
       // [안] 가만히 버티기 (약해 보이는 것)
       { category: 'hold' },
     ],
@@ -91,7 +99,10 @@ export const ch1Seats: SeatDef[] = [
       { tag: 'care' },
       { tag: 'share' },
       { tag: 'adopt' },
-      { policy: 'reed_lake_visit' },
+      // 교역 · 혼인 (S2-e §3: 전략 id에서 태그 · 범주로 옮김)
+      { tag: 'trade' },
+      { category: 'trade' },
+      { tag: 'kin' },
       // [안] 머무르기 = 집 연구 · 조언 대사가 근거인 것(물가)
       { branch: 'home' },
       { policy: 'fish_run_weirs' },
@@ -124,7 +135,9 @@ export const ch1Seats: SeatDef[] = [
       { category: 'craft' },
       { tag: 'learn' },
       { tag: 'invent' },
-      { policy: 'reed_lake_visit' },
+      // 교역 (S2-e §3: 전략 id에서 태그 · 범주로 옮김)
+      { tag: 'trade' },
+      { category: 'trade' },
       // [안] 조언 대사가 근거인 것 (올가미 · 얼음 낚시 · 말림 틀)
       { policy: 'snare_hunt' },
       { policy: 'ice_hole_fishing' },
@@ -164,6 +177,9 @@ export const ch1BondTags: { id: string; note: string }[] = [
   { id: 'adopt', note: '떠돌이 받아들이기 (너울 일행, S2-e)' },
   { id: 'eat_seed', note: '배급 위기에 씨앗까지 먹기 (S4)' },
   { id: 'taboo', note: '금기라며 새것을 막기 (S4)' },
+  { id: 'trade', note: '이웃과 교역 (갈대호수, S2-e)' },
+  { id: 'kin', note: '혼인 · 핏줄 섞기 (갈대호수, S2-e)' },
+  { id: 'hearth', note: '불을 크게 피우기 · 장작을 모임에 쓰기 (불가의 긴 밤, S2-e)' },
 ];
 
 /** 이웃 셋 (DESIGN.md §C7): 갈대호수(강 아래, 같은 말) · 늪가(북동쪽 늪, 다른 말) · 너울 일행(남쪽 떠돌이) */

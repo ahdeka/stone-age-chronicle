@@ -1275,12 +1275,12 @@ export const ch1Events: EventDef[] = [
     ],
     options: [
       {
-        // 장례: 장작 약 20kg + 이번 달 마을 일손 조금 (한 순의 3할쯤), 결속 +3 (둘 이상이면 +6)
+        // 장례: 장작 50kg(S2-e §5.2, 시험값 — S5) + 이번 달 마을 일손 조금 (한 순의 3할쯤), 결속 +3 (둘 이상이면 +6)
         id: 'rite', tags: ['mourn'],
         hint: 'sure',
         narrative: 'mourning_rite',
         effects: [
-          { type: 'firewood', kg: -20 },
+          { type: 'firewood', kg: -50 },
           { type: 'modifier', mod: { stat: 'village.labor', op: 'mul', value: 0.9 }, months: 1 },
           // 평소값까지만 (S1-e 검증기: 결속을 올리는 선택지는 상한이나 쿨다운이 있어야 한다)
           { type: 'cohesion', delta: 3, upTo: 'normal' },

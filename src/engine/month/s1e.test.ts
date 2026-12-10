@@ -47,6 +47,16 @@ describe('S1-e 불가의 긴 밤', () => {
     expect(s.cohesion).toBe(NORMAL - 3);
   });
 
+  it('"장작을 아낀다": 결속 −1, 깃발 없음 (S2-e §5.1 — 공짜 선택지가 아니다)', () => {
+    const save = findEvent(ch1, 'season_fireside').options.find((o) => o.id === 'save_wood')!;
+    expect(save.effects).toEqual([{ type: 'cohesion', delta: -1 }]);
+    const s = springGame('s1e-save-wood');
+    const before = s.cohesion;
+    applyEffects(runCtx(ch1, s), save.effects);
+    expect(s.cohesion).toBe(before - 1);
+    expect(s.flags['opportunity.fireside_skipped']).toBeUndefined();
+  });
+
   it('같은 사건은 계절 턴 4턴(1년)에 한 번', () => {
     expect(findEvent(ch1, 'season_fireside').cooldown).toBe(4);
     for (const seed of ['s1e-cd-1', 's1e-cd-2']) {

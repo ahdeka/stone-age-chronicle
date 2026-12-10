@@ -15,7 +15,8 @@ import type {
   WhoRef,
 } from '../types';
 import { allTrue, matchPerson, type Actors } from '../conditions/evaluate';
-import { findAilment, findAnimal, findNarrative, nextUid, phaseNo } from '../core/lookup';
+import { findAilment, findAnimal, findEvent, findNarrative, nextUid, phaseNo } from '../core/lookup';
+import { scheduleEnd } from '../core/calendar';
 import { present, sortForCrew, isPresent } from '../people/people';
 import { distinguish, personLabel, pushPeopleLine } from '../people/names';
 import { nextFloat, nextInt, weightedIndex } from '../rng/rng';
@@ -447,8 +448,13 @@ export function applyEffect(ctx: RunCtx, e: Effect): void {
       return;
     }
     case 'schedule': {
+      // 이미 일어난 once 사건 · 이미 기다리는 같은 사건은 다시 예약하지 않는다 (S2-e §2.5 ②)
+      if (findEvent(def, e.event).once && state.usedOnce.includes(e.event)) return;
+      if (state.scheduled.some((x) => x.event === e.event)) return;
       const from = state.month + e.after;
-      state.scheduled.push({ uid: nextUid(state, 's'), event: e.event, from, to: from + (e.window ?? 0), ...(e.when ? { when: e.when } : {}) });
+      // 계절 · 달 조건이 있으면 기한 안에 그 계절이 반드시 든다 (§2.5 ①)
+      const to = scheduleEnd(def, state, from, e.window ?? 0, e.when);
+      state.scheduled.push({ uid: nextUid(state, 's'), event: e.event, from, to, ...(e.when ? { when: e.when } : {}) });
       state.work.notable = true;
       return;
     }

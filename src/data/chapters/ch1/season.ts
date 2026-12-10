@@ -77,8 +77,9 @@ export const ch1SeasonEvents: EventDef[] = [
     ],
     options: [
       {
-        // 불을 크게 피우고 이야기를 나눈다: 장작을 쓰고 결속이 오른다
+        // 불을 크게 피우고 이야기를 나눈다: 장작을 쓰고 결속이 오른다. 태그 hearth (케른 좋아함 · 로칸 싫어함, S2-e §5.1)
         id: 'big_fire',
+        tags: ['hearth'],
         hint: 'sure',
         narrative: 'season_fireside_fire',
         effects: [
@@ -89,11 +90,11 @@ export const ch1SeasonEvents: EventDef[] = [
         costVariants: [{ when: [{ type: 'cohesion', min: ch1Balance.ration.recoverCohesion.upTo }], key: 'event.season_fireside.opt.big_fire.cost.full' }],
       },
       {
-        // 불을 아낀다: 대가는 없지만 결속도 오르지 않는다 (기회비용)
+        // 불을 아낀다: 장작은 남지만 결속 −1 (S2-e §5.1, 공짜 선택지 고침)
         id: 'save_wood',
         hint: 'sure',
         narrative: 'season_fireside_quiet',
-        effects: [{ type: 'flag', id: 'opportunity.fireside_skipped', set: true }],
+        effects: [{ type: 'cohesion', delta: -1 }],
       },
     ],
   },
@@ -122,10 +123,10 @@ export const ch1SeasonKo: Record<string, string> = {
   'event.season_fireside.say.kern': '불이 크면 이야기도 길어집니다. 한 밤쯤은 괜찮습니다.',
   'event.season_fireside.say.rokan': '장작은 겨울에 쓸 몫입니다. 지금 태울 것이 아닙니다.',
   'event.season_fireside.opt.big_fire': '불을 크게 피운다',
-  'event.season_fireside.opt.big_fire.cost': '장작 40kg · 결속이 조금 오름 (평소만큼까지)',
-  'event.season_fireside.opt.big_fire.cost.full': '장작 40kg · 결속이 이미 평소만큼이라 더 오르지 않음',
+  'event.season_fireside.opt.big_fire.cost': '장작 40kg · 결속이 조금 오름 (평소만큼까지) · 케른이 반김 · 로칸이 서운해함',
+  'event.season_fireside.opt.big_fire.cost.full': '장작 40kg · 결속은 더 오르지 않음 · 케른이 반김 · 로칸이 서운해함',
   'event.season_fireside.opt.save_wood': '장작을 아낀다',
-  'event.season_fireside.opt.save_wood.cost': '대가 없음 · 결속이 오르지 않음',
+  'event.season_fireside.opt.save_wood.cost': '장작을 남김 · 결속 −1',
   'nar.season_fireside_fire.1': '불길이 높이 올랐다. 노인들이 늦도록 옛이야기를 했고 아이들은 불가에서 잠들었다.',
   'nar.season_fireside_quiet.1': '불은 작게 남았다. 사람들은 일찍 천막으로 들어갔다.',
 };
