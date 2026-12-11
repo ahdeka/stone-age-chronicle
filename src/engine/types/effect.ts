@@ -30,6 +30,10 @@ export type LineParam = string | number;
 export type Effect =
   /** haul: 원정지의 짐으로 들어간다 (운반 한계를 거친다) */
   | { type: 'food'; kind: Id; kg: Amount; haul?: boolean }
+  /** 마을 식량을 잃는다 (모든 묶음에서 같은 비율). 이웃에게 나눠 주기 · 약탈 (S2-e-3 늪가).
+   *  keepDays가 없으면 식량 전체의 share. 있으면 keepDays일치를 넘는 몫의 share, 다만 적어도 minDays일치(가진 만큼까지).
+   *  잃은 kg은 문장 변수 $lost에 */
+  | { type: 'foodLoss'; share: number; keepDays?: number; minDays?: number }
   /** 짐승을 잡는다. 고기는 짐으로, 부산물은 마을로. $caught, $meat를 채운다 */
   | { type: 'catch'; animal: Id; count: Amount }
   | { type: 'firewood'; kg: Amount }

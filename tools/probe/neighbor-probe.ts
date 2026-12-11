@@ -4,10 +4,13 @@
 // 보는 것: 확장 ① · ② · ③ 도달률과 켜진 게임 달 p50, ③ 길, 갈대호수 사건 판당 횟수(사건마다), 교역 마을 일 선택(판 비율 · 판당 턴),
 // 혼인 받음 · 미룸, 모라 데리러 감 · 둠, 밀어 낸 줄기, 결말(분열 · 신석기),
 // 로칸 북쪽 줄기 열림 · 판 끝 사냥 자리 등 돌림 — "교역 · 혼인을 고른 판"과 아닌 판으로 나눠서.
+// 늪가 (S2-e-3): 사건 판당 횟수 · 요구에서 고른 것과 판정 등급 · 복수 · 참음 · 싸움 죽음 · 끝 사이, 큰 위기 판당(약탈 포함).
 import { writeFileSync } from 'node:fs';
 import { chapters } from '../../src/data/registry';
 import { playGame } from '../lib/sim';
 import type { GameState } from '../../src/engine';
+import { EVENT_WEIGHT } from '../../src/ui/b/eventWeight';
+import { marshDemandWhen, marshShareEffect } from '../../src/data/chapters/ch1/neighbors';
 
 const base = chapters['ch1']!.definition;
 const args = process.argv.slice(2);
@@ -27,6 +30,27 @@ if (drops.length > 0) {
     if (side !== 'dislike') { const before = seat.likes!.length; seat.likes = seat.likes!.filter((x) => !hit(x as Record<string, unknown>)); n += before - seat.likes.length; }
     if (n === 0) throw new Error('drop: 로칸에게서 ' + d + ' 항목을 찾지 못함');
   }
+}
+// --no-marsh: 늪가 사건 · 장면을 뺀 정의로 (S2-e-3 비교) / --marsh-share=비율: 요구 '나눈다'의 식량 비율을 바꾼 정의로
+if (args.includes('--no-marsh')) {
+  def.content.events = def.content.events.filter((e) => e.neighbor !== 'marsh_folk');
+  def.arcs = def.arcs.filter((a) => a.id !== 'marsh_joining');
+}
+const shareArg = args.find((x) => x.startsWith('--marsh-share='));
+if (shareArg) {
+  const o = def.content.events.find((e) => e.id === 'marsh_demand')!.options.find((x) => x.id === 'share')!;
+  o.effects = o.effects.map((e) => (e.type === 'foodLoss' ? { ...e, share: Number(shareArg.split('=')[1]) } : e));
+}
+// --marsh-k=K: 나눔의 최소 몫 K일치 / --marsh-noov=summer|autumn: 넘침 없는 요구가 3년차 여름(28달 · 여름~겨울)부터 · 3년차 가을(31달 · 가을 · 겨울)부터
+const kArg = args.find((x) => x.startsWith('--marsh-k='));
+const noovArg = args.find((x) => x.startsWith('--marsh-noov='));
+if (kArg || noovArg) {
+  const ev = def.content.events.find((e) => e.id === 'marsh_demand')!;
+  if (kArg) {
+    const o = ev.options.find((x) => x.id === 'share')!;
+    o.effects = o.effects.map((e) => (e.type === 'foodLoss' ? marshShareEffect(Number(kArg.split('=')[1])) : e));
+  }
+  if (noovArg) ev.when = noovArg.endsWith('autumn') ? marshDemandWhen(31, ['autumn', 'winter']) : marshDemandWhen(28, ['summer', 'autumn', 'winter']);
 }
 const strategy = (pos[0] ?? 'sure') as 'sure' | 'random';
 const games = Number(pos[1] ?? 100);
@@ -56,6 +80,9 @@ interface G {
   huntTurned: boolean;
   huntTrust: boolean;
   standing: string;
+  marsh: { demand: string | null; demandTier: string | null; raids: string[]; raidTiers: string[]; sister: string[]; standing: string; fightDeaths: number; at: number | null; ov: boolean | null; sharedKg: number | null };
+  crisis: number;
+  crisisRaid: number;
 }
 
 const out: G[] = [];
@@ -63,9 +90,27 @@ const t0 = Date.now();
 for (let i = 0; i < games; i++) {
   let last: GameState | undefined;
   let postponed = 0;
+  const marsh: G['marsh'] = { demand: null, demandTier: null, raids: [], raidTiers: [], sister: [], standing: 'none', fightDeaths: 0, at: null, ov: null, sharedKg: null };
+  let lastOverflow = false;
+  let crisis = 0;
+  let crisisRaid = 0;
   const rec = playGame(def, `${prefix}-${i}`, strategy, turns, undefined, undefined, (s) => {
     last = s;
     if (s.work.events.includes('reed_lake_marriage') && s.neighbors['reed_lake']?.stage === 'postponed') postponed++;
+    for (const e of s.work.events) if (EVENT_WEIGHT[e] === 'crisis') { crisis++; if (e === 'marsh_raid') crisisRaid++; }
+    if (s.work.events.includes('marsh_demand')) marsh.ov = lastOverflow;
+    lastOverflow = s.neighborVisit.overflow;
+    for (const r of s.work.reports) for (const l of r.lines) {
+      if (l.key === 'event.marsh_demand.res.share') marsh.sharedKg = Number(l.params?.['kg'] ?? 0);
+      if (l.key === 'event.marsh_demand.res.share_none') marsh.sharedKg = 0;
+      const k = l.key === 'line.chose' ? (l.params?.['option'] as { key?: string } | undefined)?.key : undefined;
+      if (!k?.startsWith('event.marsh_')) continue;
+      const [, ev, , opt] = k.split('.');
+      const tier = r.tier ?? '-';
+      if (ev === 'marsh_demand') { marsh.demand = opt!; marsh.demandTier = ['confront', 'fence'].includes(opt!) ? tier : null; marsh.at = s.month; }
+      if (ev === 'marsh_raid') { marsh.raids.push(opt!); if (opt === 'avenge') marsh.raidTiers.push(tier); }
+      if (ev === 'marsh_sister') marsh.sister.push(opt!);
+    }
   });
   const s = last!;
   const ex = s.goals?.['expansion'];
@@ -88,6 +133,9 @@ for (let i = 0; i < games; i++) {
     huntTurned: rec.bonds.end['hunt_leader'] === 'turned',
     huntTrust: rec.bonds.end['hunt_leader'] === 'trust',
     standing: s.neighbors['reed_lake']?.standing ?? 'none',
+    marsh: { ...marsh, standing: s.neighbors['marsh_folk']?.standing ?? 'none', fightDeaths: Object.values(s.people).filter((p) => !p.alive && p.cause === 'fight').length },
+    crisis,
+    crisisRaid,
   });
 }
 
@@ -133,3 +181,21 @@ split('전체', out);
 split('교역 · 혼인 판', out.filter((g) => g.barterTurns > 0 || g.married));
 split('아닌 판', out.filter((g) => !(g.barterTurns > 0 || g.married)));
 if (perGame) writeFileSync(perGame, JSON.stringify(out.map((g) => ({ seed: g.seed, north: g.northAt, hunt: g.huntEnd, barter: g.barterTurns, wedAt: g.exAt[2], ending: g.ending })), null, 0));
+
+// ── 늪가 (S2-e-3) ──
+const cnt = (xs: (string | null)[]) => xs.reduce<Record<string, number>>((a, k) => (k === null ? a : ((a[k] = (a[k] ?? 0) + 1), a)), {});
+console.log('\n늪가 (S2-e-3):');
+for (const e of ['marsh_demand', 'marsh_sister', 'marsh_raid']) {
+  const per = out.map((g) => (e === 'marsh_demand' ? (g.marsh.demand ? 1 : 0) : e === 'marsh_sister' ? g.marsh.sister.length : g.marsh.raids.length));
+  console.log(`  ${e.padEnd(14)} 판당 ${(per.reduce((a, b) => a + b, 0) / n).toFixed(2)} (열린 판 ${pct(per.filter((x) => x > 0).length, n)})`);
+}
+const met = out.filter((g) => g.marsh.demand);
+console.log(`  요구에서 고른 것 (요구가 열린 판 ${met.length}):`, cnt(met.map((g) => g.marsh.demand)), '· 요구가 열린 달 p50', p50(met.map((g) => g.marsh.at!)));
+const sk = met.map((g) => g.marsh.sharedKg).filter((x): x is number => x !== null).sort((a, b) => a - b);
+console.log(`  요구가 넘침으로 열린 판 ${met.filter((g) => g.marsh.ov).length} · 넘침 없이 ${met.filter((g) => g.marsh.ov === false).length} · 나눈 양 p50 ${sk.length ? sk[Math.floor((sk.length - 1) / 2)] + 'kg' : '-'} (p10 ${sk.length ? sk[Math.floor(0.1 * (sk.length - 1))] : '-'} · p90 ${sk.length ? sk[Math.floor(0.9 * (sk.length - 1))] : '-'})`);
+console.log('  맞선다 등급:', cnt(met.filter((g) => g.marsh.demand === 'confront').map((g) => g.marsh.demandTier)), '· 울타리 등급:', cnt(met.filter((g) => g.marsh.demand === 'fence').map((g) => g.marsh.demandTier)));
+console.log('  누이에서 고른 것:', cnt(out.flatMap((g) => g.marsh.sister)), '· 약탈에서 고른 것:', cnt(out.flatMap((g) => g.marsh.raids)), '· 복수 등급:', cnt(out.flatMap((g) => g.marsh.raidTiers)));
+console.log('  끝 사이:', cnt(out.map((g) => g.marsh.standing)), `· 싸움 죽음 판당 ${(out.reduce((a, g) => a + g.marsh.fightDeaths, 0) / n).toFixed(2)} (죽음이 난 판 ${pct(out.filter((g) => g.marsh.fightDeaths > 0).length, n)})`);
+console.log(`큰 위기 판당 ${(out.reduce((a, g) => a + g.crisis, 0) / n).toFixed(2)} (늪가 약탈 ${(out.reduce((a, g) => a + g.crisisRaid, 0) / n).toFixed(2)}) · 큰 위기가 한 번 이상인 판 ${pct(out.filter((g) => g.crisis > 0).length, n)}`);
+const ex3 = out.filter((g) => g.exAt[2] !== null);
+for (const p of [...new Set(ex3.map((g) => g.path))]) console.log(`  ③ 길 ${p}: ${ex3.filter((g) => g.path === p).length}판 · 켜진 달 p50 ${p50(ex3.filter((g) => g.path === p).map((g) => g.exAt[2]!))}`);

@@ -17,7 +17,7 @@ import type {
 import { allTrue, matchPerson, type Actors } from '../conditions/evaluate';
 import { findAilment, findAnimal, findEvent, findNarrative, nextUid, phaseNo } from '../core/lookup';
 import { scheduleEnd } from '../core/calendar';
-import { present, sortForCrew, isPresent } from '../people/people';
+import { dailyFoodTotal, present, sortForCrew, isPresent } from '../people/people';
 import { distinguish, personLabel, pushPeopleLine } from '../people/names';
 import { nextFloat, nextInt, weightedIndex } from '../rng/rng';
 import { addLot } from '../stores/food';
@@ -421,6 +421,29 @@ export function applyEffect(ctx: RunCtx, e: Effect): void {
       }
       state.caches = state.caches.filter((c) => c.lots.length > 0);
       state.work.notable = true;
+      return;
+    }
+    case 'foodLoss': {
+      // 모든 묶음에서 같은 비율을 덜어 낸다 (S2-e-3: 늪가에 반을 나눠 줌 · 약탈)
+      // keepDays: 그 일치를 넘는 몫의 share만 (넘친 몫), minDays: 그래도 적어도 이만큼 (S2-e-3 늪가 나눔 결정)
+      const total = state.stores.food.reduce((a, l) => a + l.kg, 0);
+      const share = Math.min(1, Math.max(0, e.share));
+      let want = total * share;
+      if (e.keepDays !== undefined) {
+        const per = dailyFoodTotal(def, state);
+        want = Math.max(0, total - e.keepDays * per) * share;
+        want = Math.max(want, (e.minDays ?? 0) * per);
+      }
+      const frac = total > 0 ? Math.min(1, want / total) : 0;
+      let lost = 0;
+      for (const lot of state.stores.food) {
+        const take = lot.kg * frac;
+        lot.kg -= take;
+        lost += take;
+      }
+      state.stores.food = state.stores.food.filter((l) => l.kg > 1e-6);
+      state.work.vars['lost'] = (state.work.vars['lost'] ?? 0) + lost;
+      ledger(state, 'food', -lost, ctx.source);
       return;
     }
     case 'preserve': {

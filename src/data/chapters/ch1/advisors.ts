@@ -27,6 +27,8 @@ export const ch1Seats: SeatDef[] = [
       // 혼인 · 핏줄 섞기 · 불가의 긴 밤 (S2-e)
       { tag: 'kin' },
       { tag: 'hearth' },
+      // 울타리 안에서 버티기 (늪가 요구, S2-e-3) — 판정이 '결과를 알 수 없다'라 싫어함과 맞서 셈 0
+      { tag: 'hold' },
       // [안] 버티기(신중) · 조언 대사가 근거인 것(고기 말리기 · 굴 다지기)
       { category: 'hold' },
       { policy: 'drying_racks' },
@@ -77,8 +79,9 @@ export const ch1Seats: SeatDef[] = [
       { category: 'trade' },
       // 불을 크게 피우기 ("장작은 겨울에 쓸 몫", S2-e §5.1)
       { tag: 'hearth' },
-      // [안] 가만히 버티기 (약해 보이는 것)
+      // [안] 가만히 버티기 (약해 보이는 것) · 울타리 안에서 버티기 (늪가 요구, S2-e-3)
       { category: 'hold' },
+      { tag: 'hold' },
     ],
   },
   {
@@ -183,6 +186,7 @@ export const ch1BondTags: { id: string; note: string }[] = [
   { id: 'trade', note: '이웃과 교역 (갈대호수, S2-e)' },
   { id: 'kin', note: '혼인 · 핏줄 섞기 (갈대호수, S2-e)' },
   { id: 'hearth', note: '불을 크게 피우기 · 장작을 모임에 쓰기 (불가의 긴 밤, S2-e)' },
+  { id: 'hold', note: '울타리 안에서 버티기 · 싸우지 않고 막기 (늪가 요구, S2-e-3)' },
   { id: 'aloof', note: '남과 거리 두기 · 손님을 돌려보내거나 혼인 · 교역을 미룸 (갈대호수, S2-e-2)' },
 ];
 

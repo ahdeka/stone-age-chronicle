@@ -223,6 +223,8 @@ describe('결속 계절 환산 (§B6.4 안 A)', () => {
 
   it('겨울 "저장분으로 버틴다": 배급 90%라 단계마다 감축 판정 (한 철 −6)', () => {
     let s = toFirstSeason();
+    // 늪가를 이미 만난 것으로 (S2-e-3): 넉넉히 채운 저장분이 넘침을 세워 가을에 늪가 요구가 불가의 긴 밤 자리에 온다 — 이 시험은 결속 환산만 본다
+    s.neighbors['marsh_folk']!.met = true;
     // 여름·가을을 넘겨 겨울 철까지 (넉넉히 채워 둔다)
     for (let i = 0; i < 3; i++) {
       s = run(ch1, s, { type: 'choosePlan', uids: [uid(s, 'season_camp_work'), idleOf(ch1, s)] });

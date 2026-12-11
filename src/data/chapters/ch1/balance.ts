@@ -24,6 +24,31 @@ export const ch1SeasonYieldStats = ['yield.gather', 'yield.fish', 'yield.fish_ru
 /** 쇠약 (S2-d-2, 미리 알림의 새 앓음): 일 못 하는 기간 3~6순 (보통 세기면 그대로 — 계절 턴이면 그 철 안에 대개 낫는다) */
 export const ch1Weak = { phases: [3, 6] as [number, number] };
 
+/** 늪가 싸움의 힘 (§B5.4 · S2-e-3, 2026-12-11 사용자 — 콘텐츠 neighbors.ts의 판정이 쓴다).
+ *  힘 = 일할 수 있는 성인 × adultsWeight + 결속 보정(단단함 firm · 무너짐 broken, 보통 · 흔들림 0) + 이번 계절 망보기 watch
+ *       + 칸 몫(멀리서 겁주기 spear · 울타리 안 fence) − 늪가의 숨은 힘(neighbors.power.marsh_folk). 난이도 0.
+ *  watchMonths: 망보기 깃발이 선 지 이 달 수 안이면 이번 계절에 망보기를 한 것으로 본다 (깃발은 지워지지 않는다).
+ *  food: 나눠 줌 · 약탈로 잃는 마을 식량의 비율 */
+export const ch1MarshFight = {
+  adultsWeight: 0.5,
+  cohesion: { firm: 2, broken: -1 },
+  watch: 2,
+  watchMonths: 2,
+  spear: 2,
+  fence: 3,
+  // share: 나눔 = 넘친 몫(neighbors.overflow.minDays일치를 넘는 식량)의 이 비율
+  food: { share: 0.5, lost: 0.25, routed: 0.5, endure: 0.15, fenceCostly: 0.1, fenceLost: 0.25, fenceRouted: 0.4 },
+  endureFirewoodKg: 80,
+  /** 요구가 올 수 있는 첫 게임 달 (2년차 가을 = 19, 넘침일 때). 넘침 없이는 neighbors.unmetByMonth.marsh_folk부터 */
+  demandFromMonth: 19,
+  /** 넘침 없이 오는 요구의 계절 (첫 달은 neighbors.unmetByMonth.marsh_folk) */
+  unmetSeasons: ['summer', 'autumn', 'winter'],
+  /** 나눔의 최소 몫: 넘친 몫의 절반이 이보다 적어도 이 일치는 내준다 (K). 0, 5, 10을 재서 sure 분열 26% 이하는 0뿐 (e-3) */
+  shareMinDays: 0,
+  /** 복수에서 이만큼 지면 적이 된다 */
+  enemyAfterLosses: 2,
+} as const;
+
 export const ch1Balance: ChapterBalance = {
   ...commonBalance,
   /** 시간 끝 (DESIGN.md §C5.3): 5년차 겨울 끝(60달)까지 세 과제를 못 풀면 "떠도는 사람들로 남다" */
@@ -109,9 +134,10 @@ export const ch1Balance: ChapterBalance = {
     // 넘침: 계절 끝 식량이 minDays일치 이상, fromYear년차부터, 이웃 사건이 열린 뒤 cooldownTurns턴은 다시 켜지지 않음
     overflow: { minDays: 30, fromYear: 2, cooldownTurns: 4 },
     // 숨은 힘: 시드에서 이웃마다 따로 뽑는다(state.rng를 건드리지 않음)
-    power: { marsh_folk: [12, 18] },
+    // 늪가: 8~10 (S2-e-3 2026-12-11 사용자, 성인 몫 0.5 · 결속 단단함 +2 / 무너짐 −1과 함께 — 맞선다 복종 약 64% · 큰 실패 약 17%, s2-e.md e-3 기록)
+    power: { marsh_folk: [8, 10] },
     // 아직 못 만난 이웃이 넘침 없이 오는 달(게임 달, 1 = 1년차 3월)
-    unmetByMonth: { reed_lake: 19, marsh_folk: 31 },
+    unmetByMonth: { reed_lake: 19, marsh_folk: 28 },
     // 다시 찾아오는 간격(턴): 보통 · 넘침일 때
     reunionTurns: 4,
     reunionOverflowTurns: 2,

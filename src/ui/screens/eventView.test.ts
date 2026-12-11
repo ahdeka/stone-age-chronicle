@@ -61,13 +61,14 @@ describe('사건 무게 표', () => {
     expect(Object.keys(EVENT_WEIGHT).sort()).toEqual([...ids].sort());
   });
 
-  it('작은 일 16 · 갈림길 17 · 큰 위기 6 (S2-e-2: 갈대호수 새 사건 다섯 · 가을 사절 갈림길로), 큰 위기는 곰 넷 · 큰물 · 장작 없는 밤', () => {
+  it('작은 일 16 · 갈림길 19 · 큰 위기 7 (S2-e-2: 갈대호수 새 사건 다섯 · 가을 사절 갈림길로, S2-e-3: 늪가 요구 · 누이 갈림길, 약탈 큰 위기), 큰 위기는 곰 넷 · 큰물 · 장작 없는 밤 · 늪가 약탈', () => {
     const count = (w: EventWeight) => Object.values(EVENT_WEIGHT).filter((x) => x === w).length;
-    expect([count('small'), count('fork'), count('crisis')]).toEqual([16, 17, 6]);
+    expect([count('small'), count('fork'), count('crisis')]).toEqual([16, 19, 7]);
     expect(['reed_lake_summer_visit', 'reed_lake_reckoning', 'reed_lake_marriage', 'mora_fetch'].map((id) => EVENT_WEIGHT[id])).toEqual(['fork', 'fork', 'fork', 'fork']);
     expect(EVENT_WEIGHT['reed_lake_reunion']).toBe('small');
+    expect([EVENT_WEIGHT['marsh_demand'], EVENT_WEIGHT['marsh_sister'], EVENT_WEIGHT['marsh_raid']]).toEqual(['fork', 'fork', 'crisis']);
     const crisis = Object.entries(EVENT_WEIGHT).filter(([, w]) => w === 'crisis').map(([id]) => id).sort();
-    expect(crisis).toEqual(['bear_returns', 'bear_wakes', 'cave_bear_last_sack', 'firewood_night', 'hungry_bear', 'thunder_flood']);
+    expect(crisis).toEqual(['bear_returns', 'bear_wakes', 'cave_bear_last_sack', 'firewood_night', 'hungry_bear', 'marsh_raid', 'thunder_flood']);
     // 사용자 검토로 바뀐 다섯 (가을 사절은 S2-e-2에서 대사 · 미는 사람이 생겨 갈림길로, s2-e.md §8 Q4)
     expect([EVENT_WEIGHT['ice_breakup'], EVENT_WEIGHT['blizzard_deer'], EVENT_WEIGHT['wolves_circle_camp'], EVENT_WEIGHT['mora_proposal'], EVENT_WEIGHT['reed_lake_autumn']]).toEqual(['small', 'fork', 'small', 'small', 'fork']);
   });
@@ -82,5 +83,31 @@ describe('사건 무게 표', () => {
     expect(smallCenter([person('kern'), person('asha', '아샤의 말'), person('rokan', '로칸의 말')])?.personId).toBe('asha');
     expect(smallCenter([person('kern')])).toBeUndefined();
     expect(smallCenter([])).toBeUndefined();
+  });
+});
+
+// S2-e-3: 숨긴 선택지(shownWhen · replaces)가 있어도 화면 선택지 · 버튼 번호(i + 1) · 숫자 키(choices[키 − 1])는 보이는 순서 그대로
+describe('숨긴 선택지와 버튼 순서 · 숫자 키', () => {
+  it('늪가 요구: 울타리가 없으면 1 나눈다 · 2 쫓아낸다 · 3 맞선다, 있으면 4 울타리 안 — 빈 번호가 없다', async () => {
+    const { decisionModel } = await import('../components/Decision');
+    const { createTranslator } = await import('../../i18n');
+    const { commonKo } = await import('../../data/common/ko');
+    const { ch1Ko } = await import('../../data/chapters/ch1/ko');
+    const { run, toFirstSeason } = await import('../../test/fixtures');
+    const tr = createTranslator([commonKo, ch1Ko], { tribe: '잿빛강 사람들' });
+    const open = (fence: boolean) => {
+      const s = toFirstSeason();
+      if (fence) s.tech['cave_fortify'] = { ...(s.tech['cave_fortify'] ?? { progress: 0 }), status: 'done' } as never;
+      return decisionModel(tr, ch1, run(ch1, s, { type: 'debug', debug: { op: 'forceEvent', eventId: 'marsh_demand' } } as never))!;
+    };
+    /** 숫자 키 → 선택지 (EventView의 키 처리와 같은 식) */
+    const byKey = (m: ReturnType<typeof open>, key: string) => m.choices[Number(key) - 1]?.id;
+    const no = open(false);
+    expect(no.choices.map((c, i) => `${i + 1}:${c.id}`)).toEqual(['1:share', '2:drive_off', '3:confront']);
+    expect(['1', '2', '3', '4'].map((k) => byKey(no, k))).toEqual(['share', 'drive_off', 'confront', undefined]);
+    const yes = open(true);
+    expect(yes.choices.map((c, i) => `${i + 1}:${c.id}`)).toEqual(['1:share', '2:drive_off', '3:confront', '4:fence']);
+    expect(byKey(yes, '4')).toBe('fence');
+    expect(yes.choices.every((c) => !c.disabled)).toBe(true);
   });
 });

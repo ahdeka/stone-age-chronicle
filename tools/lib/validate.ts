@@ -68,7 +68,7 @@ const needsOverflow = (cs: readonly Condition[]): boolean => cs.some((c) => c.ty
 
 /** 이웃마다 다시 열리는 사건 (S2-e 결정 5, s2-e.md §2.6): 이번 범위의 이웃(later 없음)마다
  *  ① 만나지 않은 상태에서 맞을 수 있는 이웃 사건 ② 만났지만 사이 none에서 맞을 수 있는 이웃 사건 ③ 사이를 동맹 · 산하 · 복종으로 바꾸는 효과,
- *  ④ 넘침 없이도 오는 이웃 사건. 빠진 것을 이웃마다 한 경고로 (e-3 끝에서 오류로) */
+ *  ④ 넘침 없이도 오는 이웃 사건. 빠진 것을 이웃마다 한 오류로 (S2-e-3부터 오류, 그 전에는 경고) */
 export function neighborIssues(def: ChapterDefinition): Issue[] {
   const issues: Issue[] = [];
   const nbEvents = def.content.events.filter((e) => e.scope === 'neighbor');
@@ -82,7 +82,7 @@ export function neighborIssues(def: ChapterDefinition): Issue[] {
     if (!mine.some((e) => whenFitsNeighbor(e.when, n.id, { met: true, standing: 'none', contact: 0 }))) missing.push('만났지만 사이 없음에서 오는 사건');
     if (!fx.some((e) => e.id === n.id && e.standing !== undefined && TOP_STANDINGS.includes(e.standing))) missing.push('동맹 · 산하 · 복종으로 바꾸는 선택');
     if (mine.length > 0 && mine.every((e) => needsOverflow(e.when))) missing.push('넘침 없이도 오는 사건');
-    if (missing.length > 0) issues.push({ level: 'warn', where: `neighbor.${n.id}`, msg: `다시 찾아오는 길이 모자란다 (막다른 길): ${missing.join(' · ')}` });
+    if (missing.length > 0) issues.push({ level: 'error', where: `neighbor.${n.id}`, msg: `다시 찾아오는 길이 모자란다 (막다른 길): ${missing.join(' · ')}` });
   }
   return issues;
 }
@@ -344,6 +344,9 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
       case 'cache':
         if (e.at !== '$place') need('place', e.at, where);
         return;
+      case 'foodLoss':
+        if (!(e.share > 0 && e.share <= 1)) err(where, `식량 비율은 0보다 크고 1 이하다: ${e.share}`);
+        return;
       case 'preserve':
         for (const k of e.from) need('food', k, where);
         need('food', e.to, where);
@@ -496,8 +499,12 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
     // actor가 있는 선택지는 그 슬롯이 묶였을 때만 보인다 (S2-d-4 계승 사건): 한 번에 보이는 수의 최댓값으로 센다
     const actorOpts = ev.options.filter((o) => o.actor);
     const isSuccession = ev.id === def.succession?.event;
-    const shown = ev.options.length - actorOpts.length + (actorOpts.length > 0 && isSuccession ? Math.min(actorOpts.length, def.balance.chief.candidates.total) : actorOpts.length);
-    if (actorOpts.length === 0 ? ev.options.length < 2 || ev.options.length > 4 : shown > 4) err(w, `선택지 ${shown}개 (2~4개)`);
+    // replaces가 있는 선택지는 다른 선택지 하나를 대신하므로 한 번에 보이는 수에서 뺀다 (S2-e-3)
+    const replacing = ev.options.filter((o) => o.replaces !== undefined);
+    for (const o of replacing) if (!ev.options.some((x) => x.id === o.replaces && x !== o)) err(`${w}.${o.id}`, `replaces가 가리키는 선택지가 없다: ${o.replaces}`);
+    const plain = ev.options.length - replacing.length;
+    const shown = plain - actorOpts.length + (actorOpts.length > 0 && isSuccession ? Math.min(actorOpts.length, def.balance.chief.candidates.total) : actorOpts.length);
+    if (actorOpts.length === 0 ? plain < 2 || plain > 4 : shown > 4) err(w, `선택지 ${shown}개 (2~4개)`);
     const succSlots = new Set(['child', 'eldest', ...(def.succession?.named ?? [])]);
     for (const o of actorOpts) if (!(isSuccession ? succSlots.has(o.actor!) : o.actor! in (ev.actors ?? {}))) err(`${w}.${o.id}`, `묶이지 않는 인물 슬롯: ${o.actor}`);
     const sigs = new Set<string>();
@@ -508,6 +515,7 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
       const labelLen = label.replace(/{[^}]+}/g, '사람이름').length;
       if (labelLen > MAX_LABEL) warn(ow, `선택지 라벨 ${labelLen}자 (최대 ${MAX_LABEL}): ${label}`);
       conds(o.requires, ow);
+      conds(o.shownWhen, ow);
       effects(o.effects, ow);
       if (o.narrative) {
         need('narrative', o.narrative, ow);
@@ -1213,6 +1221,7 @@ export function hasCost(es: readonly Effect[]): boolean {
       case 'injure':
       case 'death':
       case 'random':
+      case 'foodLoss':
       // 사람이 떠난다 (S2-d-3)
       case 'depart':
       // 족장을 세운다: 다른 후보를 세우지 않는 기회비용 (S2-d-4)

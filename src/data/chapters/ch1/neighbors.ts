@@ -11,8 +11,9 @@
 // 기다림은 두 가지로 잰다: 돌려보냄 · 원한은 그 이웃과 마지막으로 오간 뒤 턴(조건 neighbor.since — 교역이 없을 때라 맞다),
 // 혼인을 미룬 것은 깃발이 선 달부터 (교역을 계속하면 since가 늘 0으로 돌아가므로).
 
-import type { Condition, EventDef, Narrative, PolicyTemplate, StoryArcDef } from '../../../engine';
-import { ch1Balance } from './balance';
+import type { Condition, Effect, EventDef, Narrative, PolicyTemplate, PowerTerm, StoryArcDef } from '../../../engine';
+import { commonBalance } from '../../balance';
+import { ch1Balance, ch1MarshFight } from './balance';
 
 const TRIAL = 'S2-e-2 시험 문장 · 갈대호수 5-A (S4b에서 다듬는다)';
 const RL = 'reed_lake';
@@ -34,7 +35,7 @@ const TRADE_SEASONS = 'reed_lake_trade_seasons';
 /** 어른 자리 믿음이면 혼인을 한 철 앞당겨 중재한다 (arcs.md 4-A ②) */
 const elderTrust: Condition = { type: 'bond', seat: 'elder', level: ['trust'] };
 
-export const ch1NeighborEvents: EventDef[] = [
+const reedLakeEvents: EventDef[] = [
   {
     // ① 못 만난 갈대호수가 찾아온다 (2년차부터, 여름 · 가을). 1년차에 빼앗았으면(원한 2) 원한 얼굴이 대신 온다
     id: 'reed_lake_summer_visit',
@@ -354,10 +355,10 @@ export const ch1NeighborPolicies: PolicyTemplate[] = [
   },
 ];
 
-export const ch1NeighborNarratives: Narrative[] = [{ id: 'village_barter', variants: [{ text: 'nar.village_barter.1' }] }];
+const reedLakeNarratives: Narrative[] = [{ id: 'village_barter', variants: [{ text: 'nar.village_barter.1' }] }];
 
 /** 혼인 잔치 (장면만, 자리 없는 이웃 줄기): 혼인을 받은 다음 턴 첫 진행 단계의 서술 속 */
-export const ch1NeighborArcs: StoryArcDef[] = [
+const reedLakeArcs: StoryArcDef[] = [
   {
     id: 'reed_lake_wedding',
     trial: TRIAL,
@@ -367,7 +368,7 @@ export const ch1NeighborArcs: StoryArcDef[] = [
   },
 ];
 
-export const ch1NeighborsKo: Record<string, string> = {
+const reedLakeKo: Record<string, string> = {
   // ① 첫 만남 (2년차부터)
   'event.reed_lake_summer_visit.title': '호숫가에서 온 손님',
   'event.reed_lake_summer_visit.lead': '강 아래쪽에서 낯선 무리가 올라왔다.',
@@ -454,3 +455,382 @@ export const ch1NeighborsKo: Record<string, string> = {
   'arc.reed_lake_wedding.feast': '갈대호수 사람들이 물고기와 갈대 자리를 메고 와 혼인 잔치를 열었다. 두 불가의 노래가 섞여 밤늦도록 이어졌다.',
   'chron.arc.reed_lake_wedding.feast': '{tribe:은} 갈대호수 사람들과 혼인 잔치를 열어 한 집안이 되었다.',
 };
+
+// ───────────── 늪가 5-B → 복종 · 산하 (또는 적) (S2-e-3, docs/plan/s2-e.md §4 — 모두 시험 문장) ─────────────
+//   ① 요구 marsh_demand (만나지 않음 · 가을 · 겨울 · 넘침이면 게임 달 demandFromMonth부터, 넘침 없이도 unmetByMonth부터)
+//      나눈다 → 단계 owed → ② 누이 marsh_sister → 함께 살자 → 단계 joining → ③ 산하 장면(줄기 marsh_joining, 사이 vassal)
+//                                            └ 빚만 받는다 → 단계 repaid → 4턴 뒤 누이가 다시
+//      쫓아낸다 · 울타리 안 · 맞섬에서 짐 → 단계 grudge → 약탈 marsh_raid (다음 턴부터) → 복수 이김 → 복종 / 참는다 · 두 번 짐 → 적
+//      맞선다 이김 → 사이 subject (복종)
+//   적 → 4턴마다 위협 marsh_raid, 이기면 복종 — 막다른 길 없음 (결정 5)
+// 판정 (§B5.4, 2026-12-11 사용자): 힘 = 성인 × 0.5 + 결속(단단함 +2 · 무너짐 −1) + 이번 계절 망보기 +2 + 칸 몫 − 늪가 숨은 힘(8~10), 난이도 0.
+// 숨은 힘을 밝히는 길(정찰 · 이웃 소식)은 아직 없다 → 위험 단서 "결과를 알 수 없다" (S4b)
+
+const TRIAL_MF = 'S2-e-3 시험 문장 · 늪가 5-B (S4b에서 다듬는다)';
+const MF = 'marsh_folk';
+const mf = ch1MarshFight;
+const bandMin = (id: string) => commonBalance.ui.cohesionBands.find((b) => b.id === id)!.min;
+const techDone = (id: string): Condition => ({ type: 'tech', id, status: ['done'] });
+const fenceDone: Condition = { type: 'any', of: [techDone('cave_fortify'), techDone('camp_fortify')] };
+/** 복수에서 진 횟수 (enemyAfterLosses번이면 적) */
+const RAID_LOSSES = 'marsh_raid_losses';
+
+/** 싸움의 힘: 성인 몫 · 결속 · 이번 계절 망보기 · 칸 몫 − 늪가의 숨은 힘 */
+const fightPower = (bonus: number): PowerTerm[] => [
+  { src: 'adults', weight: mf.adultsWeight },
+  { src: 'when', when: [{ type: 'cohesion', min: bandMin('firm') }], value: mf.cohesion.firm },
+  { src: 'when', when: [{ type: 'not', of: { type: 'cohesion', min: bandMin('shaky') } }], value: mf.cohesion.broken },
+  { src: 'when', when: [{ type: 'flag', id: 'watch', sinceMonths: { max: mf.watchMonths } }], value: mf.watch },
+  { src: 'neighbor', id: MF, weight: -1 },
+  ...(bonus ? [{ src: 'const' as const, value: bonus }] : []),
+];
+/** 늪가의 힘을 알 길이 없다 (게임 달은 1부터라 이 조건은 맞지 않는다 — 정찰은 S4b) */
+const marshUnknown = [{ id: 'marsh_strength', knownWhen: [{ type: 'month' as const, max: 0 }] }];
+
+const anyAdult = { anyone: { band: ['adult' as const], ailing: false }, pick: 'random' as const };
+const hurt: Effect = { type: 'injure', who: anyAdult, ailment: 'stab', severity: 2 };
+const maybeHurt: Effect = { type: 'random', outcomes: [{ weight: 1, effects: [] }, { weight: 1, effects: [hurt] }] };
+const killed: Effect = { type: 'death', who: { anyone: { band: ['adult'], ailing: false, isChief: false }, pick: 'random' }, cause: 'fight' };
+const maybeKilled: Effect = { type: 'random', outcomes: [{ weight: 1, effects: [] }, { weight: 1, effects: [killed] }] };
+/** 부상 1~3 */
+const hurtOneToThree: Effect[] = [hurt, { type: 'random', outcomes: [{ weight: 1, effects: [] }, { weight: 1, effects: [hurt] }, { weight: 1, effects: [hurt, hurt] }] }];
+const subdued = (key: string): Effect[] => [
+  { type: 'neighbor', id: MF, met: true, standing: 'subject', stage: 'subject' },
+  { type: 'chronicle', key, importance: 65 },
+];
+
+/** 맞선다 · 멀리서 겁주기 (요구 ①) */
+const demandFight = (bonus: number) => ({
+  power: fightPower(bonus),
+  difficulty: 0,
+  hidden: marshUnknown,
+  outcomes: {
+    triumph: { narrative: 'marsh_fight_won', effects: [...subdued('chron.marsh_subject'), { type: 'cohesion', delta: 3 }] as Effect[] },
+    success: { narrative: 'marsh_fight_won', effects: [...subdued('chron.marsh_subject'), { type: 'cohesion', delta: 3 }] as Effect[] },
+    costly: { narrative: 'marsh_fight_costly', effects: [...subdued('chron.marsh_subject'), hurt, maybeHurt] },
+    failure: {
+      narrative: 'marsh_fight_lost',
+      effects: [...hurtOneToThree, { type: 'foodLoss', share: mf.food.lost }, { type: 'neighbor', id: MF, met: true, grudge: 2, stage: 'grudge' }] as Effect[],
+    },
+    disaster: {
+      narrative: 'marsh_fight_routed',
+      effects: [
+        killed,
+        maybeKilled,
+        hurt,
+        hurt,
+        { type: 'foodLoss', share: mf.food.routed },
+        { type: 'neighbor', id: MF, met: true, grudge: 3, stage: 'grudge' },
+        { type: 'chronicle', key: 'chron.marsh_routed', importance: 60 },
+      ] as Effect[],
+    },
+  },
+});
+
+/** 복수에서 짐: 원한 +1, 진 횟수 +1, enemyAfterLosses번이면(또는 이미 적이면) 적, 아니면 원한 단계 그대로 */
+const raidLost: Effect[] = [
+  { type: 'counter', id: RAID_LOSSES, delta: 1 },
+  {
+    type: 'if',
+    when: [{ type: 'any', of: [{ type: 'counter', id: RAID_LOSSES, min: mf.enemyAfterLosses }, { type: 'neighbor', id: MF, standing: ['enemy'] }] }],
+    then: [{ type: 'neighbor', id: MF, grudge: 1, standing: 'enemy', stage: 'enemy' }, { type: 'chronicle', key: 'chron.marsh_enemy', importance: 55 }],
+    else: [{ type: 'neighbor', id: MF, grudge: 1, stage: 'grudge' }],
+  },
+];
+
+/** 요구가 오는 때: 만나지 않았고, 넘침이면 게임 달 demandFromMonth부터 가을 · 겨울, 넘침이 없어도 게임 달 fromMonth부터 그 계절들에
+ *  (2026-12-11 사용자: 넘침 없는 요구를 3년차 여름부터 — 겨울 직전에 식량을 내줘 분열이 오르는 것을 피함, §8 Q2 이 부분만 바꿈) */
+export function marshDemandWhen(fromMonth: number, seasons: readonly string[]): Condition[] {
+  return [
+    { type: 'neighbor', id: MF, met: false },
+    { type: 'month', min: mf.demandFromMonth },
+    {
+      type: 'any',
+      of: [
+        { type: 'all', of: [{ type: 'overflow' }, { type: 'season', in: ['autumn', 'winter'] }] },
+        { type: 'all', of: [{ type: 'month', min: fromMonth }, { type: 'season', in: [...seasons] as never }] },
+      ],
+    },
+  ];
+}
+/** 나눔: 넘친 몫(넘침 기준 일치를 넘는 식량)의 절반, 다만 적어도 minDays일치 (2026-12-11 사용자) */
+export function marshShareEffect(minDays: number): Effect {
+  return { type: 'foodLoss', share: mf.food.share, keepDays: nb.overflow.minDays, minDays };
+}
+
+const marshEvents: EventDef[] = [
+  {
+    // ① 늪가의 요구 (갈림길, §9): 처음 만나는 일. 어느 선택이든 만남(확장 ①)
+    id: 'marsh_demand',
+    trial: TRIAL_MF,
+    scope: 'neighbor',
+    neighbor: MF,
+    slots: ['mid'],
+    when: marshDemandWhen(nb.unmetByMonth[MF]!, mf.unmetSeasons),
+    weight: 10,
+    cooldown: 0,
+    once: true,
+    scene: { bg: '{camp}', subjects: ['sub.strangers', 'sub.hunters'], overlay: '{weather}' },
+    speakers: [
+      { who: { seat: 'seed' }, line: 'event.marsh_demand.say.asha' },
+      { who: { seat: 'hunt_leader' }, line: 'event.marsh_demand.say.rokan' },
+      { who: { seat: 'elder' }, line: 'event.marsh_demand.say.kern' },
+    ],
+    options: [
+      {
+        id: 'share', tags: ['share'],
+        hint: 'sure',
+        effects: [
+          marshShareEffect(mf.shareMinDays),
+          { type: 'neighbor', id: MF, met: true, favor: 2, stage: 'owed' },
+          // 넘친 몫이 없으면(최소 몫 0) 건너간 것이 없다: 나눈 뒤에도 넘침 기준 이상이면 넘친 몫의 절반이 건너간 것
+          {
+            type: 'if', when: mf.shareMinDays > 0 ? [] : [{ type: 'foodDays', min: nb.overflow.minDays }],
+            then: [{ type: 'line', key: 'event.marsh_demand.res.share', params: { kg: '$lost' } }],
+            else: [{ type: 'line', key: 'event.marsh_demand.res.share_none' }],
+          },
+          { type: 'chronicle', key: 'chron.marsh_shared', importance: 50 },
+        ],
+      },
+      {
+        // 쫓아냄은 남과 거리 두기이기도 하다 (aloof: 로칸 좋아함 · 아샤 싫어함, 로칸이 권하는 쪽)
+        id: 'drive_off', tags: ['confront', 'aloof'],
+        hint: 'fair',
+        effects: [
+          { type: 'cohesion', delta: -1 },
+          { type: 'neighbor', id: MF, met: true, grudge: 1, stage: 'grudge' },
+          { type: 'line', key: 'event.marsh_demand.res.drive_off' },
+        ],
+      },
+      { id: 'confront', tags: ['confront'], effects: [], activity: demandFight(0) },
+      // 멀리서 겁주기(투창기가 있으면 "맞선다" 대신, 몫 ch1MarshFight.spear)는 투창기가 아직 '준비 중' 칸(tech.planned)이라 넣지 않았다 —
+      // 칸이 생기면(S4a) { id: 'spear', tags: ['confront', 'weapon'], shownWhen: [투창기 칸 done], replaces: 'confront', activity: demandFight(mf.spear) } (later.md)
+      {
+        // 굴 · 야영지 다지기가 있을 때만. 죽음은 없고 이겨도 복종이 아니다 (물러남 — 피해 줄이기). 태그 hold: 케른 좋아함 · 로칸 싫어함
+        id: 'fence', tags: ['hold'],
+        shownWhen: [fenceDone],
+        effects: [],
+        activity: {
+          power: fightPower(mf.fence),
+          difficulty: 0,
+          hidden: marshUnknown,
+          outcomes: {
+            triumph: { narrative: 'marsh_fence_held', effects: [{ type: 'neighbor', id: MF, met: true, grudge: 1, stage: 'grudge' }] },
+            success: { narrative: 'marsh_fence_held', effects: [{ type: 'neighbor', id: MF, met: true, grudge: 1, stage: 'grudge' }] },
+            costly: { narrative: 'marsh_fence_costly', effects: [maybeHurt, { type: 'foodLoss', share: mf.food.fenceCostly }, { type: 'neighbor', id: MF, met: true, grudge: 1, stage: 'grudge' }] },
+            failure: { narrative: 'marsh_fence_lost', effects: [hurt, { type: 'foodLoss', share: mf.food.fenceLost }, { type: 'neighbor', id: MF, met: true, grudge: 1, stage: 'grudge' }] },
+            disaster: { narrative: 'marsh_fence_lost', effects: [hurt, maybeHurt, { type: 'foodLoss', share: mf.food.fenceRouted }, { type: 'neighbor', id: MF, met: true, grudge: 1, stage: 'grudge' }] },
+          },
+        },
+      },
+    ],
+  },
+  {
+    // ② 늪가 족장의 누이 (갈림길): 나눈 다음 턴부터, 빚만 받았으면 4턴 뒤 다시
+    id: 'marsh_sister',
+    trial: TRIAL_MF,
+    scope: 'neighbor',
+    neighbor: MF,
+    slots: ['mid'],
+    when: [
+      { type: 'neighbor', id: MF, met: true, standing: ['none', 'debt'] },
+      {
+        type: 'any',
+        of: [
+          { type: 'neighbor', id: MF, stage: ['owed'], since: { min: 1 } },
+          { type: 'neighbor', id: MF, stage: ['repaid'], since: { min: nb.reunionTurns } },
+        ],
+      },
+    ],
+    weight: 6,
+    cooldown: 0,
+    scene: { bg: '{camp}', subjects: ['sub.strangers', 'sub.fire_circle'], overlay: '{weather}' },
+    textVariants: [{ when: [{ type: 'neighbor', id: MF, stage: ['repaid'] }], key: 'event.marsh_sister.text.again' }],
+    speakers: [
+      { who: { seat: 'elder' }, line: 'event.marsh_sister.say.kern' },
+      { who: { seat: 'hunt_leader' }, line: 'event.marsh_sister.say.rokan' },
+    ],
+    options: [
+      {
+        id: 'live_together', tags: ['adopt'],
+        hint: 'sure',
+        effects: [
+          { type: 'food', kind: 'dried_meat', kg: -40 },
+          { type: 'neighbor', id: MF, standing: 'debt', stage: 'joining' },
+          { type: 'line', key: 'event.marsh_sister.res.live_together' },
+        ],
+      },
+      {
+        // 받을 것만 받는다 = 거리 두기 (로칸이 권하는 쪽, aloof)
+        id: 'take_debt', tags: ['aloof'],
+        hint: 'sure',
+        effects: [
+          { type: 'goods', id: 'hide', delta: 3 },
+          { type: 'goods', id: 'willow_bark', delta: 2 },
+          { type: 'neighbor', id: MF, standing: 'debt', stage: 'repaid' },
+          { type: 'flag', id: 'opportunity.marsh_kept_apart', set: true },
+          { type: 'line', key: 'event.marsh_sister.res.take_debt' },
+        ],
+      },
+    ],
+  },
+  {
+    // 약탈 · 위협 (큰 위기, §9): 원한이면 다음 턴부터(약탈 얼굴), 적이면 4턴마다(위협 얼굴). 이기면 복종
+    id: 'marsh_raid',
+    trial: TRIAL_MF,
+    scope: 'neighbor',
+    neighbor: MF,
+    slots: ['mid'],
+    when: [
+      {
+        type: 'any',
+        of: [
+          { type: 'neighbor', id: MF, stage: ['grudge'], since: { min: 1 } },
+          { type: 'neighbor', id: MF, standing: ['enemy'], since: { min: nb.reunionTurns } },
+        ],
+      },
+    ],
+    weight: 6,
+    cooldown: 0,
+    scene: { bg: '{camp}', subjects: ['sub.strangers', 'sub.hunters'], overlay: 'ov.night' },
+    textVariants: [{ when: [{ type: 'neighbor', id: MF, standing: ['enemy'] }], key: 'event.marsh_raid.text.enemy' }],
+    speakers: [
+      { who: { seat: 'hunt_leader' }, line: 'event.marsh_raid.say.rokan' },
+      { who: { seat: 'elder' }, line: 'event.marsh_raid.say.kern' },
+    ],
+    options: [
+      {
+        id: 'avenge', tags: ['confront'],
+        effects: [],
+        activity: {
+          power: fightPower(0),
+          difficulty: 0,
+          hidden: marshUnknown,
+          outcomes: {
+            triumph: { narrative: 'marsh_fight_won', effects: [...subdued('chron.marsh_subject_raid'), { type: 'cohesion', delta: 3 }] as Effect[] },
+            success: { narrative: 'marsh_fight_won', effects: [...subdued('chron.marsh_subject_raid'), { type: 'cohesion', delta: 3 }] as Effect[] },
+            costly: { narrative: 'marsh_fight_costly', effects: [...subdued('chron.marsh_subject_raid'), hurt, maybeHurt] },
+            failure: { narrative: 'marsh_fight_lost', effects: [...hurtOneToThree, { type: 'foodLoss', share: mf.food.lost }, ...raidLost] as Effect[] },
+            disaster: { narrative: 'marsh_fight_routed', effects: [killed, maybeKilled, hurt, hurt, { type: 'foodLoss', share: mf.food.routed }, ...raidLost] as Effect[] },
+          },
+        },
+      },
+      {
+        id: 'endure', tags: ['yield'],
+        hint: 'sure',
+        effects: [
+          { type: 'firewood', kg: -mf.endureFirewoodKg },
+          { type: 'foodLoss', share: mf.food.endure },
+          { type: 'if', when: [{ type: 'neighbor', id: MF, standing: ['enemy'] }], then: [], else: [{ type: 'chronicle', key: 'chron.marsh_enemy', importance: 55 }] },
+          { type: 'neighbor', id: MF, standing: 'enemy', stage: 'enemy' },
+          { type: 'line', key: 'event.marsh_raid.res.endure' },
+        ],
+      },
+    ],
+  },
+];
+
+const marshNarratives: Narrative[] = [
+  { id: 'marsh_fight_won', variants: [{ text: 'nar.marsh_fight_won.1' }] },
+  { id: 'marsh_fight_costly', variants: [{ text: 'nar.marsh_fight_costly.1' }] },
+  { id: 'marsh_fight_lost', variants: [{ text: 'nar.marsh_fight_lost.1' }] },
+  { id: 'marsh_fight_routed', variants: [{ text: 'nar.marsh_fight_routed.1' }] },
+  { id: 'marsh_fence_held', variants: [{ text: 'nar.marsh_fence_held.1' }] },
+  { id: 'marsh_fence_costly', variants: [{ text: 'nar.marsh_fence_costly.1' }] },
+  { id: 'marsh_fence_lost', variants: [{ text: 'nar.marsh_fence_lost.1' }] },
+];
+
+/** ③ 산하 (장면만, 자리 없는 이웃 줄기): 누이와 함께 살자고 한 다음 턴 첫 진행 단계의 서술 속. 늪가 족장의 불만 깃발(뒤 사건은 S4b) */
+const marshArcs: StoryArcDef[] = [
+  {
+    id: 'marsh_joining',
+    trial: TRIAL_MF,
+    kind: 'neighbor',
+    opens: [{ type: 'neighbor', id: MF, stage: ['joining'] }],
+    stages: [
+      {
+        id: 'join',
+        type: 'scene',
+        text: 'arc.marsh_joining.join',
+        chronicle: 'chron.arc.marsh_joining.join',
+        effects: [
+          { type: 'neighbor', id: MF, standing: 'vassal', stage: 'vassal' },
+          { type: 'flag', id: 'marsh_chief_resents', set: true },
+        ],
+      },
+    ],
+  },
+];
+
+const marshKo: Record<string, string> = {
+  // ① 요구
+  'event.marsh_demand.title': '늪가의 요구',
+  'event.marsh_demand.lead': '북동쪽 늪에서 낯선 무리가 나왔다.',
+  'event.marsh_demand.text': '북동쪽 늪에서 말이 다른 사람들이 창을 끌고 나왔다. 늪가의 족장이 우리 식량 더미를 가리키며 손바닥을 반으로 갈랐다. 모두 굶주린 눈이었다.',
+  'event.marsh_demand.say.asha': '굶는 아이는 어느 불가에서나 같아요.',
+  'event.marsh_demand.say.rokan': '창을 들면 고개를 숙일 것이다.',
+  'event.marsh_demand.say.kern': '피를 보면 그 피가 언젠가 다시 찾아옵니다.',
+  'event.marsh_demand.opt.share': '반을 나눠 준다',
+  'event.marsh_demand.opt.share.cost': '넘치는 식량의 절반 · 늪가와 사이가 트임 · 나중에 빚을 갚으러 올 수 있음',
+  'event.marsh_demand.opt.drive_off': '쫓아낸다',
+  'event.marsh_demand.opt.drive_off.cost': '결속 −1 · 늪가에 원한이 남음 · 약탈하러 올 수 있음',
+  'event.marsh_demand.opt.confront': '맞선다',
+  'event.marsh_demand.opt.confront.cost': '이기면 늪가가 고개를 숙임 · 지면 다치거나 죽는 사람이 나오고 식량을 잃음',
+  'event.marsh_demand.opt.fence': '울타리 안에서 버틴다',
+  'event.marsh_demand.opt.fence.cost': '죽는 사람은 없음 · 늪가는 물러나지만 원한이 남음 · 식량을 빼앗길 수 있음',
+  'event.marsh_demand.res.share': '넘치던 식량 {kg}kg이 늪으로 건너갔다. 늪가의 족장은 그제야 처음으로 고개를 끄덕였다.',
+  'event.marsh_demand.res.share_none': '늪가 사람들이 자루를 열어 보더니 혀를 찼다. 우리도 나눌 만큼 남은 것이 없었다. 그래도 늪가의 족장은 내민 손을 뿌리치지 않은 것만은 기억하겠다며 돌아갔다.',
+  'event.marsh_demand.res.drive_off': '늪가 사람들은 창끝을 끌며 늪으로 돌아갔다. 늪가의 족장은 떠나기 전에 우리 불가를 오래 노려보았다.',
+  // ② 누이
+  'event.marsh_sister.title': '늪가 족장의 누이',
+  'event.marsh_sister.lead': '늪 쪽에서 한 여인이 혼자 걸어왔다.',
+  'event.marsh_sister.text': '늪가 족장의 누이가 가죽 꾸러미와 약초 다발을 지고 혼자 왔다. 누이는 몸짓으로 지난번 식량을 갚으러 왔다고 했다. 그러고는 우리 불가를 한참 바라보았다.',
+  'event.marsh_sister.text.again': '늪가 족장의 누이가 또 혼자 왔다. 이번에도 가죽과 약초를 내려놓고, 우리 불가 곁에 오래 앉아 있었다.',
+  'event.marsh_sister.say.kern': '한 불가에 앉으면 남이 아닙니다.',
+  'event.marsh_sister.say.rokan': '받을 것만 받자. 남의 사람까지 떠안을 것 없다.',
+  'event.marsh_sister.opt.live_together': '함께 살자고 한다',
+  'event.marsh_sister.opt.live_together.cost': '맞이 잔치에 식량 40kg · 다음 계절 늪가가 우리 불가 아래로 들어옴',
+  'event.marsh_sister.opt.take_debt': '빚만 받는다',
+  'event.marsh_sister.opt.take_debt.cost': '가죽 3장과 버드나무 껍질 2묶음을 받음 · 누이는 나중에 다시 올 수 있음',
+  'event.marsh_sister.res.live_together': '누이는 한참 말이 없다가 늪 쪽을 가리키고, 다시 우리 불가를 가리켰다. 다음 계절에 모두 데려오겠다는 뜻이었다.',
+  'event.marsh_sister.res.take_debt': '누이는 꾸러미를 내려놓고 늪으로 돌아갔다. 가는 길에 몇 번이나 뒤를 돌아보았다.',
+  // 약탈 · 위협
+  'event.marsh_raid.title': '늪가 사람들의 습격',
+  'event.marsh_raid.lead': '밤사이 저장해 둔 자루가 줄었다.',
+  'event.marsh_raid.text': '늪가 사람들이 밤을 틈타 다시 왔다. 저장해 둔 고기 자루가 몇 개 없어졌고, 늪 쪽 풀숲에서 창끝이 번뜩였다.',
+  'event.marsh_raid.text.enemy': '늪가 사람들이 늪가에 줄지어 서서 창으로 땅을 두드렸다. 늪가의 족장이 우리 불가 쪽을 가리키며 무어라 외쳤다. 말은 몰라도 뜻은 분명했다.',
+  'event.marsh_raid.say.rokan': '또 물러서면 다음엔 아이들을 노릴 것이다.',
+  'event.marsh_raid.say.kern': '싸움은 겨울을 넘기지 못하게 합니다.',
+  'event.marsh_raid.opt.avenge': '복수한다',
+  'event.marsh_raid.opt.avenge.cost': '이기면 늪가가 고개를 숙임 · 지면 다치거나 죽는 사람이 나오고 원한이 깊어짐',
+  'event.marsh_raid.opt.endure': '참는다',
+  'event.marsh_raid.opt.endure.cost': '장작 80kg · 식량의 15% · 늪가와 적이 됨',
+  'event.marsh_raid.res.endure': '우리 사람들은 창을 내려놓았다. 늪가 사람들은 장작과 식량을 메고 느긋하게 늪으로 돌아갔다.',
+  // 싸움 서술
+  'nar.marsh_fight_won.1': '창을 든 우리 사람들이 앞으로 나서자 늪가 사람들이 먼저 물러섰다. 늪가의 족장은 창을 땅에 꽂고 고개를 숙였다.',
+  'nar.marsh_fight_costly.1': '창이 몇 번 부딪친 끝에 늪가 사람들이 물러섰다. 우리 쪽에도 피를 흘린 사람이 있었지만, 늪가의 족장은 고개를 숙였다.',
+  'nar.marsh_fight_lost.1': '늪가 사람들의 창이 더 많았다. 우리 사람들은 상처를 안고 물러섰고, 늪가 사람들은 식량 자루를 메고 늪으로 사라졌다.',
+  'nar.marsh_fight_routed.1': '싸움은 짧고 사나웠다. 우리 불가는 사람을 잃었고, 늪가 사람들은 식량 자루를 절반이나 메고 갔다.',
+  'nar.marsh_fence_held.1': '모두 울타리 안으로 들어가 불을 높였다. 늪가 사람들은 밤새 둘레를 돌다가 새벽에 늪으로 물러갔다.',
+  'nar.marsh_fence_costly.1': '울타리 틈으로 창이 몇 번 들어왔다. 늪가 사람들은 바깥에 둔 자루 몇 개를 들고 물러갔다.',
+  'nar.marsh_fence_lost.1': '울타리 한쪽이 무너졌다. 다친 사람을 안으로 끌어들이는 사이 늪가 사람들이 식량 자루를 메고 늪으로 사라졌다.',
+  // ③ 산하 (장면)
+  'arc.marsh_joining.join': '늪가 사람들이 누이를 앞세우고 우리 불가 아래로 들어왔다. 늪가의 족장은 끝까지 맨 뒤에 서 있었다.',
+  'chron.arc.marsh_joining.join': '{tribe:은} 늪가 사람들을 불가 아래로 받아들였다.',
+  // 연대기
+  'chron.marsh_shared': '{tribe:은} 늪가 사람들의 요구에 넘치는 식량을 나누겠다고 답했다.',
+  'chron.marsh_subject': '{tribe:은} 창을 들어 늪가 사람들의 고개를 숙이게 했다.',
+  'chron.marsh_subject_raid': '{tribe:은} 습격해 온 늪가 사람들을 꺾어 고개를 숙이게 했다.',
+  'chron.marsh_routed': '늪가 사람들과 싸워 크게 졌다.',
+  'chron.marsh_enemy': '늪가 사람들과 적이 되었다.',
+  // 상처 · 죽음
+  'ailment.stab': '창에 찔린 상처',
+  'ailment.stab.effect': '한동안 일하지 못한다.',
+  'cause.stab': '창에 찔린 상처',
+  'cause.fight': '싸움',
+};
+
+export const ch1NeighborEvents: EventDef[] = [...reedLakeEvents, ...marshEvents];
+export const ch1NeighborNarratives: Narrative[] = [...reedLakeNarratives, ...marshNarratives];
+export const ch1NeighborArcs: StoryArcDef[] = [...reedLakeArcs, ...marshArcs];
+export const ch1NeighborsKo: Record<string, string> = { ...reedLakeKo, ...marshKo };

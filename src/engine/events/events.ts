@@ -73,7 +73,10 @@ export function optionStatuses(def: ChapterDefinition, state: GameState, ev: Eve
   const leader = leaderId ? state.people[leaderId] : undefined;
   const all = { ...(chosen?.leaderId ? { leader: chosen.leaderId } : {}), ...actors };
   // actor가 있는 선택지는 그 인물 슬롯이 묶였을 때만 (S2-d-4 계승 사건의 후보마다 한 선택지)
-  return ev.options.filter((option) => !option.actor || actors[option.actor] !== undefined).map((option) => ({
+  // shownWhen이 맞지 않는 선택지는 보이지 않고, 보이는 선택지가 replaces로 가리킨 선택지는 숨는다 (S2-e-3)
+  const visible = ev.options.filter((option) => (!option.actor || actors[option.actor] !== undefined) && allTrue(def, state, option.shownWhen, all));
+  const replaced = new Set(visible.map((o) => o.replaces).filter((x): x is Id => x !== undefined));
+  return visible.filter((option) => !replaced.has(option.id)).map((option) => ({
     option,
     available: allTrue(def, state, option.requires, all),
     hint: option.activity ? hintFor(def, state, option.activity, { crew, ...(leader ? { leader } : {}), actors: all }) : (option.hint ?? 'sure'),

@@ -246,8 +246,9 @@ describe('사람 플레이 세이브 (docs/playtest/s2d-play-y5winter.json): 족
     expect(orig.state.people['naru']!.diedMonth).toBe(48);
     const omenAt: Record<number, number> = {};
     // S2-e-2: 이 판은 갈대호수와 엇갈린 채(은혜 0)라 53달에 재회(reed_lake_reunion)가 불가의 긴 밤 자리에 온다 — 사람이 고른 명령과 어긋난다.
-    // 이 시험은 족장 알림을 보는 것이라 갈대호수 새 콘텐츠(이웃 사건 · 교역 마을 일)를 뺀 정의로 이어 간다 (빼면 남은 명령이 모두 들어간다)
-    const def = { ...ch1, content: { ...ch1.content, policies: ch1.content.policies.filter((p) => p.id !== 'reed_lake_barter'), events: ch1.content.events.filter((e) => e.neighbor !== 'reed_lake') } };
+    // S2-e-3: 늪가 요구(3년차 가을부터)도 같은 자리에 온다.
+    // 이 시험은 족장 알림을 보는 것이라 이웃 새 콘텐츠(갈대호수 · 늪가 이웃 사건 · 교역 마을 일)를 뺀 정의로 이어 간다 (빼면 남은 명령이 모두 들어간다)
+    const def = { ...ch1, content: { ...ch1.content, policies: ch1.content.policies.filter((p) => p.id !== 'reed_lake_barter'), events: ch1.content.events.filter((e) => e.neighbor === undefined) } };
     for (const cmd of orig.state.commands.list.slice(s.commands.list.length)) {
       expect(applyCommand(def, s, cmd)).toBeUndefined();
       for (const k of lines(s)) if (k.startsWith('line.omen.chief.')) omenAt[Number(k.slice(-1))] ??= s.month;

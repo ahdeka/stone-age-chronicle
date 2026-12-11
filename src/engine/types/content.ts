@@ -141,6 +141,10 @@ export interface EventOption {
   id: Id;
   /** 이 인물 슬롯이 묶였을 때만 보이는 선택지 (S2-d-4 계승 사건: 후보마다 한 선택지) */
   actor?: string;
+  /** 이 조건이 맞을 때만 보인다 (requires와 달리 잠긴 채로 보이지도 않는다 — 칸이 여는 선택지, S2-e-3 늪가) */
+  shownWhen?: Condition[];
+  /** 이 선택지가 보이면 그 선택지를 숨긴다 (투창기가 있으면 "맞선다" 대신 "멀리서 겁주기", S2-e-3) */
+  replaces?: Id;
   requires?: Condition[];
   /** 판정(activity)이 없는 선택지의 위험 단서 (작가가 정한다). 판정이 있으면 엔진이 계산한다 */
   hint?: Hint;

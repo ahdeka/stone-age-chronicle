@@ -246,10 +246,14 @@ describe('서술이 빈 순', () => {
 });
 
 describe('이웃: 다시 찾아오는 길 (S2-e 결정 5, s2-e.md §2.6)', () => {
-  it('지금(S2-e-2): 갈대호수는 길이 다 있어 경고 없음, 늪가에 경고 하나(e-3까지), 너울 일행은 나중(S4b) 정보', () => {
+  it('지금(S2-e-3): 갈대호수 · 늪가 모두 길이 다 있어 오류 없음, 너울 일행은 나중(S4b) 정보', () => {
     const w = neighborIssues(ch1);
-    expect(w.map((i) => `${i.level}:${i.where}`)).toEqual(['warn:neighbor.marsh_folk']);
-    expect(w[0]!.msg).toContain('만나지 않은 때 오는 사건');
+    expect(w).toEqual([]);
+    // 늪가 사건을 빼면 막다른 길 오류 (S2-e-3부터 경고가 아니라 오류)
+    const noMarsh = tweakDef((d) => (d.content.events = d.content.events.filter((e) => e.neighbor !== 'marsh_folk')));
+    const e = neighborIssues(noMarsh).find((i) => i.where === 'neighbor.marsh_folk')!;
+    expect(e.level).toBe('error');
+    expect(e.msg).toContain('만나지 않은 때 오는 사건');
     expect(laterNeighbors(ch1)).toEqual([{ id: 'drifters', note: 'S4b' }]);
   });
 

@@ -218,6 +218,8 @@ export const ch1Ailments: AilmentDef[] = [
   { id: 'fever', type: 'sickness', phases: [2, 4], noLabor: true, deathChance: 0.03 },
   // 쇠약 (S2-d-2): 조언자가 죽을 고비를 미리 알림으로 넘겼을 때. 죽을 확률 없음
   { id: 'weak', type: 'sickness', phases: ch1Weak.phases, noLabor: true, deathChance: 0 },
+  // 창에 찔린 상처 (S2-e-3 늪가 싸움): 할퀸 상처와 같은 무게
+  { id: 'stab', type: 'injury', phases: [2, 4], noLabor: true, deathChance: 0.005 },
 ];
 
 export const ch1Traits: TraitDef[] = [
