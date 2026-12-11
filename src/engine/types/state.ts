@@ -96,9 +96,11 @@ export interface Scheduled {
 
 export interface TempModifier {
   mod: ModifierDef;
-  /** 이 달까지 유효 */
+  /** 이 달까지 유효 (turns가 있으면 쓰지 않음) */
   until: number;
   source: string;
+  /** 턴으로 센 기간 (from ~ to 턴, 양 끝 포함, S2-e-3b). 있으면 until 대신 이것으로 켜고 지운다 */
+  turns?: { from: number; to: number };
 }
 
 export interface BoundPolicy {

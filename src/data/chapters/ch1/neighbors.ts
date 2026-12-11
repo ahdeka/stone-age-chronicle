@@ -553,10 +553,21 @@ export function marshDemandWhen(fromMonth: number, seasons: readonly string[]): 
     },
   ];
 }
+/** 저장분이 넘치지 않을 때의 나눔 = 사냥터를 나눠 줌 (e-3b, 2026-12-11 사용자): 다음 턴부터 계절 턴 ch1MarshFight.huntGrounds.turns번 동안
+ *  사냥 전략으로 잡는 수 × (1 − cut). 이번 계절 남은 달은 세지 않는다. 깃발은 누이 본문(사냥터 빚)에 쓴다 */
+export function marshGroundsEffects(cut: number): Effect[] {
+  return [
+    { type: 'flag', id: 'marsh_hunting_grounds', set: true },
+    { type: 'modifier', mod: { stat: 'yield.hunt', op: 'mul', value: 1 - cut }, turns: mf.huntGrounds.turns },
+  ];
+}
 /** 나눔: 넘친 몫(넘침 기준 일치를 넘는 식량)의 절반, 다만 적어도 minDays일치 (2026-12-11 사용자) */
 export function marshShareEffect(minDays: number): Effect {
   return { type: 'foodLoss', share: mf.food.share, keepDays: nb.overflow.minDays, minDays };
 }
+
+/** 요구의 사냥터 얼굴: 지금 저장분이 넘침 기준(30일치)보다 적다 */
+const noSurplus: Condition = { type: 'not', of: { type: 'foodDays', min: nb.overflow.minDays } };
 
 const marshEvents: EventDef[] = [
   {
@@ -571,6 +582,9 @@ const marshEvents: EventDef[] = [
     cooldown: 0,
     once: true,
     scene: { bg: '{camp}', subjects: ['sub.strangers', 'sub.hunters'], overlay: '{weather}' },
+    // 두 얼굴 (e-3b): 저장분이 넘치면(넘침 기준 일치 이상) 식량의 절반, 아니면 사냥터를 나눠 달라 (DESIGN §C7 늪가: 사냥터가 잠겨 굶주림).
+    // 넘침 표시(overflow)는 이웃 사건이 열릴 때 지워지므로(markNeighborVisit) 지금 저장분으로 고른다
+    textVariants: [{ when: [noSurplus], key: 'event.marsh_demand.text.grounds' }],
     speakers: [
       { who: { seat: 'seed' }, line: 'event.marsh_demand.say.asha' },
       { who: { seat: 'hunt_leader' }, line: 'event.marsh_demand.say.rokan' },
@@ -583,13 +597,22 @@ const marshEvents: EventDef[] = [
         effects: [
           marshShareEffect(mf.shareMinDays),
           { type: 'neighbor', id: MF, met: true, favor: 2, stage: 'owed' },
-          // 넘친 몫이 없으면(최소 몫 0) 건너간 것이 없다: 나눈 뒤에도 넘침 기준 이상이면 넘친 몫의 절반이 건너간 것
-          {
-            type: 'if', when: mf.shareMinDays > 0 ? [] : [{ type: 'foodDays', min: nb.overflow.minDays }],
-            then: [{ type: 'line', key: 'event.marsh_demand.res.share', params: { kg: '$lost' } }],
-            else: [{ type: 'line', key: 'event.marsh_demand.res.share_none' }],
-          },
+          // 식량 얼굴은 저장분이 넘침 기준 이상일 때만 보이므로 늘 넘친 몫이 있다 (e-3b — 넘친 몫이 없을 때의 문장은 뺌)
+          { type: 'line', key: 'event.marsh_demand.res.share', params: { kg: '$lost' } },
           { type: 'chronicle', key: 'chron.marsh_shared', importance: 50 },
+        ],
+      },
+      {
+        // 사냥터 얼굴 (넘침이 없을 때 "반을 나눠 준다" 대신). 태그 share 그대로
+        id: 'share_grounds', tags: ['share'],
+        hint: 'sure',
+        shownWhen: [noSurplus],
+        replaces: 'share',
+        effects: [
+          ...marshGroundsEffects(mf.huntGrounds.cut),
+          { type: 'neighbor', id: MF, met: true, favor: 2, stage: 'owed' },
+          { type: 'line', key: 'event.marsh_demand.res.share_grounds' },
+          { type: 'chronicle', key: 'chron.marsh_shared_grounds', importance: 50 },
         ],
       },
       {
@@ -645,7 +668,10 @@ const marshEvents: EventDef[] = [
     weight: 6,
     cooldown: 0,
     scene: { bg: '{camp}', subjects: ['sub.strangers', 'sub.fire_circle'], overlay: '{weather}' },
-    textVariants: [{ when: [{ type: 'neighbor', id: MF, stage: ['repaid'] }], key: 'event.marsh_sister.text.again' }],
+    textVariants: [
+      { when: [{ type: 'neighbor', id: MF, stage: ['repaid'] }], key: 'event.marsh_sister.text.again' },
+      { when: [{ type: 'flag', id: 'marsh_hunting_grounds' }], key: 'event.marsh_sister.text.grounds' },
+    ],
     speakers: [
       { who: { seat: 'elder' }, line: 'event.marsh_sister.say.kern' },
       { who: { seat: 'hunt_leader' }, line: 'event.marsh_sister.say.rokan' },
@@ -767,6 +793,7 @@ const marshKo: Record<string, string> = {
   'event.marsh_demand.title': '늪가의 요구',
   'event.marsh_demand.lead': '북동쪽 늪에서 낯선 무리가 나왔다.',
   'event.marsh_demand.text': '북동쪽 늪에서 말이 다른 사람들이 창을 끌고 나왔다. 늪가의 족장이 우리 식량 더미를 가리키며 손바닥을 반으로 갈랐다. 모두 굶주린 눈이었다.',
+  'event.marsh_demand.text.grounds': '북동쪽 늪에서 말이 다른 사람들이 창을 끌고 나왔다. 늪가의 족장이 우리 사냥터를 가리키더니 제 가슴을 두드렸다. 늪 쪽 짐승이 다 떠난 모양이었다.',
   'event.marsh_demand.say.asha': '굶는 아이는 어느 불가에서나 같아요.',
   'event.marsh_demand.say.rokan': '창을 들면 고개를 숙일 것이다.',
   'event.marsh_demand.say.kern': '피를 보면 그 피가 언젠가 다시 찾아옵니다.',
@@ -778,13 +805,16 @@ const marshKo: Record<string, string> = {
   'event.marsh_demand.opt.confront.cost': '이기면 늪가가 고개를 숙임 · 지면 다치거나 죽는 사람이 나오고 식량을 잃음',
   'event.marsh_demand.opt.fence': '울타리 안에서 버틴다',
   'event.marsh_demand.opt.fence.cost': '죽는 사람은 없음 · 늪가는 물러나지만 원한이 남음 · 식량을 빼앗길 수 있음',
+  'event.marsh_demand.opt.share_grounds': '사냥터를 나눠 준다',
+  'event.marsh_demand.opt.share_grounds.cost': '1년 동안 사냥이 줄어듦 · 늪가와 사이가 트임 · 나중에 빚을 갚으러 올 수 있음',
+  'event.marsh_demand.res.share_grounds': '사냥꾼들이 마지못해 강 위쪽 골짜기를 손으로 그어 보였다. 늪가의 족장은 그 선을 오래 바라보더니 고개를 끄덕였다. 한동안 그 골짜기의 사슴은 늪가 사람들의 몫이다.',
   'event.marsh_demand.res.share': '넘치던 식량 {kg}kg이 늪으로 건너갔다. 늪가의 족장은 그제야 처음으로 고개를 끄덕였다.',
-  'event.marsh_demand.res.share_none': '늪가 사람들이 자루를 열어 보더니 혀를 찼다. 우리도 나눌 만큼 남은 것이 없었다. 그래도 늪가의 족장은 내민 손을 뿌리치지 않은 것만은 기억하겠다며 돌아갔다.',
   'event.marsh_demand.res.drive_off': '늪가 사람들은 창끝을 끌며 늪으로 돌아갔다. 늪가의 족장은 떠나기 전에 우리 불가를 오래 노려보았다.',
   // ② 누이
   'event.marsh_sister.title': '늪가 족장의 누이',
   'event.marsh_sister.lead': '늪 쪽에서 한 여인이 혼자 걸어왔다.',
   'event.marsh_sister.text': '늪가 족장의 누이가 가죽 꾸러미와 약초 다발을 지고 혼자 왔다. 누이는 몸짓으로 지난번 식량을 갚으러 왔다고 했다. 그러고는 우리 불가를 한참 바라보았다.',
+  'event.marsh_sister.text.grounds': '늪가 족장의 누이가 가죽 꾸러미와 약초 다발을 지고 혼자 왔다. 누이는 몸짓으로 사냥터를 나눠 준 빚을 갚으러 왔다고 했다. 그러고는 우리 불가를 한참 바라보았다.',
   'event.marsh_sister.text.again': '늪가 족장의 누이가 또 혼자 왔다. 이번에도 가죽과 약초를 내려놓고, 우리 불가 곁에 오래 앉아 있었다.',
   'event.marsh_sister.say.kern': '한 불가에 앉으면 남이 아닙니다.',
   'event.marsh_sister.say.rokan': '받을 것만 받자. 남의 사람까지 떠안을 것 없다.',
@@ -818,6 +848,7 @@ const marshKo: Record<string, string> = {
   'arc.marsh_joining.join': '늪가 사람들이 누이를 앞세우고 우리 불가 아래로 들어왔다. 늪가의 족장은 끝까지 맨 뒤에 서 있었다.',
   'chron.arc.marsh_joining.join': '{tribe:은} 늪가 사람들을 불가 아래로 받아들였다.',
   // 연대기
+  'chron.marsh_shared_grounds': '{tribe:은} 굶주린 늪가 사람들에게 사냥터 한 자락을 나눠 주었다.',
   'chron.marsh_shared': '{tribe:은} 늪가 사람들의 요구에 넘치는 식량을 나누겠다고 답했다.',
   'chron.marsh_subject': '{tribe:은} 창을 들어 늪가 사람들의 고개를 숙이게 했다.',
   'chron.marsh_subject_raid': '{tribe:은} 습격해 온 늪가 사람들을 꺾어 고개를 숙이게 했다.',

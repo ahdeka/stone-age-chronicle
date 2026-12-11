@@ -40,7 +40,7 @@ function collect(def: ChapterDefinition, state: GameState): SourcedMod[] {
   // 켜진 발전 칸의 덧붙는 보정 (§B1: 새 행동에 덧붙을 때만)
   for (const cell of def.tech.cells) if (state.tech[cell.id]?.status === 'done') push(`tech.${cell.id}`, cell.mods);
 
-  for (const t of state.modifiers) out.push({ source: t.source, mod: t.mod });
+  for (const t of state.modifiers) if (!t.turns || state.turn >= t.turns.from) out.push({ source: t.source, mod: t.mod });
   return out;
 }
 

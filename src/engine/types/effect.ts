@@ -79,7 +79,8 @@ export type Effect =
   | { type: 'preserve'; from: Id[]; to: Id; maxKg: Amount; yield: number }
   /** 기억: 몇 달 뒤 월초 사건으로 돌아온다. window 동안 조건이 맞는 첫 달에 발생 */
   | { type: 'schedule'; event: Id; after: number; window?: number; when?: Condition[] }
-  | { type: 'modifier'; mod: ModifierDef; months: number }
+  /** months: 지금 달부터 그 달 수 동안. turns: 다음 턴부터 그 턴 수 동안 (계절 턴은 길이가 고르지 않아 "계절 턴 N번"은 turns로, S2-e-3b). 둘 중 하나 */
+  | { type: 'modifier'; mod: ModifierDef; months?: number; turns?: number }
   | { type: 'random'; outcomes: { weight: number; effects: Effect[] }[] }
   | { type: 'if'; when: Condition[]; then: Effect[]; else?: Effect[] }
   /** 서술 한 줄 */

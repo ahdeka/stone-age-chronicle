@@ -25,6 +25,7 @@ import { currentHaul, currentPlace } from '../policy/current';
 import { addTechProgress, setResearchTarget } from '../tech/tech';
 import { cellWork, findCell } from '../tech/query';
 import { applyNeighbor } from '../world/neighbors';
+import { stat } from '../stats/stats';
 import { departPerson, returnPeople } from '../people/departure';
 import { addOmen, applyBondEffect, isProtectedPerson, omenGuards, omenInjury, protectInjury, succeedSeat } from '../people/bonds';
 import { crownChief, vacateChief } from '../people/chief';
@@ -256,7 +257,9 @@ export function applyEffect(ctx: RunCtx, e: Effect): void {
     }
     case 'catch': {
       const a = findAnimal(def, e.animal);
-      const n = Math.max(0, Math.round(rollAmount(state, e.count)));
+      // 사냥 전략으로 잡은 수에만 사냥터 배율 (yield.hunt — 늪가에 사냥터를 나눠 줌, S2-e-3b). 사건의 잡음(곰 등)은 그대로
+      const huntMul = ctx.source.startsWith('policy.') ? stat(def, state, 'yield.hunt') : 1;
+      const n = Math.max(0, Math.round(rollAmount(state, e.count) * huntMul));
       const meat = n * a.meatKg;
       if (ctx.crew.length > 0) {
         // 원정지의 짐: 마을 식량은 운반할 때 늘어난다
@@ -482,7 +485,8 @@ export function applyEffect(ctx: RunCtx, e: Effect): void {
       return;
     }
     case 'modifier':
-      state.modifiers.push({ mod: e.mod, until: state.month + e.months - 1, source: ctx.source });
+      if (e.turns !== undefined) state.modifiers.push({ mod: e.mod, until: state.month, source: ctx.source, turns: { from: state.turn + 1, to: state.turn + e.turns } });
+      else state.modifiers.push({ mod: e.mod, until: state.month + (e.months ?? 1) - 1, source: ctx.source });
       return;
     case 'random': {
       const i = weightedIndex(state.rng, e.outcomes.map((o) => o.weight));

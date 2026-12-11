@@ -364,6 +364,8 @@ export function validate(def: ChapterDefinition, strings: Record<string, string>
       case 'modifier':
         conds(e.mod.when, where);
         if (def.balance.stats[e.mod.stat] === undefined) err(where, `없는 스탯: ${e.mod.stat}`);
+        if ((e.months === undefined) === (e.turns === undefined)) err(where, `모디파이어 기간은 months · turns 중 하나: ${e.mod.stat}`);
+        else if (!((e.months ?? e.turns)! >= 1)) err(where, `모디파이어 기간은 1 이상: ${e.mod.stat}`);
         return;
       case 'random':
         for (const o of e.outcomes) effects(o.effects, where);

@@ -47,6 +47,9 @@ export const ch1MarshFight = {
   shareMinDays: 0,
   /** 복수에서 이만큼 지면 적이 된다 */
   enemyAfterLosses: 2,
+  /** 저장분이 넘치지 않을 때 요구의 나눔 = 사냥터를 나눠 줌 (e-3b, 2026-12-11 사용자): 다음 턴부터 계절 턴 turns번 동안 사냥 전략으로 잡는 수 × (1 − cut).
+   *  cut: 15 · 25 · 35%를 재서 sure 분열 26% 이하는 15%뿐 (25 · 35%는 27%) */
+  huntGrounds: { cut: 0.15, turns: 4 },
 } as const;
 
 export const ch1Balance: ChapterBalance = {
@@ -172,6 +175,8 @@ export const ch1Balance: ChapterBalance = {
     'hunt.weather': 0,
     /** 단서·사건이 사냥에 주는 힘 보정 */
     'hunt.bonus': 0,
+    /** 사냥 전략으로 잡는 수 배율 (늪가에 사냥터를 나눠 주면 한동안 낮아진다, S2-e-3b) */
+    'yield.hunt': 1,
   },
   ration: {
     reduced: 0.75,

@@ -9,7 +9,8 @@ import { findEvent } from '../../../engine/core/lookup';
 import { applyEffects } from '../../../engine/effects/apply';
 import { runCtx } from '../../../engine/month/month';
 import { margin } from '../../../engine/outcome/tier';
-import { dailyFoodTotal, optionStatuses, totalKg, type GameState } from '../../../engine';
+import { dailyFoodTotal, eventText, optionStatuses, totalKg, type GameState } from '../../../engine';
+import { stat } from '../../../engine/stats/stats';
 import { ch1MarshFight } from './balance';
 
 const when = (s: GameState, id: string) => allTrue(ch1, s, findEvent(ch1, id).when);
@@ -93,20 +94,68 @@ describe('① 늪가의 요구 — 언제 오는가', () => {
   });
 });
 
-describe('나눔 → 누이 → 산하 (확장 ③)', () => {
-  it('넘친 몫이 없으면(30일치 이하, 최소 몫 0) 아무것도 건너가지 않고 다른 결과 문장 · 그래도 만남 · owed', () => {
+/** 저장분을 d일치로 맞춘다 (묶음마다 같은 비율) */
+function setDays(s: GameState, d: number): void {
+  const k = (d * dailyFoodTotal(ch1, s)) / totalKg(s.stores.food);
+  for (const l of s.stores.food) l.kg *= k;
+}
+const textKey = (s: GameState, id: string) => eventText(ch1, s, findEvent(ch1, id), {}).key;
+
+describe('요구의 두 얼굴 (e-3b): 저장분이 넘치면 식량, 아니면 사냥터', () => {
+  const minDays = ch1.balance.neighbors.overflow.minDays;
+  it('30일치 이상이면 식량 얼굴(반을 나눠 준다), 아래면 사냥터 얼굴(사냥터를 나눠 준다) — 본문 · 선택지가 바뀐다', () => {
     const s = spring();
-    const per = dailyFoodTotal(ch1, s);
-    const scale = (ch1.balance.neighbors.overflow.minDays - 5) * per / totalKg(s.stores.food);
-    for (const l of s.stores.food) l.kg *= scale;
-    const before = totalKg(s.stores.food);
-    const t = choose(ch1, force(s, 'marsh_demand'), 'share');
-    expect(totalKg(t.stores.food)).toBeCloseTo(before, 6);
-    const keys = t.work.reports.flatMap((r) => r.lines).map((l) => l.key);
-    expect(keys).toContain('event.marsh_demand.res.share_none');
-    expect(keys).not.toContain('event.marsh_demand.res.share');
-    expect(mf(t)).toMatchObject({ met: true, stage: 'owed' });
+    setDays(s, minDays + 10);
+    expect(textKey(s, 'marsh_demand')).toBe('event.marsh_demand.text');
+    expect(shown(s, 'marsh_demand')).toEqual(['share', 'drive_off', 'confront']);
+    setDays(s, minDays - 5);
+    expect(textKey(s, 'marsh_demand')).toBe('event.marsh_demand.text.grounds');
+    expect(shown(s, 'marsh_demand')).toEqual(['share_grounds', 'drive_off', 'confront']);
+    const o = findEvent(ch1, 'marsh_demand').options.find((x) => x.id === 'share_grounds')!;
+    expect(o.tags).toEqual(['share']);
+    expect(o.hint).toBe('sure');
   });
+
+  it('사냥터를 나눠 주면 식량은 그대로 · 만남 · owed, 다음 계절 턴 4번 동안 사냥 배율 × (1 − cut), 그 뒤 1. 누이는 사냥터 빚을 갚으러 온다', () => {
+    const s = spring();
+    setDays(s, minDays - 5);
+    const before = totalKg(s.stores.food);
+    let t = choose(ch1, force(s, 'marsh_demand'), 'share_grounds');
+    expect(totalKg(t.stores.food)).toBeCloseTo(before, 6);
+    expect(mf(t)).toMatchObject({ met: true, stage: 'owed', favor: 2 });
+    const keys = t.work.reports.flatMap((r) => r.lines).map((l) => l.key);
+    expect(keys).toContain('event.marsh_demand.res.share_grounds');
+    const g = ch1MarshFight.huntGrounds;
+    const mul = 1 - g.cut;
+    // 이번 턴(남은 달)에는 꺼져 있고 다음 턴부터 turns번 (계절 턴은 길이가 고르지 않아 턴으로 센다)
+    expect(stat(ch1, t, 'yield.hunt')).toBe(1);
+    expect(textKey(t, 'marsh_sister')).toBe('event.marsh_sister.text.grounds');
+    t = finishMonth(ch1, pickFood(ch1, t));
+    const seen: number[] = [];
+    for (let i = 0; i < g.turns + 1; i++) {
+      t = pickFood(ch1, nextTurn(t));
+      seen.push(stat(ch1, t, 'yield.hunt'));
+      t = finishMonth(ch1, t.work.decision?.kind === 'event' ? choose(ch1, t, findEvent(ch1, t.work.decision.eventId!).options[0]!.id) : t);
+    }
+    expect(seen.slice(0, g.turns).every((x) => Math.abs(x - mul) < 1e-9)).toBe(true);
+    expect(seen[g.turns]).toBe(1);
+  });
+
+  it('사냥 배율은 전략으로 잡은 수에만 (사건의 잡음은 그대로)', () => {
+    const s = spring();
+    s.modifiers.push({ mod: { stat: 'yield.hunt', op: 'mul', value: 0.5 }, until: s.month + 5, source: 'test' });
+    const caught = (source: string) => {
+      const t = structuredClone(s);
+      t.work.vars = {};
+      applyEffects({ ...runCtx(ch1, t), source }, [{ type: 'catch', animal: 'red_deer', count: 10 }]);
+      return t.work.vars['caught'];
+    };
+    expect(caught('policy.hunt_deer')).toBe(5);
+    expect(caught('event.bear')).toBe(10);
+  });
+});
+
+describe('나눔 → 누이 → 산하 (확장 ③)', () => {
   it('나누면 넘친 몫(30일치를 넘는 식량)의 절반 · 만남 · 단계 owed, 다음 턴 누이가 와 함께 살자 → 그다음 턴 산하 장면 · 사이 vassal', () => {
     const s = spring();
     const before = totalKg(s.stores.food);

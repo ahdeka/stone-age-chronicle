@@ -55,5 +55,5 @@ export function updateCaches(def: ChapterDefinition, state: GameState): void {
 
 export function expireTemporary(state: GameState): void {
   state.clues = state.clues.filter((c) => c.until === undefined || c.until >= state.month);
-  state.modifiers = state.modifiers.filter((m) => m.until >= state.month);
+  state.modifiers = state.modifiers.filter((m) => (m.turns ? m.turns.to >= state.turn : m.until >= state.month));
 }
