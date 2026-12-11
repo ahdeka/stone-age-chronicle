@@ -39,11 +39,14 @@ describe('예약 기한 (§2.5 ①)', () => {
 
   it('재현 ① 사람 플레이(첫 만남 9달째): 예약 [11~21], 2년차 가을 턴 첫 달(19)에 기간 안에서 열린다', () => {
     const save = JSON.parse(readFileSync('docs/playtest/s3b-play-y5winter.json', 'utf8')).state as GameState;
-    const s = createGame(ch1, { seed: save.seed, presetId: save.presetId, tribeName: save.tribeName });
+    // S2-e-2: 2년차 봄부터 마을 일 후보에 "갈대호수와 교역"이 끼면 뒤의 uid가 하나씩 밀려 옛 명령 기록이 어긋난다(uid로 적힌 기록).
+    // 이 시험은 가을 사절의 예약 기한을 보는 것이라 그 마을 일만 뺀 장 정의로 다시 넣는다 (빼면 80개 명령이 끝까지 그대로 들어간다)
+    const def = { ...ch1, content: { ...ch1.content, policies: ch1.content.policies.filter((p) => p.id !== 'reed_lake_barter') } };
+    const s = createGame(def, { seed: save.seed, presetId: save.presetId, tribeName: save.tribeName });
     let window: [number, number] | undefined;
     let opened: number | undefined;
     for (const cmd of save.commands.list) {
-      expect(applyCommand(ch1, s, cmd)).toBeUndefined();
+      expect(applyCommand(def, s, cmd)).toBeUndefined();
       const x = s.scheduled.find((y) => y.event === 'reed_lake_autumn');
       if (x && !window) window = [x.from, x.to];
       if (s.work.decision?.kind === 'event' && s.work.decision.eventId === 'reed_lake_autumn') opened ??= s.month;

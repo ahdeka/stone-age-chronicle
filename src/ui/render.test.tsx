@@ -21,7 +21,7 @@ import { TreeContext, type TreeApi } from './tree';
 import { I18nProvider } from './i18n';
 import { MotionProvider } from './motion';
 import { EndingScreen } from './screens/EndingScreen';
-import { EventView } from './screens/EventView';
+import { EventView, pickArches } from './screens/EventView';
 import { EVENT_WEIGHT } from './b/eventWeight';
 import { BigButton } from './b/parts';
 import { IntroScreen } from './screens/IntroScreen';
@@ -695,11 +695,30 @@ describe('화면', () => {
       } else expect(arches.length, ev.id).toBeLessThanOrEqual(2);
       if (w === 'crisis') expect(h, ev.id).toMatch(/<\/span>위기<span/);
     }
-    // 사용자 검토의 보기 (2026-12-10): 기침하는 노인 = 아샤, 대사 없는 셋 = 장면 그림, 갈림길 × 아치 하나
+    // 사용자 검토의 보기 (2026-12-10): 기침하는 노인 = 아샤, 갈림길 × 아치 하나.
+    // 대사 없던 셋(장면 그림)은 S2-e-2에서 대사가 생겨 첫 말하는 사람이 가운데 (s2-e.md §3.2): 얼음이 녹으면 = 모라, 눈길의 이웃 = 케른, 늑대 = 로칸
     expect(weights['elder_cough']).toEqual(['asha']);
-    for (const id of ['reed_lake_return', 'reed_lake_winter_visit', 'wolves_circle_camp']) expect(weights[id], id).toEqual(['scene']);
+    expect(['reed_lake_return', 'reed_lake_winter_visit', 'wolves_circle_camp'].map((id) => weights[id])).toEqual([['mora'], ['kern'], ['rokan']]);
+    expect(weights['reed_lake_reunion']).toEqual(['asha']);
     for (const id of ['herd_vs_wolves', 'blizzard_deer']) expect(weights[id], id).toHaveLength(1);
   }, 30_000); // 전체를 함께 돌리면 5초를 넘김 (2026-12-03, 시험별 한도)
+
+  it('갈대호수 거절 쪽(태그 aloof, 2026-12-11 사용자): 로칸이 거절 선택지 쪽 아치에 선다 — 교역 쪽 미는 사람이 둘이면 거절 버튼 메달만', () => {
+    const view = (id: string) => {
+      const r = reduce(ch1, newGame('ui'), { type: 'debug', debug: { op: 'forceEvent', eventId: id } });
+      const m = decisionModel(tr, ch1, r.state)!;
+      return { m, arches: pickArches(m.people ?? [], m.choices).map((a) => [a.person.personId, a.backs?.id]) };
+    };
+    expect(view('reed_lake_reckoning').arches).toEqual([['rokan', 'hold'], ['kern', undefined]]);
+    expect(view('reed_lake_marriage').arches).toEqual([['kern', 'accept'], ['rokan', 'postpone']]);
+    expect(view('mora_fetch').arches).toEqual([['rokan', 'leave'], ['mora', undefined]]);
+    // 여름 손님 · 가을 사절: 교역 쪽(아샤 · 모라)이 아치 둘을 먼저 채운다 — 로칸은 거절 버튼의 메달 (아샤는 거절을 싫어함이라 메달 없음)
+    for (const [id, refuse] of [['reed_lake_summer_visit', 'send_away'], ['reed_lake_autumn', 'decline']] as const) {
+      const { m, arches } = view(id);
+      expect(arches.map((x) => x[0]), id).toEqual(['asha', 'mora']);
+      expect(m.choices.find((c) => c.id === refuse)!.backers!.map((b) => b.personId), id).toEqual(['rokan']);
+    }
+  });
 
   it('진행 화면: 대사냥 한 달의 모든 단계와 결정 팝업, 정산', () => {
     const states = huntMonth();

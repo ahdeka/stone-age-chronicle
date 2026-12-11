@@ -268,7 +268,8 @@ export const ch1Events: EventDef[] = [
         ],
       },
       {
-        id: 'withdraw', tags: ['yield'],
+        // 말없이 물러남은 굴복이 아니라 거리 두기 (aloof, 갈대호수 거절 여섯과 같은 까닭 — 2026-12-11 사용자)
+        id: 'withdraw', tags: ['aloof'],
         hint: 'unknown',
         effects: [{ type: 'cohesion', delta: -1 }, { type: 'line', key: 'event.reed_lake_first_meeting.res.withdraw' }],
       },
@@ -351,9 +352,14 @@ export const ch1Events: EventDef[] = [
     cooldown: 0,
     once: true,
     scene: { bg: 'bg.river_ford', subjects: ['sub.strangers'] },
+    // 대사 (S2-e-2 §3.2): 모라는 틀을 보고 싶고, 로칸은 가죽을 아끼고 싶다
+    speakers: [
+      { who: { seat: 'artisan' }, line: 'event.reed_lake_return.say.mora' },
+      { who: { seat: 'hunt_leader' }, line: 'event.reed_lake_return.say.rokan' },
+    ],
     options: [
       {
-        id: 'trade',
+        id: 'trade', tags: ['trade'],
         hint: 'sure',
         requires: [{ type: 'goods', id: 'hide', min: 5 }],
         effects: [{ type: 'goods', id: 'hide', delta: -5 }, { type: 'food', kind: 'dried_fish', kg: 100 }, { type: 'neighbor', id: 'reed_lake', met: true }],
@@ -659,6 +665,11 @@ export const ch1Events: EventDef[] = [
     weight: 10,
     cooldown: 3,
     scene: { bg: 'bg.camp_tents', subjects: ['sub.wolf_eyes'], overlay: 'ov.night' },
+    // 대사 (S2-e-2 §3.2): 로칸은 창으로 밤을 지키자, 케른은 불을 키우자
+    speakers: [
+      { who: { seat: 'hunt_leader' }, line: 'event.wolves_circle_camp.say.rokan' },
+      { who: { seat: 'elder' }, line: 'event.wolves_circle_camp.say.kern' },
+    ],
     options: [
       {
         id: 'fires',
@@ -732,6 +743,7 @@ export const ch1Events: EventDef[] = [
   },
   {
     // 갈대호수의 가을 사절 (P6): 약속을 지켰다. 겨울에 다시 오겠다고 한다
+    //   S2-e-2 §3.2 · §8 Q4: 대사(아샤 바꾸자 · 로칸 가죽 아끼자)와 바꾸는 세 선택지에 태그 trade를 더해 갈림길로
     id: 'reed_lake_autumn',
     scope: 'scheduled',
     slots: ['briefing'],
@@ -740,9 +752,13 @@ export const ch1Events: EventDef[] = [
     cooldown: 0,
     once: true,
     scene: { bg: 'bg.camp_tents', subjects: ['sub.strangers'] },
+    speakers: [
+      { who: { seat: 'seed' }, line: 'event.reed_lake_autumn.say.asha' },
+      { who: { seat: 'hunt_leader' }, line: 'event.reed_lake_autumn.say.rokan' },
+    ],
     options: [
       {
-        id: 'trade_big',
+        id: 'trade_big', tags: ['trade'],
         hint: 'sure',
         requires: [{ type: 'goods', id: 'hide', min: 6 }],
         effects: [
@@ -755,7 +771,7 @@ export const ch1Events: EventDef[] = [
         ],
       },
       {
-        id: 'trade_small',
+        id: 'trade_small', tags: ['trade'],
         hint: 'sure',
         requires: [{ type: 'goods', id: 'hide', min: 3 }],
         effects: [
@@ -765,13 +781,15 @@ export const ch1Events: EventDef[] = [
         ],
       },
       {
-        id: 'meat_for_fish',
+        id: 'meat_for_fish', tags: ['trade'],
         hint: 'sure',
         requires: [{ type: 'food', kinds: ['raw_meat', 'dried_meat'], min: 100 }],
         effects: [{ type: 'food', kind: 'raw_meat', kg: -100 }, { type: 'food', kind: 'dried_fish', kg: 80 }, { type: 'neighbor', id: 'reed_lake', favor: 1 }],
       },
       {
+        // 거절은 굴복(yield)이 아니라 거리 두기(aloof): 로칸 좋아함 · 아샤 싫어함 (2026-12-11 사용자)
         id: 'decline',
+        tags: ['aloof'],
         hint: 'sure',
         effects: [{ type: 'neighbor', id: 'reed_lake', favor: -1 }, { type: 'cohesion', delta: -1 }],
       },
@@ -1026,9 +1044,14 @@ export const ch1Events: EventDef[] = [
     cooldown: 0,
     once: true,
     scene: { bg: 'bg.camp_tents', subjects: ['sub.strangers', 'sub.fire_circle'], overlay: 'ov.snow' },
+    // 대사 (S2-e-2 §3.2): 케른은 손님을 불가에 앉히자, 로칸은 장작을 아끼자
+    speakers: [
+      { who: { seat: 'elder' }, line: 'event.reed_lake_winter_visit.say.kern' },
+      { who: { seat: 'hunt_leader' }, line: 'event.reed_lake_winter_visit.say.rokan' },
+    ],
     options: [
       {
-        id: 'trade',
+        id: 'trade', tags: ['trade'],
         hint: 'sure',
         requires: [{ type: 'goods', id: 'hide', min: 4 }],
         effects: [

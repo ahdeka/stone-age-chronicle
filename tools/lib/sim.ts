@@ -68,6 +68,8 @@ export const SURE_VILLAGE = {
   care: { season: 'village_care', month: 'nurse_sick' },
   ration: 'village_ration',
   boost: 'village_boost',
+  /** 갈대호수와 교역 (S2-e-2 §2.7): 겨울이 아니고 식량 rationBelowDays일치 이상이면 돌보기 다음 · 박차 앞. 동맹이 되면 그만 (확장 ③을 위한 교역 — 연구 박차를 계속 밀어내지 않게, 가정) */
+  trade: 'reed_lake_barter',
 } as const;
 
 /** 다음 겨울(겨울 달 전부)에 태울 장작 kg: 달력의 하루 소모 × 30일 × 지금 거처·옷 배율. 쌓을 수 있는 만큼(firewood.cap)까지 */
@@ -89,6 +91,7 @@ export function sureVillage(def: ChapterDefinition, s: GameState, jobs: readonly
   if (season === 'autumn' && s.stores.firewood < winterFirewoodNeed(def, s)) out.push(has(SURE_VILLAGE.firewood[kind]));
   if (days < SURE_VILLAGE.rationBelowDays) out.push(has(SURE_VILLAGE.ration));
   out.push(has(SURE_VILLAGE.care[kind]));
+  if (kind === 'season' && season !== 'winter' && days >= SURE_VILLAGE.rationBelowDays && s.neighbors['reed_lake']?.standing !== 'ally') out.push(has(SURE_VILLAGE.trade));
   // 1년차: 거의 확실한 겨울 준비 중 점수가 가장 높은 것 (S1-a 규칙)
   if (kind === 'month') out.push(jobs.filter((c) => c.hint === 'sure' && findPolicy(def, c.policyId).prep === 'winter').sort((a, b) => b.score - a.score)[0]?.uid);
   if (season !== 'winter' && days >= SURE_VILLAGE.boostFromDays) out.push(has(SURE_VILLAGE.boost));

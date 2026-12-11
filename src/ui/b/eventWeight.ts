@@ -3,7 +3,7 @@
 //   fork   = 갈림길 — 지금 그대로(아치 둘, pickArches), 머리 라벨 "사건"
 //   crisis = 큰 위기 — 갈림길 + 화면 가장자리 붉은 그늘 · 사건 이름 경고 색 · 머리 라벨 "위기" · 짧은 등장
 // UI 쪽 표다(엔진 · 콘텐츠 무변경). 장 정의의 모든 사건이 꼭 한 번 있어야 시험(eventView.test)이 통과한다 — 새 사건을 넣으면 무게를 정한다.
-// 표는 2026-12-10 사용자 검토 반영(§6.2): 작은 일 16 · 갈림길 12 · 큰 위기 6. 조건부 무게는 하지 않는다(나중에 콘텐츠 데이터로, §9-2).
+// 표는 2026-12-10 사용자 검토 반영(§6.2): 작은 일 16 · 갈림길 12 · 큰 위기 6. S2-e-2(docs/plan/s2-e.md §9): 갈대호수 새 사건 다섯 + 가을 사절 갈림길로 → 작은 일 16 · 갈림길 17 · 큰 위기 6. 조건부 무게는 하지 않는다(나중에 콘텐츠 데이터로, §9-2).
 
 import type { DecisionModel, EventPerson } from '../components/Decision';
 
@@ -15,7 +15,8 @@ export const EVENT_WEIGHT: Record<string, EventWeight> = {
   reed_lake_trade: 'small',
   reed_lake_return: 'small',
   reed_lake_winter_visit: 'small',
-  reed_lake_autumn: 'small',
+  // 재회: 다시 손 내미는 것, 맞서는 사람이 약함 (S2-e-2)
+  reed_lake_reunion: 'small',
   bird_eggs: 'small',
   meat_spoiling: 'small',
   drought_pools: 'small',
@@ -27,7 +28,7 @@ export const EVENT_WEIGHT: Record<string, EventWeight> = {
   season_fireside: 'small',
   ice_breakup: 'small',
   mora_proposal: 'small',
-  // 갈림길 12 — 길이 갈리고 사람들의 입장이 엇갈림
+  // 갈림길 17 — 길이 갈리고 사람들의 입장이 엇갈림
   reed_lake_first_meeting: 'fork',
   strangers_smoke: 'fork',
   empty_cave_claws: 'fork',
@@ -40,6 +41,12 @@ export const EVENT_WEIGHT: Record<string, EventWeight> = {
   rokan_demand: 'fork',
   mora_leaving: 'fork',
   chief_succession: 'fork',
+  // S2-e-2 갈대호수: 가을 사절(작은 일에서 올림, §8 Q4) · 첫 만남 · 원한 얼굴 · 혼인 제안 · 모라 데리러 가기
+  reed_lake_autumn: 'fork',
+  reed_lake_summer_visit: 'fork',
+  reed_lake_reckoning: 'fork',
+  reed_lake_marriage: 'fork',
+  mora_fetch: 'fork',
   // 큰 위기 6 — 사람 목숨 · 거처 · 마지막 식량이 당장 걸림
   hungry_bear: 'crisis',
   cave_bear_last_sack: 'crisis',

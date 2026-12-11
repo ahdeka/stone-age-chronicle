@@ -62,6 +62,8 @@ export const ch1Seats: SeatDef[] = [
       { policy: 'village_watch' },
       // [안] 조언 대사가 근거인 것 (묻어 둔 고기 찾기)
       { policy: 'recover_cache' },
+      // 남과 거리 두기 (갈대호수 거절 쪽, 2026-12-11 사용자)
+      { tag: 'aloof' },
     ],
     dislikes: [
       // [문서] 굴복 · 나눠 주기 · 기술 가르치기 · 사냥꾼을 씨 뿌리기에 빼기 · 약속 어기기 · 교역(§C4.1)
@@ -70,10 +72,9 @@ export const ch1Seats: SeatDef[] = [
       { tag: 'teach' },
       { tag: 'sow' },
       { tag: 'break_promise' },
-      // 교역 · 혼인 (S2-e §3: 전략 id에서 태그 · 범주로 옮김)
+      // 교역 (S2-e §3: 전략 id에서 태그 · 범주로 옮김). 혼인(kin)은 싫어함에서 뺌 — 반대는 혼인 사건 대사로만 (2026-12-11 사용자, 로칸 북쪽 열림 조정)
       { tag: 'trade' },
       { category: 'trade' },
-      { tag: 'kin' },
       // 불을 크게 피우기 ("장작은 겨울에 쓸 몫", S2-e §5.1)
       { tag: 'hearth' },
       // [안] 가만히 버티기 (약해 보이는 것)
@@ -120,6 +121,8 @@ export const ch1Seats: SeatDef[] = [
       { policy: 'hold_and_ration' },
       { tag: 'ration' },
       { tag: 'eat_seed' },
+      // 남과 거리 두기 (갈대호수 거절 쪽, 2026-12-11 사용자)
+      { tag: 'aloof' },
     ],
   },
   {
@@ -180,6 +183,7 @@ export const ch1BondTags: { id: string; note: string }[] = [
   { id: 'trade', note: '이웃과 교역 (갈대호수, S2-e)' },
   { id: 'kin', note: '혼인 · 핏줄 섞기 (갈대호수, S2-e)' },
   { id: 'hearth', note: '불을 크게 피우기 · 장작을 모임에 쓰기 (불가의 긴 밤, S2-e)' },
+  { id: 'aloof', note: '남과 거리 두기 · 손님을 돌려보내거나 혼인 · 교역을 미룸 (갈대호수, S2-e-2)' },
 ];
 
 /** 이웃 셋 (DESIGN.md §C7): 갈대호수(강 아래, 같은 말) · 늪가(북동쪽 늪, 다른 말) · 너울 일행(남쪽 떠돌이) */

@@ -246,9 +246,9 @@ describe('서술이 빈 순', () => {
 });
 
 describe('이웃: 다시 찾아오는 길 (S2-e 결정 5, s2-e.md §2.6)', () => {
-  it('콘텐츠가 없는 지금: 갈대호수 · 늪가에 경고 하나씩, 너울 일행은 나중(S4b) 정보', () => {
+  it('지금(S2-e-2): 갈대호수는 길이 다 있어 경고 없음, 늪가에 경고 하나(e-3까지), 너울 일행은 나중(S4b) 정보', () => {
     const w = neighborIssues(ch1);
-    expect(w.map((i) => `${i.level}:${i.where}`)).toEqual(['warn:neighbor.reed_lake', 'warn:neighbor.marsh_folk']);
+    expect(w.map((i) => `${i.level}:${i.where}`)).toEqual(['warn:neighbor.marsh_folk']);
     expect(w[0]!.msg).toContain('만나지 않은 때 오는 사건');
     expect(laterNeighbors(ch1)).toEqual([{ id: 'drifters', note: 'S4b' }]);
   });
@@ -265,12 +265,15 @@ describe('이웃: 다시 찾아오는 길 (S2-e 결정 5, s2-e.md §2.6)', () =>
     });
     const meet = ev('t_meet', [{ type: 'neighbor', id: 'reed_lake', met: false }]);
     const again = ev('t_again', [{ type: 'neighbor', id: 'reed_lake', met: true, standing: ['none'], since: { min: 4 } }], true);
-    const ok = tweakDef((d) => d.content.events.push(meet, again));
+    // 1장의 갈대호수 사건(S2-e-2)을 빼고 시험용 사건만으로 본다 (혼인의 동맹 효과도 함께 빠진다)
+    const bare = tweakDef((d) => (d.content.events = d.content.events.filter((e) => e.neighbor !== 'reed_lake')));
+    expect(neighborIssues(bare).find((i) => i.where === 'neighbor.reed_lake')!.msg).toContain('동맹');
+    const ok = tweakDef((d) => d.content.events.push(meet, again), bare);
     expect(neighborIssues(ok).filter((i) => i.where === 'neighbor.reed_lake')).toEqual([]);
-    const onlyOverflow = tweakDef((d) => d.content.events.push({ ...meet, when: [...meet.when, { type: 'overflow' }] }, { ...again, when: [...again.when, { type: 'overflow' }] }));
+    const onlyOverflow = tweakDef((d) => d.content.events.push({ ...meet, when: [...meet.when, { type: 'overflow' }] }, { ...again, when: [...again.when, { type: 'overflow' }] }), bare);
     expect(neighborIssues(onlyOverflow).find((i) => i.where === 'neighbor.reed_lake')!.msg).toContain('넘침 없이도');
     // 만난 뒤만 오는 사건 둘 → 만나지 않은 때가 빠진다
-    const noMeet = tweakDef((d) => d.content.events.push(again));
+    const noMeet = tweakDef((d) => d.content.events.push(again), bare);
     expect(neighborIssues(noMeet).find((i) => i.where === 'neighbor.reed_lake')!.msg).toContain('만나지 않은 때');
     const noId = tweakDef((d) => d.content.events.push({ ...meet, neighbor: undefined }));
     expect(neighborIssues(noId).some((i) => i.level === 'error' && i.where === 'event.t_meet')).toBe(true);

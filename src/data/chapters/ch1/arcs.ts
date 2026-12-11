@@ -54,8 +54,10 @@ const ROKAN_FOLLOWERS = { match: { band: ['adult' as const], skill: { id: 'hunt'
 const rokanLeaves = [{ type: 'depart' as const, who: { actor: 'hero' }, reason: 'north', followers: ROKAN_FOLLOWERS }, { type: 'cohesion' as const, delta: -3 }];
 const moraLeaves = [
   { type: 'depart' as const, who: { actor: 'hero' }, reason: 'reed_lake', arc: 'mora_reed_lake' },
-  // 갈대호수와의 사이가 크게 오른다 (동맹 줄기 한 단계 건너뜀은 S2-e)
+  // 갈대호수와의 사이가 크게 오른다
   { type: 'neighbor' as const, id: 'reed_lake', met: true, favor: 3 },
+  // 동맹 줄기 한 단계 건너뜀 (S2-e-2, arcs.md 5-A ③): 다음 계절 턴부터 혼인 제안 조건이 맞고, 6달 뒤 데리러 가기 (neighbors.ts)
+  { type: 'flag' as const, id: 'mora_sent_reed_lake', set: true },
 ];
 
 const TRIAL_KERN = 'S2-d-2 시험 문장 (S4b에서 다듬는다)';

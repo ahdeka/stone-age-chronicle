@@ -46,9 +46,9 @@ describe('셈', () => {
     }
     const fire = { tags: ['hearth'], hint: 'sure' as const };
     expect(Object.fromEntries(ch1.seats.map((x) => [x.id, itemScore(x, fire)]))).toEqual({ elder: 1, hunt_leader: -1, seed: 0, artisan: 0 });
-    // 혼인 (e-2에서 쓰는 곳): 케른 · 아샤 +1, 로칸 −1
+    // 혼인: 케른 · 아샤 +1, 로칸 0 (kin 싫어함 뺌 — 반대는 대사로만, 2026-12-11 사용자)
     const kin = { tags: ['kin'] };
-    expect(Object.fromEntries(ch1.seats.map((x) => [x.id, itemScore(x, kin)]))).toEqual({ elder: 1, hunt_leader: -1, seed: 1, artisan: 0 });
+    expect(Object.fromEntries(ch1.seats.map((x) => [x.id, itemScore(x, kin)]))).toEqual({ elder: 1, hunt_leader: 0, seed: 1, artisan: 0 });
   });
 
   it('전략을 고르면 자리마다 셈이 쌓인다 (식량 · 마을 일 각 한 항목)', () => {

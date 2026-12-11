@@ -61,13 +61,15 @@ describe('사건 무게 표', () => {
     expect(Object.keys(EVENT_WEIGHT).sort()).toEqual([...ids].sort());
   });
 
-  it('작은 일 16 · 갈림길 12 · 큰 위기 6, 큰 위기는 곰 넷 · 큰물 · 장작 없는 밤', () => {
+  it('작은 일 16 · 갈림길 17 · 큰 위기 6 (S2-e-2: 갈대호수 새 사건 다섯 · 가을 사절 갈림길로), 큰 위기는 곰 넷 · 큰물 · 장작 없는 밤', () => {
     const count = (w: EventWeight) => Object.values(EVENT_WEIGHT).filter((x) => x === w).length;
-    expect([count('small'), count('fork'), count('crisis')]).toEqual([16, 12, 6]);
+    expect([count('small'), count('fork'), count('crisis')]).toEqual([16, 17, 6]);
+    expect(['reed_lake_summer_visit', 'reed_lake_reckoning', 'reed_lake_marriage', 'mora_fetch'].map((id) => EVENT_WEIGHT[id])).toEqual(['fork', 'fork', 'fork', 'fork']);
+    expect(EVENT_WEIGHT['reed_lake_reunion']).toBe('small');
     const crisis = Object.entries(EVENT_WEIGHT).filter(([, w]) => w === 'crisis').map(([id]) => id).sort();
     expect(crisis).toEqual(['bear_returns', 'bear_wakes', 'cave_bear_last_sack', 'firewood_night', 'hungry_bear', 'thunder_flood']);
-    // 사용자 검토로 바뀐 다섯
-    expect([EVENT_WEIGHT['ice_breakup'], EVENT_WEIGHT['blizzard_deer'], EVENT_WEIGHT['wolves_circle_camp'], EVENT_WEIGHT['mora_proposal'], EVENT_WEIGHT['reed_lake_autumn']]).toEqual(['small', 'fork', 'small', 'small', 'small']);
+    // 사용자 검토로 바뀐 다섯 (가을 사절은 S2-e-2에서 대사 · 미는 사람이 생겨 갈림길로, s2-e.md §8 Q4)
+    expect([EVENT_WEIGHT['ice_breakup'], EVENT_WEIGHT['blizzard_deer'], EVENT_WEIGHT['wolves_circle_camp'], EVENT_WEIGHT['mora_proposal'], EVENT_WEIGHT['reed_lake_autumn']]).toEqual(['small', 'fork', 'small', 'small', 'fork']);
   });
 
   it('남은 고기 처리는 늘 작은 일, 표에 없는 사건은 갈림길', () => {

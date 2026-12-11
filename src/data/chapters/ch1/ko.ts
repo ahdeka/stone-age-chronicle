@@ -9,6 +9,7 @@ import { ch1VillageKo } from './village';
 import { ch1TrialKo } from './trial';
 import { ch1ArcsKo } from './arcs';
 import { ch1ChiefKo } from './chief';
+import { ch1NeighborsKo } from './neighbors';
 
 // 이름은 핵심 인물 10명만 (2026-12-02 이름 체계, DESIGN.md §C6.1). 나머지 부족원은 이름 없이 관계 → 역할과 나이로 부른다(desc.*)
 const names: Record<string, string> = {
@@ -30,6 +31,7 @@ export const ch1Ko: Record<string, string> = {
   ...ch1TrialKo,
   ...ch1ArcsKo,
   ...ch1ChiefKo,
+  ...ch1NeighborsKo,
   // 시작 화면의 추천 부족 이름 (첫 번째가 기본값)
   'tribe.suggest.grey_river': '잿빛강 사람들',
   'tribe.suggest.willow_brook': '버들내 사람들',

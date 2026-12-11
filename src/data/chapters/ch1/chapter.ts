@@ -10,6 +10,7 @@ import { ch1SuccessionEvent } from './chief';
 import { ch1Months } from './calendar';
 import { ch1Events } from './events';
 import { ch1Narratives } from './narratives';
+import { ch1NeighborArcs, ch1NeighborEvents, ch1NeighborNarratives, ch1NeighborPolicies } from './neighbors';
 import { ch1Policies } from './policies';
 import { ch1AutumnPreset, ch1ChiefSuccessionPreset, ch1Year2CavePreset, ch1KernWarn2Preset, ch1MoraTurnedPreset, ch1RokanDemandPreset, ch1SpringPreset, ch1Year1FebPreset, ch1Year2SpringPreset } from './preset';
 import { ch1Theme } from './theme';
@@ -53,9 +54,9 @@ export const ch1: ChapterDefinition = {
   tech: ch1Tech,
   clues: ch1Clues,
   content: {
-    policies: [...ch1Policies, ...ch1SeasonPolicies, ...ch1TechPolicies, ...ch1VillagePolicies, ...ch1TrialPolicies, ...researchPolicies({ tech: ch1Tech, balance: ch1Balance })],
-    events: [...ch1Events, ...ch1SeasonEvents, ...ch1VillageEvents, ...ch1TrialEvents, ...ch1ArcEvents, ch1SuccessionEvent],
-    narratives: [...ch1Narratives, ...ch1SeasonNarratives, ...ch1TechNarratives, ...ch1VillageNarratives, ...ch1TrialNarratives],
+    policies: [...ch1Policies, ...ch1SeasonPolicies, ...ch1TechPolicies, ...ch1VillagePolicies, ...ch1TrialPolicies, ...ch1NeighborPolicies, ...researchPolicies({ tech: ch1Tech, balance: ch1Balance })],
+    events: [...ch1Events, ...ch1SeasonEvents, ...ch1VillageEvents, ...ch1TrialEvents, ...ch1ArcEvents, ...ch1NeighborEvents, ch1SuccessionEvent],
+    narratives: [...ch1Narratives, ...ch1SeasonNarratives, ...ch1TechNarratives, ...ch1VillageNarratives, ...ch1TrialNarratives, ...ch1NeighborNarratives],
     endings: [
       { id: 'ruin_extinct', kind: 'defeat', priority: 100, check: [{ type: 'population', max: 0 }] },
       // 족장이 죽었는데 불가를 이을 사람이 없다 (S2-d-4, 정산에서 깃발 chief_none)
@@ -86,7 +87,7 @@ export const ch1: ChapterDefinition = {
   seats: ch1Seats,
   bondTags: ch1BondTags,
   neighbors: ch1Neighbors,
-  arcs: ch1Arcs,
+  arcs: [...ch1Arcs, ...ch1NeighborArcs],
   turnCounters: ch1TurnCounters,
   // 족장 계승 (S2-d-4): 이름 있는 후보 차례 (자리에 앉지 않은 어른만)
   succession: { event: ch1SuccessionEvent.id, named: ['tir', 'bar', 'eru', 'ruma'] },
