@@ -7,6 +7,7 @@
 | `s1-play1-save.json` | S1 ⚑ 짧은 플레이 확인 1차 (2026-12-01). 봄 시작, 시드 `seed-mx3yqjxm`, 2년차 여름 끝 분열(18달). **세이브 v8이라 명령 기록(`state.commands`, v9)이 비어 있다** — 불러오면 `complete: false`라 `replayCommands`로 다시 만들 수 없다. history의 고른 것에 더해 12월 정산 화면에서 연구 목표를 끌개로 바꾼 명령(1월 `nextMonth` 전)을 넣으면 끝까지 같은 상태가 된다(uid 번호 `seq`만 다름). |
 | `s1-play2-y5spring.json` | S1 ⚑ 짧은 플레이 확인 2차 (2026-12-01). 봄 시작, 시드 `seed-mx4bwqrw`, 4년차 겨울 끝(24턴, 5년차 봄 월초). v9 명령 기록 complete, localStorage `sac.save` 원본. S1-d 코드(`77add2e`)에서 `npm run replay -- docs/playtest/s1-play2-y5spring.json`으로 세이브와 같은 판이 된다. S1-e 뒤 코드에서는 2년차 봄(명령 38)에서 갈린다(장작 몫 · 불가 사건이 바뀜). |
 | `s3b-play-y5winter.json` | S3-B 화면 중심 짧은 플레이 (2026-12-08, `7900ad6`). 봄 시작, 시드 `seed-mxe6lw0f`, 세이브 v17, 28턴 · 60달 끝 결말 떠돎(`wanderers`), 명령 80개 complete. `npm run replay`로 세이브와 같은 판. 기록 `docs/playtest-log.md` "S3-B 화면 중심 짧은 플레이". |
+| `s2e-play-y5winter.json` | S2-e 이웃 사람 플레이 (2026-12-11, `08006f3`). 봄 시작, 시드 `seed-mxijclcl`, 28턴 · 60달 끝 결말 떠돎, 인구 34 → 21, 확장 3/3(늪가 복종 24달). `npm run replay`로 세이브와 같은 판. 기록 `docs/playtest-log.md` "S2-e 이웃 사람 플레이". |
 
 세이브 분석: `npm run replay -- <세이브 파일> [--games 100] [--strategy sure]` — 명령 기록을 다시 넣어 턴 끝마다 식량 · 장작 · 결속 · 인구 · 사망 · 고른 것을 표로 찍고, 같은 턴 수 sim 판의 p50을 옆에 둔다. 게임 안에서는 설정(톱니) 맨 아래 "저장 파일 내보내기"로 언제든 파일을 받는다(S1-e).
 
